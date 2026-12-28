@@ -1,0 +1,74 @@
+# Summit Studio
+
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. This is the Phase 1 research and Phase 2 transport release, version 0.2.1. It starts in an isolated simulator, has no audio engine and does not write patch memory.
+
+## Try the development build
+
+**Windows 11 x64** — Extract `dist/Summit Studio Windows x64.zip`, then open **Windows-x64 → Summit Studio.exe**. Run **Check.cmd** for optional offline checks. This unsigned cross-build has not been run on Windows.
+
+**macOS** — Open `dist/Summit Studio.app` or double-click **Launch.command**. A clean archive is also built at `dist/Summit Studio.zip`.
+
+Choose **Panel only** for a full-instrument view or use the **Full Summit** menu to enlarge a section. Drag a cyan-marked control, try **Move control**, then **Restore selected**. For hardware, choose **Settings → USB MIDI**, match the instrument's channels and check the input in **MIDI Monitor** before enabling output. See the [user guide](USER_GUIDE.md).
+
+The 12 editable controls cover resonance, drive, key tracking, signed envelope depth, amp ADSR, glide and three manual FM amounts. FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. There is no automatic patch read. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for decoding.
+
+## Build on Windows 11 x64
+
+For a native build, install Visual Studio 2022 or Build Tools with Desktop development with C++, MSVC v143, a Windows SDK, CMake 3.22+ and Python 3.8+. Use a short local path such as `C:\src\summit`. Open a VS 2022 Developer Command Prompt in the source folder. The first setup downloads JUCE 8.0.12 from GitHub, checks its SHA-256 and unpacks it in `.deps`.
+
+```bat
+Setup.cmd
+Build.cmd
+Test.cmd
+Launch.cmd
+```
+
+**Test.cmd** includes setup and build. It runs six CTest checks in a desktop session. The virtual CoreMIDI test runs only on macOS. The release uses the static MSVC runtime. **Launch.cmd** reuses the portable app in `dist/Windows-x64`. The scripts also work from the VS Code tasks when CMake is on PATH. The [cross-build notes](docs/WINDOWS.md) describe the experimental Mac-built executable and the remaining Windows checks.
+
+## Build on macOS
+
+Use a recent Apple Command Line Tools installation with a C++20 compiler, macOS SDK and Python 3.8+ for CSV generation. The deployment target is macOS 12. The desktop code is C++20 and JUCE. There is no Python runtime, audio driver, web view or server in the application. Full Xcode, Homebrew and Ninja are unnecessary.
+
+1. If `xcrun --find clang++` fails, run `xcode-select --install` and complete Apple's installer.
+2. Review the licensing information below. From this directory run the scripts or double-click them in Finder. The first setup requires access to GitHub for two pinned archives. It verifies SHA-256 values, extracts CMake's command-line tools and JUCE into ignored `.deps/` and leaves system installations untouched.
+3. Use **Build.command** after changes. **Launch.command** reuses the last local bundle, building if missing. **Test.command** rebuilds before running CTest. Quit a running development instance before desktop tests.
+
+```sh
+./Setup.command
+./Build.command
+./Test.command
+./Launch.command
+```
+
+The default Release build targets `arm64;x86_64`. For faster native iteration use `SUMMIT_ARCHS="$(uname -m)" ./Test.command`. Set `SUMMIT_JOBS=2` on a memory-constrained Mac. The app is locally ad hoc signed, without Developer ID or notarization. Build products and captures are excluded from source control.
+
+In VS Code, open the project folder and run the tasks **Summit: Build**, **Summit: Test** or **Summit: Launch**. Point your language service to `build/compile_commands.json`. CMake also accepts `-DJUCE_DIR=/path/to/JUCE` for an existing JUCE 8.0.12 checkout.
+
+### Testing without hardware
+
+See the [development verification record](reports/VERIFICATION.md) for the tested scope. The desktop tests render snapshots into `build/snapshots/` and exchange messages over a pair of temporary virtual CoreMIDI ports in a logged-in Mac session. No physical device is needed. For a portable core-only build with an existing CMake 3.22+ and Python 3, run the following.
+
+```sh
+cmake -S . -B build-core -DSUMMIT_DESKTOP=OFF
+cmake --build build-core --parallel
+ctest --test-dir build-core --output-on-failure
+```
+
+The core tests emit tested IDs only after wire fixtures and simulation pass. To regenerate the checked-in coverage file after a successful change, run `python3 tools/registry.py --tested build/tested.txt --report reports/coverage.csv` and rerun the tests. The exporter always leaves physical and patch decoding verification at zero in this release.
+
+## Dependencies and licensing
+
+- [JUCE 8.0.12 license](https://github.com/juce-framework/JUCE/blob/8.0.12/LICENSE.md) offers AGPLv3 and a [JUCE commercial license](https://juce.com/legal/juce-8-licence/). Choose a compliant route before using or distributing a combined build. Review source-distribution obligations under AGPLv3 or obtain suitable JUCE licensing for a proprietary build. Review the bundled dependency notices in `.deps/JUCE-8.0.12/LICENSE.md` as well.
+- [CMake 3.31.8](https://cmake.org/licensing/) is a BSD-3-Clause build tool. Apple supplies Clang, CoreMIDI and the system frameworks. Python is used only at build and test time with its standard library.
+- No distribution license for the original project source was selected. The native panel uses original vector drawings and lettering. No Novation photographs, firmware, presets or community editor code are bundled. This is an independent project.
+
+## Documentation
+
+| Reference | Contents |
+|---|---|
+| [Research](RESEARCH.md) · [protocol](MIDI_PROTOCOL.md) | Evidence, limitations, official and community sources |
+| [Architecture and roadmap](ARCHITECTURE.md) | Component boundaries and phase gates |
+| [Parameter reference](PARAMETER_REFERENCE.md) · [coverage](reports/coverage.csv) | Registry, front-panel and menu inventory, writable subset |
+| [User guide](USER_GUIDE.md) · [hardware testing](HARDWARE_TESTING.md) | Operation, acceptance checks and exact capture instructions |
+| [Limitations](KNOWN_LIMITATIONS.md) · [changelog](CHANGELOG.md) | Status of subsequent phases |
+| [Development rules](AGENTS.md) | How to extend the app safely |

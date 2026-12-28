@@ -1,0 +1,243 @@
+#include "Session.h"
+#include <algorithm>
+#include <sstream>
+
+namespace summit {
+using std::to_string;
+
+bool Routing::valid() const {
+    auto inRange = [](int ch) { return ch > 0 && ch <= 16; };
+    return inRange(global) && (!multi || (inRange(a) && inRange(b) && a != b && global != a && global != b));
+}
+
+int Routing::channel(Part part) const {
+    if (!valid()) return 0;
+    if (!multi) return part == Part::single ? global : 0;
+    return part == Part::a ? a : part == Part::b ? b : 0;
+}
+
+std::optional<Part> Routing::destination(int ch) const {
+    for (auto part : {Part::single, Part::a, Part::b})
+        if (ch != 0 && channel(part) == ch) return part;
+    return {};
+}
+
+void Session::record(Record entry) {
+    if (simulated) entry.direction = "SIM " + entry.direction;
+    logBytes += entry.bytes.size();
+    log.push_back(std::move(entry));
+    while (log.size() > 4096 || logBytes > 4 * Capture::maxFrameBytes) {
+        logBytes -= log.front().bytes.size();
+        log.pop_front();
+        ++discarded;
+    }
+}
+
+void Session::clearLog() {
+    log.clear();
+    logBytes = 0;
+    discarded = 0;
+}
+
+std::string Session::exportLog() const {
+    std::ostringstream out;
+    out << "monotonic_ms\tdirection\tchannel\thex\tdecoded\n";
+    for (const auto& item : log)
+        out << item.time << '\t' << item.direction << '\t' << item.channel << '\t'
+            << hex(item.bytes) << '\t' << item.description << '\n';
+    return out.str();
+}
+
+void Session::invalidate() {
+    decoder.clear();
+    enable(false);
+    states = {};
+    program.reset();
+    capture.invalidateLatest();
+    lastPartial = -1;
+    nextSend = 0;
+}
+
+void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
+    invalidate();
+    capture.reset();
+    routing = config;
+    simulated = simulation;
+    connected = online;
+    firmware21 = simulation || firmware;
+    record({now, "INFO", 0, {}, (online ? std::string("Online") : "Disconnected")
+        + (routing.multi ? " / Multi" : " / Single") + " / Global " + to_string(config.global)
+        + " / A " + to_string(config.a) + " / B " + to_string(config.b)
+        + (config.valid() ? "" : " / invalid routing")});
+    if (simulated && online && routing.valid()) simulatePatch(0, now);
+}
+
+void Session::enable(bool on) {
+    armed = on && connected && routing.valid();
+    if (!armed) {
+        outgoing.clear();
+        replies.clear();
+        for (auto& part : states)
+            for (auto& state : part) {
+                state.pending.reset();
+                state.dispatched = false;
+            }
+    }
+}
+
+bool Session::canEdit(Part part, int id) const {
+    return connected && armed && routing.channel(part) && writable(id)
+        && (firmware21 || registry[id].firmware != "2.1");
+}
+
+const State& Session::get(Part part, int id) const {
+    return states.at(static_cast<int>(part)).at(id);
+}
+
+bool Session::edit(Part part, int id, int raw, TimeMs now) {
+    if (!canEdit(part, id) || !registry[id].accepts(raw)) return false;
+    auto& state = states[int(part)][id];
+    if (state.pending == raw || (!state.pending && state.live == raw)) return false;
+    auto same = [=](const Intent& item) { return item.part == part && item.id == id; };
+    auto it = std::find_if(outgoing.begin(), outgoing.end(), same);
+    if (it != outgoing.end()) *it = {part, id, raw, now};
+    else outgoing.push_back({part, id, raw, now});
+    std::erase_if(replies, same);
+    state.lastEdit = now;
+    state.pending = raw;
+    state.dispatched = false;
+    return true;
+}
+
+bool Session::restore(Part part, int id, TimeMs now) {
+    if (!canEdit(part, id)) return false;
+    const auto& ref = get(part, id).reference;
+    return ref && edit(part, id, *ref, now);
+}
+
+void Session::baseline(Part part) {
+    if (!connected || !routing.channel(part)) return;
+    for (int id : editorIds) {
+        auto& state = states[int(part)][id];
+        if (state.live && !state.pending) {
+            state.reference = state.live;
+            state.restored = false;
+        }
+    }
+}
+
+void Session::partial(int count, TimeMs now) {
+    if (!connected || count <= 0) return;
+    capture.invalidateLatest();
+    if (lastPartial < 0) record({now, "IN", 0, {}, "Partial SysEx / " + to_string(count) + " bytes so far"});
+    lastPartial = now;
+}
+
+void Session::loss(unsigned count, TimeMs now) {
+    invalidate();
+    record({now, "WARN", 0, {}, "Input loss / " + to_string(count) + " dropped / output disabled"});
+}
+
+void Session::receive(std::span<const Byte> bytes, TimeMs now) {
+    if (!connected) return;
+    if (bytes.size() > Capture::maxFrameBytes) { loss(1, now); return; }
+    auto decoded = decoder.decode(bytes, now);
+    if (!bytes.empty() && bytes[0] == 0xf0) {
+        lastPartial = -1;
+        if (decoded.type == Event::sysex) capture.receive(bytes);
+        else capture.invalidateLatest();
+    }
+    auto target = routing.destination(decoded.channel);
+    if (decoded.type == Event::reset || (decoded.type == Event::program &&
+        (target || decoded.channel == routing.global))) {
+        invalidate();
+        if (decoded.type == Event::program) program = decoded.value;
+        decoded.text += " / context cleared";
+    } else if ((decoded.type == Event::cc || decoded.type == Event::nrpn) && writable(decoded.index)) {
+        const int id = decoded.index;
+        if (!target) decoded.text += " / outside route";
+        else if (registry[id].accepts(decoded.value)) {
+            auto& state = states[int(*target)][id];
+            if (now < state.lastObservation || now < state.lastEdit) decoded.text += " / stale";
+            else {
+                // An observation takes precedence over older queued intent. Never echo it.
+                auto same = [&](const Intent& item) { return item.part == *target && item.id == id; };
+                std::erase_if(outgoing, same);
+                std::erase_if(replies, same);
+                state.restored = state.modified() && state.reference == decoded.value;
+                state.live = decoded.value;
+                state.pending.reset();
+                state.dispatched = false;
+                state.lastObservation = now;
+            }
+        }
+    }
+    record({now, "IN", decoded.channel, Bytes(bytes.begin(), bytes.end()), decoded.text});
+}
+
+void Session::tick(TimeMs now, const Send& send) {
+    if (lastPartial >= 0 && now - lastPartial > 2000) {
+        lastPartial = -1;
+        record({now, "WARN", 0, {}, "Incomplete SysEx / timeout"});
+    }
+    if (!armed || !connected) return;
+    while (!replies.empty() && replies.front().time <= now) {
+        const auto reply = replies.front();
+        replies.pop_front();
+        applySimulation(reply, false, now);
+    }
+    if (outgoing.empty() || now < nextSend) return;
+    const Intent item = outgoing.front();
+    outgoing.pop_front();
+    auto& state = states[int(item.part)][item.id];
+    if (!canEdit(item.part, item.id) || now - item.time > 1500) {
+        state.pending.reset();
+        record({now, "WARN", 0, {}, "Queued edit expired"});
+        return;
+    }
+    const int channel = routing.channel(item.part);
+    for (const auto& cc : encode(item.id, channel, item.raw)) {
+        if (!simulated && (!send || !send(cc))) {
+            enable(false);
+            record({now, "WARN", channel, {}, "Output unavailable / disarmed"});
+            return;
+        }
+        record({now, "OUT", channel, Bytes(cc.begin(), cc.end()),
+                registry[item.id].address() + " / " + std::string(registry[item.id].name)
+                + " = " + to_string(item.raw) + " / unconfirmed"});
+    }
+    state.dispatched = true;
+    nextSend = now + 20;
+    if (simulated) replies.push_back({item.part, item.id, item.raw, now + delayMs});
+}
+
+void Session::applySimulation(const Intent& item, bool movement, TimeMs now) {
+    if (!simulated || !canEdit(item.part, item.id) || !registry[item.id].accepts(item.raw)) return;
+    for (const auto& message : encode(item.id, routing.channel(item.part), item.raw))
+        receive(message, now);
+    if (movement) states[int(item.part)][item.id].physical = item.raw;
+}
+
+void Session::simulateMove(Part part, int id, int raw, TimeMs now) {
+    applySimulation({part, id, raw, now}, true, now);
+}
+
+void Session::simulatePatch(int number, TimeMs now) {
+    if (!simulated || !connected || !routing.valid() || number < 0 || number > 127) return;
+    receive(std::array<Byte, 2>{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
+    enable(true);
+    for (auto part : {Part::single, Part::a, Part::b}) {
+        if (!routing.channel(part)) continue;
+        int seed = number * 13 + (part == Part::b ? 31 : 0);
+        for (int id : editorIds) {
+            const auto& p = registry[id];
+            seed = (seed * 7 + 23) % 127;
+            const int value = p.low + seed % (p.high - p.low + 1);
+            auto& s = states[int(part)][id];
+            s.stored = s.reference = s.live = value;
+            s.lastObservation = now;
+        }
+    }
+    record({now, "INFO", 0, {}, "Synthetic patch loaded / generated values only"});
+}
+} // namespace summit

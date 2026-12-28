@@ -1,0 +1,130 @@
+#include "Midi.h"
+#include "Capture.h"
+#include <algorithm>
+
+namespace summit {
+using std::to_string;
+
+std::string Parameter::address() const {
+    if (first < 0) return "Unavailable";
+    if (kind == Kind::nrpn) return "NRPN " + to_string(first) + ":" + to_string(second);
+    return "CC " + to_string(first) + (kind == Kind::pair ? "/" + to_string(second) : "");
+}
+
+int findParameter(std::string_view id) {
+    for (int i = 0; i < int(registry.size()); ++i)
+        if (registry[i].id == id) return i;
+    return -1;
+}
+
+bool writable(int index) {
+    return index >= 0 && index < int(registry.size()) && registry[index].editable();
+}
+
+std::vector<CC> encode(int index, int channel, int raw) {
+    if (!writable(index) || channel < 1 || channel > 16) return {};
+    const auto& p = registry[index];
+    if (!p.accepts(raw)) return {};
+    const auto status = Byte(0xb0 + channel - 1);
+    if (p.kind == Kind::cc) return {CC{status, Byte(p.first), Byte(raw)}};
+    if (p.kind == Kind::nrpn)
+        return {CC{status, 99, Byte(p.first)}, CC{status, 98, Byte(p.second)}, CC{status, 6, Byte(raw)}};
+    return {};
+}
+
+std::string hex(std::span<const Byte> bytes) {
+    constexpr auto digits = "0123456789ABCDEF";
+    std::string result;
+    result.reserve(bytes.size() * 3);
+    for (Byte b : bytes) {
+        if (!result.empty()) result += ' ';
+        result += digits[b >> 4];
+        result += digits[b & 15];
+    }
+    return result;
+}
+
+void Decoder::clear() { channels = {}; }
+
+Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
+    Decoded bad{Event::invalid, 0, -1, -1, "Invalid or truncated MIDI"};
+    if (bytes.empty() || bytes[0] < 0x80) return bad;
+    const int status = bytes[0], kind = status >> 4, ch = (status & 15) + 1;
+    if (status == 0xf0) {
+        if (!Capture::valid(bytes)) return bad;
+        return {Event::sysex, 0, -1, -1, "SysEx / opaque / " + to_string(bytes.size()) + " bytes"};
+    }
+    if (!std::all_of(bytes.begin() + 1, bytes.end(), [](Byte b) { return b < 128; })) return bad;
+    if (kind == 15) {
+        const int lengths[] = {0,2,3,2,0,0,1,0,1,0,1,1,1,0,1,1};
+        if (int(bytes.size()) != lengths[status & 15]) return bad;
+        if (status == 0xff) { clear(); return {Event::reset, 0, -1, -1, "System reset"}; }
+        return {Event::other, 0, -1, -1, status == 0xf8 ? "Clock" : "System MIDI"};
+    }
+    if (bytes.size() != ((kind == 12 || kind == 13) ? 2u : 3u)) return bad;
+    auto& context = channels[ch - 1];
+    if (kind == 12) {
+        context = {};
+        return {Event::program, ch, -1, bytes[1], "Program " + to_string(bytes[1])};
+    }
+    if (kind != 11) {
+        const char* names[] = {"Note off", "Note on", "Poly pressure", "", "", "Channel pressure", "Pitch bend"};
+        return {Event::other, ch, -1, -1, names[kind - 8]};
+    }
+    const int cc = bytes[1], value = bytes[2];
+    const auto description = "CC " + to_string(cc) + " = " + to_string(value);
+    if (cc == 0 || cc == 32) {
+        auto bank = description + (cc == 0 ? " / bank MSB" : " / bank LSB");
+        if (cc == 32 && value >= 1 && value <= 4)
+            bank += std::string(" / select ") + "ABCD"[value-1];
+        return {Event::bank, ch, -1, value, bank};
+    }
+    if (cc == 121) {
+        context = {};
+        return {Event::other, ch, -1, value, description + " / reset controllers"};
+    }
+    auto& nr = context.nrpn;
+    if (now < nr.time || now - nr.time > 500) nr = {};
+    if (cc == 100 || cc == 101) {
+        nr = {};
+        return {Event::selector, ch, -1, value, description + " / RPN"};
+    }
+    if (cc == 99 || cc == 98) {
+        // A fresh MSB always invalidates the previous LSB. Require a complete selection.
+        if (cc == 99) nr = {value, -1, now};
+        else if (nr.high >= 0) { nr.low = value; nr.time = now; }
+        else nr = {};
+        if (nr.high == 127 && nr.low == 127) nr = {};
+        return {Event::selector, ch, -1, value, description + (cc == 99 ? " / NRPN MSB" : " / NRPN LSB")};
+    }
+    if (cc == 6) {
+        if (nr.high < 0 || nr.low < 0) return {Event::other, ch, -1, value, description + " / no full NRPN"};
+        nr.time = now;
+        std::string label = "NRPN " + to_string(nr.high) + ":" + to_string(nr.low) + " = " + to_string(value);
+        for (int i = 0; i < int(registry.size()); ++i) {
+            const auto& p = registry[i];
+            if (p.kind == Kind::nrpn && p.first == nr.high && p.second == nr.low)
+                return {Event::nrpn, ch, i, value, label + " / " + std::string(p.name)};
+        }
+        return {Event::nrpn, ch, -1, value, label + " / unknown"};
+    }
+    for (int i = 0; i < int(registry.size()); ++i) {
+        const auto& p = registry[i];
+        if (p.kind == Kind::cc && p.first == cc)
+            return {Event::cc, ch, i, value, description + " / " + std::string(p.name)
+                + (p.low >= 0 && !p.accepts(value) ? " / outside range" : "")};
+        if (p.kind != Kind::pair || (p.first != cc && p.second != cc)) continue;
+        auto& pair = context.pairs.at(p.first);
+        if (now < pair.time || now - pair.time > 100) pair = {};
+        (cc == p.first ? pair.high : pair.low) = value;
+        pair.time = now;
+        auto label = description + " / " + std::string(p.name);
+        if (pair.high < 0 || pair.low < 0)
+            return {Event::pair, ch, i, -1, label + " / partial pair"};
+        const int wire = (pair.high << 7) | pair.low;
+        pair = {};
+        return {Event::pair, ch, i, wire, label + " / raw 14-bit " + to_string(wire) + " / packing unknown"};
+    }
+    return {Event::cc, ch, -1, value, description + " / unmapped"};
+}
+} // namespace summit

@@ -1,0 +1,780 @@
+#include "HardwarePanel.h"
+#include "Devices.h"
+#include <chrono>
+#include <future>
+
+namespace summit {
+namespace {
+TimeMs nowMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+void panel(Graphics& g, Rect r, const String& title, Colour accent) {
+    g.setColour(surface);
+    g.fillRoundedRectangle(r.toFloat(), 10);
+    g.setColour(edge);
+    g.drawRoundedRectangle(r.toFloat().reduced(.5f), 10, 1);
+    auto heading = r.reduced(17, 6).removeFromTop(28);
+    g.setColour(accent);
+    g.fillRoundedRectangle(heading.getX(), heading.getY()+8, 3, 12, 1.5f);
+    heading.removeFromLeft(11);
+    label(g, heading, title, 13.5f, accent, true);
+}
+
+String preview(const Bytes& bytes, size_t count) {
+    return String(hex(std::span<const Byte>(bytes).first(std::min(count, bytes.size()))))
+        + (bytes.size() > count ? str(" …") : String{});
+}
+
+class Monitor final : public Component, private ListBoxModel {
+    Session& session;
+    ListBox list{"MIDI events", this};
+    TextEditor details;
+    TextButton pause{"Pause view"}, clear{"Clear"}, save{"Export log"};
+    std::vector<Record> frozen;
+    int count = 0;
+    bool paused = false;
+public:
+    explicit Monitor(Session& s) : session(s) {
+        for (auto* item : std::initializer_list<Component*>{&list,&details,&pause,&clear,&save}) addAndMakeVisible(item);
+        list.setColour(ListBox::backgroundColourId, surface);
+        list.setRowHeight(27);
+        details.setReadOnly(true);
+        details.setMultiLine(true);
+        details.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(), 14.f, Font::plain)));
+        details.setText("Select a row to inspect its raw MIDI bytes. Export the log for complete data.");
+        clear.onClick = [this] {
+            session.clearLog();
+            frozen.clear();
+            list.deselectAllRows();
+            details.clear();
+            update();
+        };
+        pause.onClick = [this] {
+            paused = !paused;
+            if (paused) frozen.assign(session.log.begin(), session.log.end());
+            else frozen.clear();
+            pause.setButtonText(paused ? "Resume" : "Pause view");
+            list.deselectAllRows();
+            update();
+        };
+        save.onClick = [this] { exportNow(); };
+    }
+    std::function<void()> exportNow;
+    void update() {
+        count = int(paused ? frozen.size() : session.log.size());
+        list.updateContent();
+        if (!paused && count > 0) list.scrollToEnsureRowIsOnscreen(count - 1);
+        list.repaint();
+        repaint();
+    }
+    void resized() override {
+        auto r = getLocalBounds();
+        auto bar = r.removeFromTop(40);
+        save.setBounds(bar.removeFromRight(116).reduced(3, 3));
+        clear.setBounds(bar.removeFromRight(80).reduced(3, 3));
+        pause.setBounds(bar.removeFromRight(116).reduced(3, 3));
+        r.removeFromTop(38);
+        details.setBounds(r.removeFromBottom(104));
+        r.removeFromBottom(10);
+        list.setBounds(r);
+    }
+    void paint(Graphics& g) override {
+        auto r = getLocalBounds();
+        label(g, r.removeFromTop(40).withTrimmedRight(315), "MIDI events    /    " + String(count)
+            + " visible    ·    " + String(session.discarded) + " retired", 18, textColour, true);
+        auto header = r.removeFromTop(38).reduced(10, 0);
+        for (auto [width, name] : {std::pair{124, "TIME   /   MS"}, {96, "DIRECTION"}, {55, "CH"}, {222, "HEX"}})
+            label(g, header.removeFromLeft(width), name, 12, soft, true);
+        label(g, header, "DECODED", 12, soft, true);
+    }
+private:
+    int getNumRows() override { return count; }
+    const Record* row(int i) const {
+        if (i < 0) return nullptr;
+        if (paused) return i < int(frozen.size()) ? &frozen[i] : nullptr;
+        return i < int(session.log.size()) ? &session.log[i] : nullptr;
+    }
+    void selectedRowsChanged(int i) override {
+        if (auto* item = row(i))
+            details.setText(String(item->description) + "\n" + preview(item->bytes, 2048), false);
+    }
+    void paintListBoxItem(int i, Graphics& g, int width, int height, bool selected) override {
+        const auto* item = row(i);
+        if (!item) return;
+        g.fillAll(selected ? Colour(0xff344a50) : i%2 == 0 ? surface : Colour(0xff191c23));
+        auto r = Rect(0,0,width,height).reduced(10,0);
+        label(g, r.removeFromLeft(124), String(item->time), 14, soft);
+        String direction(item->direction);
+        label(g, r.removeFromLeft(96), direction, 13, direction.endsWith("IN") ? mint : orange, true);
+        label(g, r.removeFromLeft(55), item->channel ? String(item->channel) : str("—"), 14, soft);
+        label(g, r.removeFromLeft(222), preview(item->bytes, 8), 14, purple);
+        label(g, r, String(item->description), 14);
+    }
+};
+
+class Studio final : public Component, private Timer {
+    Theme theme;
+    TooltipWindow tooltip{this, 700};
+    Devices devices;
+    Session session;
+    Monitor monitor{session};
+    Part part = Part::single;
+    hardware::Panel instrument;
+    ComboBox zoom;
+    TextButton isolate{"Panel only"};
+    bool panelOnly = false;
+    bool keyPressed(const KeyPress& key) override {
+        if (key == KeyPress::escapeKey && panelOnly) {
+            isolate.onClick();
+            return true;
+        }
+        return false;
+    }
+    bool detailed() const { return zoom.getSelectedId() == 99; }
+    bool selectionVisible() const { return detailed() || !instrument.controlBounds(selected).isEmpty(); }
+    std::array<TextButton,4> tabs;
+    std::array<std::unique_ptr<ParameterView>, editorIds.size()> controls;
+    std::array<Rect,4> panels;
+    Rect body, toolbar;
+    int page = 0, selected = editorIds[0], frameCounter = 0;
+    TimeMs lastScan = 0, lastPaint = 0;
+    String notice;
+    TimeMs noticeUntil = 0;
+    bool simulated = true, simulationOnline = true;
+    TextButton baseline{"Set reference"}, restore{"Restore selected"}, move{"Move control"}, patch{"Next patch"};
+    ComboBox target;
+    TextButton setA{"Set A"}, setB{"Set B"}, exportPair{"Export pair"}, sample{"Test frame"}, partial{"Partial frame"};
+    TextEditor notes, differences;
+    ComboBox mode, endpoint, inputs, outputs, global, chA, chB;
+    ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable output"};
+    TextButton disconnect{"Disconnect"}, refresh{"Rescan"};
+    std::unique_ptr<FileChooser> chooser;
+    std::future<String> result;
+    std::array<std::vector<Component*>,4> groups;
+public:
+    Studio() {
+        setLookAndFeel(&theme);
+        setOpaque(true);
+        for (int i=0; i<4; ++i) {
+            addAndMakeVisible(tabs[i]);
+            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings"}[i]);
+            tabs[i].onClick = [this,i] { show(i); };
+        }
+        groups[0] = {&instrument, &zoom, &isolate};
+        isolate.onClick=[this] {
+            panelOnly=!panelOnly;
+            isolate.setButtonText(panelOnly?"Show tools":"Panel only");
+            if (panelOnly) zoom.setSelectedId(1,dontSendNotification);
+            for (auto& t : tabs) t.setVisible(!panelOnly);
+            for (auto* item : std::initializer_list<Component*>{&zoom,&baseline,&restore})
+                item->setVisible(!panelOnly);
+            noticeUntil=0;
+            resized();
+            sync();
+        };
+        for (int i=0;i<int(std::size(hardware::views));++i) zoom.addItem(hardware::views[i].name,i+1);
+        zoom.addSeparator();
+        zoom.addItem("Large controls",99);
+        zoom.setSelectedId(1,dontSendNotification);
+        zoom.onChange=[this] { noticeUntil=0; resized(); sync(); };
+        instrument.onZoom=[this](int z){zoom.setSelectedId(z+1,sendNotificationSync);};
+        instrument.onInfo=[this](String info){message(info);};
+        instrument.onPart=[this](Part p){target.setSelectedId(p==Part::a ? 1:2,sendNotificationSync);};
+        for (size_t i=0; i<controls.size(); ++i) {
+            int id = editorIds[i];
+            auto& c = controls[i];
+            c = std::make_unique<ParameterView>(id, i<4 ? mint : i<8 ? blue : i<11 ? orange : purple);
+            c->drawCompact = [this](Graphics& g,const Component& view,int index,const State& state,bool focus) {
+                instrument.drawEditor(g,view,index,state,focus);
+            };
+            c->select = [this,id] { noticeUntil=0; selected = id; sync(); };
+            c->change = [this,id](int raw) {
+                if (!session.canEdit(part,id)) message("Output locked. Check the port, channel and firmware in Settings.");
+                else session.edit(part,id,raw,nowMs());
+                sync();
+            };
+            c->restore = [this,id] { selected = id; restoreOne(); };
+            groups[0].push_back(c.get());
+        }
+        for (Component* c : std::initializer_list<Component*>{&baseline,&restore,&move,&patch,&target}) groups[0].push_back(c);
+        groups[1] = {&monitor};
+        groups[2] = {&setA,&setB,&exportPair,&sample,&partial,&notes,&differences};
+        groups[3] = {&mode,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh};
+        for (auto& group : groups)
+            for (auto* c : group) addChildComponent(c);
+        baseline.onClick = [this] {
+            session.baseline(part);
+            message("Reference updated for observed values without pending edits in this part.");
+            sync();
+        };
+        restore.onClick = [this] { restoreOne(); };
+        target.addItemList({"Part A","Part B"},1);
+        target.setSelectedId(1, dontSendNotification);
+        target.onChange = [this] {
+            if (session.routing.multi) part = target.getSelectedId() == 1 ? Part::a : Part::b;
+            sync();
+        };
+        move.onClick = [this] {
+            const auto& p = registry[selected];
+            const int live = session.get(part,selected).live.value_or(p.low);
+            session.simulateMove(part, selected, p.low + (live - p.low + 17) % (p.high - p.low + 1), nowMs());
+            sync();
+        };
+        patch.onClick = [this] { session.simulatePatch((session.program.value_or(0)+1)%128,nowMs()); sync(); };
+        monitor.exportNow = [this] { chooseExport(false); };
+        prepareCapture();
+        prepareSettings();
+        configure();
+        auto desktop = Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        const auto width = desktop ? jlimit(980,1560,desktop->userArea.getWidth()-64) : 1280;
+        setSize(width,jmax(660,roundToInt(width*.32f)+295));
+        show(0);
+        startTimerHz(60);
+    }
+    ~Studio() override {
+        stopTimer();
+        devices.close();
+        setLookAndFeel(nullptr);
+    }
+    void show(int index) {
+        page = index;
+        for (int i=0; i<4; ++i) {
+            tabs[i].setToggleState(i == page, dontSendNotification);
+            for (auto* c : groups[i]) c->setVisible(i == page);
+        }
+        if (page == 1) monitor.update();
+        resized();
+        sync();
+    }
+    void paint(Graphics&) override;
+    void resized() override;
+    bool smoke(const File&);
+private:
+    void message(const String& s) { notice = s; noticeUntil = nowMs()+5000; repaint(); }
+    void restoreOne() {
+        if (!session.restore(part,selected,nowMs())) message("No restorable difference, or output is locked.");
+        sync();
+    }
+    void prepareCapture();
+    void prepareSettings();
+    void chooseExport(bool pair);
+    void refreshDevices(bool force);
+    void configure();
+    void sync();
+    void timerCallback() override;
+};
+
+void Studio::prepareCapture() {
+    differences.setMultiLine(true);
+    differences.setReadOnly(true);
+    differences.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(), 15.f, Font::plain)));
+    notes.setTextToShowWhenEmpty("Firmware, mode, bank, patch, part, control and displayed values before / after", soft);
+    setA.onClick = [this] {
+        if (session.capture.setA()) differences.setText("A is pinned. Change one parameter, send the dump again and choose Set B.");
+        else message("A fresh complete frame is required.");
+        sync();
+    };
+    setB.onClick = [this] {
+        if (session.capture.setB()) differences.setText(String(session.capture.diff(150)), false);
+        else message("Set A first, then receive a fresh complete frame.");
+        sync();
+    };
+    sample.onClick = [this] {
+        if (simulated && simulationOnline) {
+            // Educational/non-commercial ID. This local test frame never reaches a MIDI port.
+            session.receive(Bytes{0xf0, 0x7d, 0x01, Byte(++frameCounter%128), 0xf7}, nowMs());
+            message("Synthetic frame generated locally. No Summit format is implied.");
+            sync();
+        }
+    };
+    partial.onClick = [this] {
+        if (simulated && simulationOnline) {
+            session.partial(3,nowMs());
+            message("Incomplete frame simulated. See the timeout in MIDI Monitor after two seconds.");
+        }
+    };
+    exportPair.onClick = [this] { chooseExport(true); };
+}
+
+void Studio::chooseExport(bool pair) {
+    if (result.valid()) { message("An export is in progress."); return; }
+    chooser = std::make_unique<FileChooser>("Choose the parent folder for the new export",
+        File::getSpecialLocation(File::userDocumentsDirectory));
+    chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
+                         [safe=Component::SafePointer<Studio>(this),pair](const FileChooser& fc) {
+        const auto dir = fc.getResult();
+        if (!safe || !dir.isDirectory()) return;
+        auto& ui = *safe.getComponent();
+        const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
+        auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
+        auto meta = String("Summit Studio 0.2.1\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+            + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
+            + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
+            + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
+        ui.result = std::async(std::launch::async, [file, pair, meta, snapshot=ui.session]() -> String {
+            if (pair) {
+               #if JUCE_WINDOWS
+                const std::filesystem::path path(file.getFullPathName().toWideCharPointer());
+               #else
+                const std::filesystem::path path(file.getFullPathName().toStdString());
+               #endif
+                auto error = snapshot.capture.exportPair(path, meta.toStdString());
+                if (!error.empty()) return String(error);
+            } else {
+                auto out = snapshot.exportLog();
+                if (file.exists() || !file.appendData(out.data(), out.size())) return "Could not export the MIDI log.";
+            }
+            return "Saved " + file.getFullPathName();
+        });
+    });
+}
+
+void Studio::prepareSettings() {
+    endpoint.addItemList({"Offline simulator", "USB MIDI"},1);
+    mode.addItemList({"Single","Multi"},1);
+    endpoint.setSelectedId(1, dontSendNotification);
+    mode.setSelectedId(1, dontSendNotification);
+    for (auto* box : {&global,&chA,&chB}) {
+        for (int i=1;i<=16;++i) box->addItem(String(i),i);
+        box->setSelectedId(box==&global ? 1 : box==&chA ? 2 : 3, dontSendNotification);
+        box->onChange = [this] { configure(); };
+    }
+    mode.onChange = [this] { configure(); };
+    fm.onClick = [this] {
+        session.enable(false);
+        session.firmware21 = fm.getToggleState();
+        sync();
+    };
+    endpoint.onChange = [this] {
+        simulated = endpoint.getSelectedId() == 1;
+        fm.setToggleState(false, dontSendNotification);
+        if (simulated) { devices.close(); configure(); }
+        else refreshDevices(true);
+    };
+    auto selectPort = [this] {
+        if (simulated) return;
+        const auto id = [](const auto& array, int i) -> String {
+            return i >= 0 && i < array.size() ? array[i].identifier : String{};
+        };
+        devices.select(id(devices.inputs,inputs.getSelectedId()-2), id(devices.outputs,outputs.getSelectedId()-2));
+        fm.setToggleState(false, dontSendNotification);
+        configure();
+    };
+    inputs.onChange = selectPort;
+    outputs.onChange = selectPort;
+    refresh.onClick = [this] { refreshDevices(true); };
+    arm.onClick = [this] {
+        session.enable(!simulated && devices.inputOpen() && devices.outputOpen() && arm.getToggleState());
+        sync();
+    };
+    disconnect.onClick = [this] { simulationOnline = !simulationOnline; configure(); };
+}
+
+void Studio::refreshDevices(bool force) {
+    lastScan = nowMs();
+    if (simulated) return;
+    const bool changed = devices.scan();
+    if (!changed && !force) return;
+    if (changed) fm.setToggleState(false, dontSendNotification);
+    auto load = [](ComboBox& box, const auto& endpoints, String id) {
+        box.clear(dontSendNotification);
+        box.addItem(id.isEmpty() ? "None" : "None / unavailable",1);
+        int selectedId = 1;
+        for (int i=0; i<endpoints.size(); ++i) {
+            box.addItem(endpoints[i].name + "   [" + endpoints[i].identifier + "]",i+2);
+            if (endpoints[i].identifier == id) selectedId = i+2;
+        }
+        box.setSelectedId(selectedId, dontSendNotification);
+    };
+    load(inputs, devices.inputs, devices.inputId);
+    load(outputs, devices.outputs, devices.outputId);
+    if (changed || session.simulated) configure();
+}
+
+void Studio::configure() {
+    if (!simulated) devices.discardQueued();
+    Routing routing{mode.getSelectedId()==2, global.getSelectedId(), chA.getSelectedId(), chB.getSelectedId()};
+    part = !routing.multi ? Part::single : target.getSelectedId() == 1 ? Part::a : Part::b;
+    session.configure(routing, simulated, simulated ? simulationOnline : devices.inputOpen(),
+                      fm.getToggleState(), nowMs());
+    differences.setText("Waiting for complete frames. Only the latest incoming frame can be pinned.", false);
+    notes.clear();
+    sync();
+}
+
+void Studio::sync() {
+    const bool online = session.connected;
+    const bool valid = session.routing.valid();
+    target.setVisible(page==0 && !panelOnly && session.routing.multi);
+    move.setVisible(page==0 && !panelOnly && simulated);
+    patch.setVisible(page==0 && !panelOnly && simulated);
+    move.setEnabled(online && valid && selectionVisible());
+    patch.setEnabled(online && valid);
+    baseline.setEnabled(online && valid);
+    const auto& s = session.get(part,selected);
+    restore.setEnabled(selectionVisible() && session.canEdit(part,selected) && s.reference && (s.modified() || s.pending));
+    if (page == 0) {
+        if (!detailed()) instrument.setDisplay(session,part,selected);
+        for (auto& c : controls) c->update(session.get(part,c->id), session.canEdit(part,c->id), selected==c->id);
+    }
+    sample.setVisible(page==2 && simulated);
+    partial.setVisible(page==2 && simulated);
+    sample.setEnabled(online);
+    partial.setEnabled(online);
+    exportPair.setEnabled(!session.capture.b().empty());
+    chA.setEnabled(session.routing.multi);
+    chB.setEnabled(session.routing.multi);
+    inputs.setEnabled(!simulated);
+    outputs.setEnabled(!simulated);
+    fm.setEnabled(!simulated);
+    arm.setEnabled(!simulated && online && devices.outputOpen() && valid);
+    arm.setToggleState(!simulated && session.armed,dontSendNotification);
+    disconnect.setButtonText(simulationOnline ? "Disconnect" : "Reconnect");
+    disconnect.setVisible(page==3 && simulated);
+    refresh.setVisible(page==3 && !simulated);
+    repaint();
+}
+
+void Studio::timerCallback() {
+    const auto now = nowMs();
+    if (!simulated) {
+        if (now - lastScan > 1250) refreshDevices(false);
+        const auto dropped = devices.takeDropped();
+        if (dropped > 0) session.loss(dropped,now);
+        bool backlog = true;
+        for (int n=0;n<128;++n) {
+            auto packet = devices.pop();
+            if (!packet) { backlog = false; break; }
+            if (dropped) continue;
+            if (packet->partial) session.partial(packet->partial,packet->time);
+            else session.receive(packet->bytes, packet->time);
+        }
+        if (!backlog) session.tick(now,[this](const CC& cc){ return devices.send(cc); });
+    } else session.tick(now,{});
+    if (result.valid() && result.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        try { message(result.get()); }
+        catch (const std::exception& e) { message(String("Export failed. ") + e.what()); }
+    }
+    if (now - lastPaint >= 65) {
+        lastPaint = now;
+        if (page == 1) monitor.update();
+        sync();
+    }
+}
+
+void Studio::resized() {
+    auto r = getLocalBounds().reduced(24,0);
+    auto top = r.removeFromTop(74);
+    top.removeFromLeft(218);
+    for (auto& t : tabs) {
+        const int w = &t == &tabs[1] ? 132 : 108;
+        t.setBounds(top.removeFromLeft(w).reduced(4,19));
+    }
+    r.removeFromBottom(52);
+    body = r.withTrimmedTop(12);
+    toolbar = r.removeFromTop(62).reduced(0,13);
+    auto actions = toolbar;
+    auto place = [&](Component& c, int width) {
+        c.setBounds(actions.removeFromRight(width));
+        actions.removeFromRight(9);
+    };
+    place(restore,141);
+    place(baseline,126);
+    place(target,106);
+    isolate.setBounds(getWidth()-125,panelOnly?getHeight()-42:19,101,panelOnly?30:36);
+    zoom.setBounds(toolbar.withWidth(157));
+    instrument.setVisible(page==0 && !detailed());
+    for (auto& c:controls) c->setCompact(!detailed());
+    if (!detailed()) {
+        auto frame=panelOnly ? getLocalBounds().reduced(17,0).withTrimmedBottom(48)
+                               : r.withTrimmedBottom(86);
+        instrument.setBounds(frame.expanded(12,0));
+        instrument.setView(zoom.getSelectedId()-1);
+        for (auto& c:controls) {
+            auto bounds=instrument.controlBounds(c->id);
+            c->setVisible(page==0 && !bounds.isEmpty());
+            c->setBounds(bounds);
+        }
+        if (!selectionVisible()) {
+            for (auto& c:controls)
+                if (!c->getBounds().isEmpty()) { selected=c->id; break; }
+        }
+        auto actionBar=r.removeFromBottom(86).reduced(0,10).removeFromBottom(31);
+        patch.setBounds(actionBar.removeFromRight(103));
+        actionBar.removeFromRight(8);
+        move.setBounds(actionBar.removeFromRight(110));
+    } else {
+        for (auto& c:controls) c->setVisible(page==0);
+        auto left = r.removeFromLeft(roundToInt(r.getWidth() * .59f));
+        left.removeFromRight(7);
+        r.removeFromLeft(7);
+        const int half = (left.getHeight()-14)/2;
+        panels[0] = left.removeFromTop(half);
+        panels[1] = left.withTrimmedTop(14);
+        panels[2] = r.removeFromTop(half);
+        panels[3] = r.withTrimmedTop(14);
+        for (int i=0;i<4;++i) {
+            auto group = panels[i].reduced(9,9).withTrimmedTop(28);
+            const int n = i==2 ? 3 : i==3 ? 1 : 4;
+            const int w = group.getWidth()/(i>=2 ? 3 : 4);
+            for (int j=0;j<n;++j) controls[i*4+j-(i==3 ? 1 : 0)]->setBounds(group.removeFromLeft(w));
+            if (i==3) {
+                group.reduce(8,4);
+                auto buttons = group.removeFromBottom(33);
+                move.setBounds(buttons.removeFromLeft(buttons.getWidth()/2).withTrimmedRight(4));
+                patch.setBounds(buttons.withTrimmedLeft(4));
+            }
+        }
+
+    }
+    monitor.setBounds(body);
+    auto area = body.reduced(20, 0);
+    area.removeFromTop(125);
+    auto row = area.removeFromTop(35);
+    for (auto* button : {&setA,&setB,&exportPair,&sample,&partial})
+        button->setBounds(row.removeFromLeft(button==&setA || button==&setB ? 90 : 131).withTrimmedRight(8));
+    area.removeFromTop(14);
+    notes.setBounds(area.removeFromTop(34));
+    area.removeFromTop(52);
+    differences.setBounds(area.withTrimmedBottom(20));
+
+    area = body.reduced(24,0);
+    auto right = area.removeFromRight(area.getWidth()/2 - 31);
+    area.removeFromRight(62);
+    auto field = [](Rect rect, int y) { return rect.withY(rect.getY()+y).withHeight(36); };
+    endpoint.setBounds(field(area, 83).withTrimmedRight(134));
+    disconnect.setBounds(field(area,83).removeFromRight(124));
+    refresh.setBounds(disconnect.getBounds());
+    inputs.setBounds(field(area,163));
+    outputs.setBounds(field(area,243));
+    mode.setBounds(field(right,83));
+    global.setBounds(field(right,163));
+    chA.setBounds(field(right,243).withWidth(right.getWidth()/2-6));
+    chB.setBounds(field(right,243).withTrimmedLeft(right.getWidth()/2+6));
+    fm.setBounds(field(right,304));
+    arm.setBounds(field(right,345));
+}
+
+void Studio::paint(Graphics& g) {
+    g.fillAll(background);
+    if (!panelOnly) {
+        g.setColour(edge);
+        g.fillRect(24,73,getWidth()-48,1);
+        Path summitMark;
+        summitMark.startNewSubPath(25,46);
+        summitMark.lineTo(38,24);
+        summitMark.lineTo(51,46);
+        summitMark.lineTo(40,46);
+        summitMark.lineTo(52,24);
+        summitMark.lineTo(65,46);
+        g.setColour(mint);
+        g.strokePath(summitMark, PathStrokeType(2.5f,PathStrokeType::curved,PathStrokeType::rounded));
+        label(g,{77,15,154,42},"Summit Studio",22,textColour,true);
+    }
+    const auto& route = session.routing;
+    const bool online = session.connected;
+    auto status = !route.valid() ? "Check channels" : simulated ?
+        (online ? "Simulator" : "Simulator offline") :
+        (!online ? "Input offline" : session.armed ? "Output enabled" : "Listening only");
+    const int statusY=panelOnly ? getHeight()-44 : 20;
+    auto statusBox = Rect(getWidth()-(page==0?264:194),statusY,136,34);
+    g.setColour(online && route.valid() ? simulated ? purple : mint : orange);
+    g.fillEllipse(float(statusBox.getX()),float(statusY+13),8.f,8.f);
+    label(g,statusBox.withTrimmedLeft(17),status,15,soft,true);
+    const auto& p = registry[selected];
+    const auto& state = session.get(part,selected);
+    const auto routeName = String(route.multi ? part == Part::a ? "Multi A" : "Multi B" : "Single")
+        + "   ·   Ch " + (route.channel(part) ? String(route.channel(part)) : str("—"));
+    const auto program = session.program ? String(simulated ? "Test patch " : "Program ") +
+        String(*session.program).paddedLeft('0',3) : String("Patch unknown");
+    int changes=0, pending=0;
+    for (auto id : editorIds) {
+        changes += session.get(part,id).modified() ? 1 : 0;
+        pending += session.get(part,id).pending ? 1 : 0;
+    }
+    const auto context = program + "    /    " + routeName + "    /    " + String(changes) + " changed"
+        + (pending ? "    /    " + String(pending) + " pending" : "");
+    auto bottom = getLocalBounds().reduced(24,0).removeFromBottom(52);
+    if (panelOnly) {
+        bottom=bottom.withRight(statusBox.getX()-10);
+        String selectedValue=selectionVisible() ? str(p.label)+"   "+valueText(p,state.live) : zoom.getText();
+        if (state.pending && selectionVisible()) selectedValue+=str(" → ")+valueText(p,state.pending);
+        label(g,bottom,noticeUntil>nowMs()?notice:context+"    /    "+selectedValue,15,soft,true);
+        return;
+    }
+    if (noticeUntil > nowMs()) label(g,bottom,notice,15,orange,true);
+    else if (page==0 && !selectionVisible()) {
+        label(g,bottom,"Double-click the panel background to return to the full Summit.",14,soft);
+    }
+    else if (page == 0) {
+        label(g,bottom.removeFromLeft(126),p.address(),14,mint,true);
+        label(g,bottom.removeFromRight(233), session.canEdit(part,selected) ?
+            (state.pending ? (state.dispatched ? "Sent  /  unconfirmed" : "Queued") : str("Shift for fine  ·  Double-click to type"))
+            : "Output locked",14,state.pending ? orange : soft,false,Justification::centredRight);
+        label(g,bottom,str(p.help),14,soft);
+    } else label(g,bottom,context,15,soft);
+    if (page == 0) {
+        auto infoArea=toolbar.withTrimmedLeft(172).withRight((target.isVisible()?target.getX():baseline.getX())-8);
+        label(g,infoArea,context,15,textColour,true);
+        if (!detailed()) {
+            auto info=getLocalBounds().reduced(24,0).removeFromBottom(138).removeFromTop(86);
+            g.setColour(edge);
+            g.fillRect(info.removeFromTop(1));
+            auto top=info.removeFromTop(40);
+            if (!selectionVisible()) {
+                label(g,top,zoom.getText(),18,textColour,true);
+                label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
+                    part!=Part::single && (zoom.getSelectedId()==2 || zoom.getSelectedId()==8)
+                        ? "Select A or B to change the editor part. Other controls here are hardware only."
+                        : "Hardware only in this view. Select a control for details.",14,soft);
+                return;
+            }
+            label(g,top.removeFromLeft(244).withTrimmedRight(16),str(p.name),17,textColour,true);
+            auto number=[&](const String& title, const String& value, Colour color, int width) {
+                label(g,top.removeFromLeft(width),title+"   "+value,15,color,true);
+            };
+            number("Live",valueText(p,state.live),textColour,95);
+            number("Ref",valueText(p,state.reference),purple,92);
+            auto delta=state.live && state.reference ? String(*state.live-*state.reference) : str("—");
+            number(str("Δ"),delta,state.modified()?orange:soft,78);
+            number("Stored",valueText(p,state.stored),soft,105);
+            number("Init",valueText(p,state.init),soft,78);
+            number("Physical",valueText(p,state.physical),blue,128);
+            if (state.pending) number("Edit",valueText(p,state.pending),orange,90);
+            label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
+                "Cyan marks editable controls. Other controls are hardware only. Double-click a section to zoom.",14,soft);
+            return;
+        }
+        panel(g,panels[0],"FILTER",mint);
+        panel(g,panels[1],"AMPLIFIER ENVELOPE",blue);
+        panel(g,panels[2],"OSCILLATOR FM     /     MANUAL AMOUNT",orange);
+        panel(g,panels[3],"VOICE     /     PARAMETER INSPECTOR",purple);
+        auto info = panels[3].reduced(9,9).withTrimmedTop(28);
+        info.removeFromLeft(info.getWidth()/3);
+        info.reduce(9,4);
+        if (simulated) info.removeFromBottom(38);
+        const int step = jmin(29,info.getHeight()/5);
+        label(g,info.removeFromTop(step),str(p.name),16,textColour,true);
+        label(g,info.removeFromTop(step),String(p.address()) + "    ·    " + str(p.range),14,soft);
+        label(g,info.removeFromTop(step),"Reference    " + valueText(p,state.reference)
+            + "     /     Stored    " + valueText(p,state.stored),14,purple);
+        label(g,info.removeFromTop(step),"Physical    " + valueText(p,state.physical)
+            + "     /     Init    " + valueText(p,state.init),14,blue);
+        label(g,info.removeFromTop(step), simulated ? "Simulated movement and patches" :
+            state.pending ? "Awaiting observation" : "Unknown values appear as a dash",13.5f,soft);
+    }
+    if (page == 2) {
+        panel(g,body,"SYSEX CAPTURE     /     ONE CHANGE AT A TIME",mint);
+        auto r = body.reduced(20,0).withTrimmedTop(40);
+        label(g,r.removeFromTop(24),simulated ? "Use Test frame twice to try a comparison. Generated frames stay inside the simulator."
+            : str("On Summit, open Settings → Backup. Select PCurrent or Mcurrent, choose USBport and press Go."),16);
+        label(g,r.removeFromTop(24),"Pin the first complete frame with Set A. Change one value, repeat the transfer and choose Set B.",15,soft);
+        auto& c = session.capture;
+        label(g,r.removeFromTop(30),"Latest    " + String(c.latest().size()) + " bytes     /     A    " + String(c.a().size())
+            + "     /     B    " + String(c.b().size()) + "           " + preview(c.latest(),14),15,purple,true);
+        label(g,notes.getBounds().translated(0,43),"Byte differences    /    Candidate offsets only. Export includes the original frames.",14,soft);
+    }
+    if (page == 3) {
+        auto left = body.withWidth(body.getWidth()/2-7);
+        auto right = body.withTrimmedLeft(left.getWidth()+14);
+        panel(g,left,"MIDI CONNECTION",mint);
+        panel(g,right,"CHANNEL ROUTING",blue);
+        auto fieldTitle = [&](Component& c, String s) { label(g,c.getBounds().translated(0,-29),s,14,soft,true); };
+        fieldTitle(endpoint,"Source");
+        fieldTitle(inputs,"MIDI input");
+        fieldTitle(outputs,"MIDI output");
+        fieldTitle(mode,"Patch mode on the instrument");
+        fieldTitle(global,"Global channel");
+        fieldTitle(chA,"Part A");
+        fieldTitle(chB,"Part B");
+        auto info = left.reduced(24,0).withTrimmedTop(307);
+        label(g,info.removeFromTop(28),simulated ? "Offline  /  No MIDI ports are open" :
+            String("Input   ") + (devices.inputOpen()?"open":"closed") + "     /     Output   " + (devices.outputOpen()?"open":"closed"),16,mint,true);
+        for (auto line : {"Choose USB MIDI to look for Summit ports.", "On Summit set Local On and CC/NRPN to Rec+Tran.",
+                          "Match the channels shown by the instrument.", "Changing ports or routing clears the active session.",
+                          "Export pinned frames before changing settings."})
+            label(g,info.removeFromTop(24),line,14,soft);
+        info = right.reduced(24,0).withTrimmedTop(392);
+        label(g,info.removeFromTop(24),route.valid() ? "FM output requires firmware confirmation." : "Use three distinct MIDI channels.",14,orange,true);
+        label(g,info.removeFromTop(24),"Output sends only the 12 listed live controls.",14,soft);
+        label(g,info.removeFromTop(24),"Program and memory writes are disabled.",14,soft);
+    }
+}
+
+bool Studio::smoke(const File& directory) {
+    stopTimer();
+    setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
+    if (!directory.createDirectory()) return false;
+    move.onClick();
+    if (!session.get(part,selected).modified()) return false;
+    for (auto& c : controls) {
+        c->select();
+        const auto& p=registry[c->id];
+        c->change(session.get(part,c->id).live==p.low ? p.high : p.low);
+        if (!session.get(part,c->id).pending) return false;
+    }
+    patch.onClick();
+    controls.front()->select();
+    sample.onClick();
+    setA.onClick();
+    sample.onClick();
+    setB.onClick();
+    if (session.capture.a().empty() || session.capture.b().empty()) return false;
+    move.onClick();
+    noticeUntil = 0;
+    for (int width : {980,1560,1160}) {
+        setSize(width,width==980 ? 660 : width==1560 ? 794 : 750);
+        for (int i=0;i<4;++i) {
+            show(i);
+            auto image = createComponentSnapshot(getLocalBounds());
+            FileOutputStream out(directory.getChildFile(String(width)+"-"+String(i)+".png"));
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() || !PNGImageFormat().writeImageToStream(image,out)) return false;
+        }
+    }
+    show(0);
+    constexpr int expectedCounts[] {0,12,0,1,3,4,4,0,0};
+    for (int z : {1,2,3,4,5,6,7,8,99}) {
+        zoom.setSelectedId(z,sendNotificationSync);
+        const int count=int(std::count_if(controls.begin(),controls.end(),[](auto& c){return c->isVisible();}));
+        if (count != (z==99 ? 12 : expectedCounts[z])) return false;
+        if ((count>0) != selectionVisible() || (!count && restore.isEnabled())) return false;
+        auto image=createComponentSnapshot(getLocalBounds());
+        if (!image.isValid()) return false;
+        FileOutputStream out(directory.getChildFile("panel-"+String(z)+".png"));
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() || !PNGImageFormat().writeImageToStream(image,out)) return false;
+        for (auto& c : controls) {
+            if (z==1 || z==99) {
+                if (!c->isVisible() || !getLocalBounds().contains(c->getBounds())) return false;
+            }
+            if (c->isVisible() && getComponentAt(c->getBounds().getCentre()) != c.get()) {
+                Logger::writeToLog("Missed control " + str(registry[c->id].name) + " in view " + String(z));
+                return false;
+            }
+        }
+    }
+    zoom.setSelectedId(1,sendNotificationSync);
+    isolate.onClick();
+    if (zoom.isVisible() || tabs[0].isVisible() || !instrument.isVisible()) return false;
+    setSize(2100,706);
+    {
+        auto image=createComponentSnapshot(getLocalBounds());
+        FileOutputStream out(directory.getChildFile("summit.png"));
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() || !PNGImageFormat().writeImageToStream(image,out)) return false;
+    }
+    if (!keyPressed(KeyPress(KeyPress::escapeKey)) || !zoom.isVisible() || !tabs[0].isVisible()) return false;
+    mode.setSelectedId(2,sendNotificationSync);
+    target.setSelectedId(2,sendNotificationSync);
+    if (part != Part::b || !session.routing.multi) return false;
+    disconnect.onClick();
+    if (session.connected || session.armed) return false;
+    disconnect.onClick();
+    if (!session.connected || !session.armed) return false;
+    return simulated && !devices.inputOpen() && !devices.outputOpen();
+}
+} // namespace
+
+std::unique_ptr<juce::Component> createStudio() { return std::make_unique<Studio>(); }
+bool renderSmokeTest(const juce::File& path) { return std::make_unique<Studio>()->smoke(path); }
+} // namespace summit

@@ -1,0 +1,77 @@
+"""Build-only CSV validation, constexpr registry and coverage. No runtime dependency."""
+import argparse
+from panel import build_panel
+import csv
+import io
+import json
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+parser = argparse.ArgumentParser()
+parser.add_argument('--header', type=Path)
+parser.add_argument('--report', type=Path)
+parser.add_argument('--tested', type=Path, help='IDs emitted by completed protocol tests')
+parser.add_argument('--check', action='store_true')
+args = parser.parse_args()
+
+
+def read(name):
+    with (root / 'research' / name).open(encoding='utf-8', newline='') as f:
+        rows = list(csv.DictReader(f))
+    if len(set(r['id'] for r in rows)) != len(rows):
+        raise ValueError(f'Duplicate IDs in {name}')
+    return rows
+
+
+rows = read('midi_inventory.csv')
+editors = {r['id']: r for r in read('editor.csv')}
+tested = set(args.tested.read_text().splitlines()) if args.tested else set()
+if not tested.issubset(editors):
+    raise ValueError('Unrecognized test evidence')
+report = io.StringIO()
+writer = csv.writer(report, lineterminator='\n')
+writer.writerow(['id', 'verification', 'editor_implemented', 'unit_tested', 'simulation_tested',
+                 'physically_verified', 'sysex_decoded', 'caveat'])
+bindings = []
+indices = {}
+for i, row in enumerate(rows):
+    key = row['id']
+    indices[key] = i
+    spec = editors.get(key, {})
+    kind = {'CC': 'cc', 'CC pair': 'pair', 'NRPN': 'nrpn', 'NA': 'none'}[row['kind']]
+    numbers = [] if kind == 'none' or not row['number'] else [
+        int(s) for s in row['number'].replace(':', ',').split(',')]
+    if any(n < 0 or n > 127 for n in numbers) or len(numbers) > 2:
+        raise ValueError(key)
+    a, b = (numbers + [-1, -1])[:2]
+    low, high = int(row['raw_min'] or -1), int(row['raw_max'] or -1)
+    if spec and not (row['verification'] == 'officially_documented'
+                     and 0 <= low <= high <= 127
+                     and ((kind == 'cc' and len(numbers) == 1)
+                          or (kind == 'nrpn' and len(numbers) == 2))):
+        raise ValueError(f'Unsafe editor binding {key}')
+    strings = [key, row['section'], row['name'], row['range'], row['default'],
+               row['verification'], row['source'], row['caveat'], spec.get('label', ''),
+               spec.get('help', ''), spec.get('firmware', '')]
+    fields = [json.dumps(s, ensure_ascii=False) for s in strings]
+    fields += ['Kind::' + kind, 'Control::' + spec.get('type', 'none').replace('switch', 'toggle'),
+               str(a), str(b), str(low), str(high), spec.get('bias', '0')]
+    bindings.append('    Parameter{' + ', '.join(fields) + '}')
+    passed = int(key in tested)
+    writer.writerow([key, row['verification'], int(bool(spec)), passed, passed, 0, 0, row['caveat']])
+slots = ', '.join(str(indices[k]) for k in editors)
+header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'
+          'inline constexpr std::array registry {\n' + ',\n'.join(bindings) + '\n};\n'
+          f'inline constexpr std::array<int, {len(editors)}> editorIds {{{slots}}};\n')
+if args.header:
+    panel = build_panel(root, indices, editors)
+    args.header.parent.mkdir(parents=True, exist_ok=True)
+    args.header.with_name("Panel.inc").write_text(panel, encoding="utf-8")
+for path, content in [(args.header, header), (args.report, report.getvalue())]:
+    if path:
+        if args.check:
+            if path.read_text(encoding='utf-8') != content:
+                raise SystemExit(f'Stale file {path}')
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding='utf-8')

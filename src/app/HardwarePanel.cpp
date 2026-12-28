@@ -1,0 +1,546 @@
+#include "HardwarePanel.h"
+
+namespace summit::hardware {
+namespace {
+using Area = Rectangle<float>;
+using XY = Point<float>;
+const Colour ink(0xfff0f1f2), cyan(0xff53cbea), amber(0xffff672b), black(0xff09090b);
+constexpr float pi = MathConstants<float>::pi;
+Area box(float x,float y,float w,float h) { return {x-w/2,y-h/2,w,h}; }
+void print(Graphics& g, float x, float y, String name, float size=8.8f, float w=54,
+           Justification align=Justification::centred, Colour colour=ink) {
+    g.setColour(colour);
+    g.setFont(font(size,true).withHorizontalScale(.89f));
+    g.drawFittedText(name,box(x,y,w,size+4).toNearestInt(),align,1,.7f);
+}
+void shade(Graphics& g,Area r,Colour top,Colour bottom,float radius=0) {
+    g.setGradientFill(ColourGradient(top,r.getX(),r.getY(),bottom,r.getX(),r.getBottom(),false));
+    g.fillRoundedRectangle(r,radius);
+}
+void lamp(Graphics& g,float x,float y,bool lit=false,Colour c=amber) {
+    if (lit) {
+        g.setGradientFill(ColourGradient(c.withAlpha(.58f),x,y,c.withAlpha(0.f),x+10,y,true));
+        g.fillEllipse(box(x,y,20,17));
+    }
+    shade(g,box(x,y,9,4.6f),lit ? c : Colour(0xff07080a),lit ? c.brighter(.45f) : Colour(0xff373b3f),2);
+    g.setColour(lit ? Colour(0xffffdfa3) : Colour(0x484e5054));
+    g.fillRoundedRectangle(box(x,y,5,1.4f),.7f);
+}
+void rule(Graphics& g,float x,float y,float end,String title, float thickness=3.3f) {
+    g.setColour(cyan);
+    g.fillRect(x,y,end-x,thickness);
+    float w=title.contains("ENVELOPE") ? 55.f : end-x;
+    print(g,x+w/2,y+8,title,9.7f,w,Justification::centredLeft);
+}
+void bracket(Graphics& g,float x,float end,float y, String text) {
+    g.setColour(ink.withAlpha(.83f));
+    if (text.isEmpty()) {
+        const bool forward=x==1118 || x==1213;
+        const float from=forward?x:end, to=forward?end-17:x+17;
+        g.drawLine(from,y-6,from,y,.95f);
+        g.drawLine(from,y,to,y,.95f);
+        return;
+    }
+    g.drawLine(x,y-8,x,y,.95f);
+    g.drawLine(end,y-8,end,y,.95f);
+    auto m=(x+end)/2;
+    g.drawLine(x,y,m-12,y,.95f);
+    g.drawLine(m+12,y,end,y,.95f);
+    print(g,m,y,text,8,24);
+}
+void button(Graphics& g, const PanelItem& c, bool on=false, Colour light=amber) {
+    const bool pad=c.finish==Finish::pad, small=c.finish==Finish::small;
+    const bool white=c.finish==Finish::white;
+    float x=c.x, y=c.y;
+    auto r=box(x,y,pad || small ? 24.f : 28.f, pad ? 24.f : 11.f);
+    g.setColour(Colour(0x8c000000));
+    g.fillRoundedRectangle(r.expanded(3,2).translated(1,2),3);
+    g.setColour(black);
+    g.fillRoundedRectangle(r.expanded(pad ? 3.f : 1.4f),2);
+    if (on) {
+        g.setColour(light.withAlpha(.22f));
+        g.fillRoundedRectangle(r.expanded(3),4);
+    }
+    auto a=white ? Colour(0xfffbffff) : pad||small ? Colour(0xff788792) : Colour(0xff38393c);
+    auto b=white ? Colour(0xffcbd4d7) : pad||small ? Colour(0xffb4c3cd) : Colour(0xff17181a);
+    shade(g,r,on ? light.brighter(.22f) : a, on ? light : b,1.7f);
+    g.setColour(Colours::white.withAlpha(white ? .7f : .15f));
+    g.drawRoundedRectangle(r.reduced(.35f),1.3f,.65f);
+    if (pad || small) print(g,x,y,str(c.caption),8.6f,21,Justification::centred,black);
+    else print(g,x,y+11,str(c.caption),8.55f,36);
+}
+void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focus=false) {
+    const bool large=c.name=="Frequency" || c.shape==Shape::volume;
+    const float x=c.x, y=c.y, radius=large ? 22.f : 16.6f;
+    const XY centre{x,y};
+    auto point=[&](float d,float angle){return centre.getPointOnCircumference(d,angle);};
+    auto line=[&](float angle,float start,float end,float thickness,Colour colour) {
+        g.setColour(colour);
+        g.drawLine({point(start,angle),point(end,angle)},thickness);
+    };
+    const float tick=radius+4.1f;
+    if (c.shape!=Shape::encoder) {
+        for (int i=-5;i<=5;++i) {
+            const auto p=point(tick,i*.486f);
+            g.setColour(ink);
+            if (!i && (c.name=="Fine" || c.name=="Coarse" || c.name=="Env Depth"))
+                g.fillRect(box(p.x,p.y,1.7f,4));
+            else g.fillEllipse(box(p.x,p.y,2.3f,2.3f));
+        }
+    }
+    g.setGradientFill(ColourGradient(Colour(0xe5000000),x+5,y+5,Colours::transparentBlack,x+radius*1.9f,y+5,true));
+    g.fillEllipse(box(x+5,y+5,3*radius,3*radius));
+    auto rim=box(x,y,2*radius,2*radius);
+    shade(g,rim,Colour(0xff383839),Colour(0xff030304),radius);
+    for (int i=0;i<52;++i) {
+        float t=i*pi/26;
+        line(t,radius-2.4f,radius-.6f,1,Colour(0x6a000000));
+    }
+    const float metal=radius*.63f;
+    g.setColour(black);
+    g.fillEllipse(box(x,y,metal*2+3,metal*2+3));
+    // A brushed metal reflection. The reflection never encodes a parameter value.
+    g.saveState();
+    Path cap;
+    cap.addEllipse(box(x,y,metal*2,metal*2));
+    g.reduceClipRegion(cap);
+    g.setColour(Colour(0xffc8c9c7));
+    g.fillPath(cap);
+    for (int i=0;i<96;++i) {
+        const float t=i*pi/48.f;
+        float l=.79f+.16f*std::cos(4*t-1.7f)+.045f*std::cos(8*t+.3f);
+        line(t,0,metal+1,metal*.095f,Colour::fromFloatRGBA(l,l,l*.985f,1));
+    }
+    g.restoreState();
+    g.setColour(Colour(0x99f5f5ed));
+    g.strokePath(cap, PathStrokeType(.62f));
+    if (state) {
+        const auto& p=registry[c.id];
+        auto angle=[&](int value){return 4.86f*(value-p.low)/(p.high-p.low)-2.43f;};
+        if (state->live) {
+            auto a=angle(*state->live);
+            line(a,1.4f,metal,1.85f,black);
+            line(a,metal,radius,2.4f,ink);
+        } else print(g,x,y,"?",12,11,Justification::centred,black);
+        if (state->modified()) {
+            Path arc;
+            arc.addCentredArc(x,y,tick-2,tick-2,0,angle(*state->reference),angle(*state->live),true);
+            g.setColour(*state->live>*state->reference ? orange : blue);
+            g.strokePath(arc,PathStrokeType(1.9f));
+        }
+        if (state->reference) line(angle(*state->reference),tick-3,tick+2,3,purple);
+        if (state->physical) line(angle(*state->physical),tick+2,tick+4,3,blue);
+        if (state->pending) line(angle(*state->pending),metal,tick+2,2.5f,orange);
+        if (focus) {
+            g.setColour(cyan);
+            g.drawEllipse(rim.expanded(6.6f),1.4f);
+        }
+    }
+    if (c.shape==Shape::volume) {
+        print(g,x,y+26,"Master");
+        print(g,x,y+34,"Volume");
+    } else print(g,x,y+(large?29:25),str(c.caption),8.65f,c.section=="Filter" ? 52:46);
+}
+void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=false) {
+    float x=c.x,y=c.y;
+    g.setColour(ink.withAlpha(.85f));
+    for (int i=-5;i<=5;++i) g.fillRect(box(x,y+9.25f*i,29,1.15f));
+    g.setColour(Colour(0xff040405));
+    g.fillRoundedRectangle(box(x,y,9,105),1.6f);
+    auto pos=[&](int raw){return y+46-92.f*raw/127;};
+    // A translucent cap indicates that the position is unavailable.
+    float handle=s && s->live ? pos(*s->live) : y;
+    g.saveState();
+    if (!s || !s->live) g.beginTransparencyLayer(.46f);
+    auto slot=box(x,handle,28,15);
+    g.setColour(Colour(0x90000000));
+    g.fillRoundedRectangle(slot.translated(1,3).expanded(2),3);
+    shade(g,slot,Colour(0xff64676b),black,1.4f);
+    shade(g,slot.withTrimmedTop(8),black,Colour(0xff58595e),1.f);
+    g.setColour(ink);
+    g.fillRect(box(x,handle,27,1.8f));
+    if (!s || !s->live) g.endTransparencyLayer();
+    g.restoreState();
+    if (s) {
+        if (s->reference) {g.setColour(purple);g.fillRect(box(x-11,pos(*s->reference),13,2.5f));}
+        if (s->pending) {g.setColour(orange);g.fillRect(box(x,pos(*s->pending),27,2.5f));}
+        if (s->physical) {g.setColour(blue);g.fillRect(box(x+12,pos(*s->physical),10,2.5f));}
+        if (focus) {g.setColour(cyan);g.drawRoundedRectangle(slot.expanded(1.8f),2,1.4f);}
+    }
+    print(g,x,y+59,str(c.caption),8.8f,37);
+}
+void wheel(Graphics& g,const PanelItem& c) {
+    const float x=c.x, y=c.y;
+    g.setColour(black);
+    g.fillRoundedRectangle(box(x,y,35,122),3);
+    auto r=box(x-2,y,31,118);
+    ColourGradient rubber(Colour(0xff101113),x,y-60,Colour(0xff050506),x,y+60,false);
+    rubber.addColour(.22,Colour(0xff47484a));
+    rubber.addColour(.48,Colour(0xff151518));
+    rubber.addColour(.7,Colour(0xff3a3c3f));
+    g.setGradientFill(rubber);
+    g.fillRoundedRectangle(r,11);
+    for (int i=-1;i<2;i+=2) {
+        Path stripe;
+        stripe.startNewSubPath(x-7,y+i*25);
+        stripe.quadraticTo(x-6,y+i*47,x+2,y+i*58);
+        g.setColour(amber);
+        g.strokePath(stripe,PathStrokeType(5));
+    }
+    print(g,x,y+69,str(c.caption));
+}
+void keybed(Graphics& g) {
+    constexpr float w=1734.f/36;
+    g.setColour(black);
+    g.fillRect(402,1214,1754,286);
+    for (int i=0;i<36;++i) {
+        const float x=412+i*w;
+        auto key=Area{x,1218,w-1.4f,282};
+        shade(g,key,Colour(0xffb3b3ae),Colour(0xffdadbd7),4);
+        ColourGradient ivory(Colour(0xff898b89),x,1218,Colour(0xfffafaf8),x,1497,false);
+        ivory.addColour(.06,Colour(0xffe8e9e8));
+        ivory.addColour(.6,Colour(0xfff6f6f4));
+        g.setGradientFill(ivory);
+        g.fillRoundedRectangle(key.withTrimmedBottom(3),3.4f);
+        g.setColour(Colour(0x28ffffff));
+        g.drawRoundedRectangle(key.reduced(1),3,1);
+    }
+    for (int oct=0;oct<5;++oct) {
+        for (float offset : {.84f,2.04f,3.86f,4.98f,6.13f}) {
+            float x=412+w*(oct*7+offset);
+            auto key=box(x,1309,30,184);
+            g.setGradientFill(ColourGradient(Colour(0x89000000),x-13,1309,Colours::transparentBlack,x-26,1309,false));
+            g.fillRect(key.expanded(12,0).withRight(x));
+            g.setGradientFill(ColourGradient(Colour(0x59000000),x+15,1309,Colours::transparentBlack,x+21,1309,false));
+            g.fillRect(key.expanded(6,0).withLeft(x));
+            g.setColour(Colour(0x54000000));
+            g.fillRoundedRectangle(key.translated(0,3),3);
+            g.setColour(Colour(0xff030304));
+            g.fillRoundedRectangle(key,1.8f);
+            ColourGradient ebony(Colour(0xff09090a),x-15,1309,Colour(0xff1a1b1c),x+15,1309,false);
+            ebony.addColour(.15,Colour(0xff26272a));
+            ebony.addColour(.2,Colour(0xff070709));
+            ebony.addColour(.89,Colour(0xff070709));
+            g.setGradientFill(ebony);
+            g.fillRoundedRectangle(key.reduced(1,0).withTrimmedBottom(12),1.7f);
+            shade(g,box(x,1390,21,13),Colour(0xff303133),Colour(0xff08090b),2);
+        }
+    }
+}
+void chassis(Graphics& g) {
+    shade(g,{188,877,2024,621},Colour(0xff252628),Colour(0xff19191b),4);
+    g.setColour(Colour(0xff747477));
+    g.fillRect(193,877,2015,2);
+    shade(g,{2033,871,72,6},Colour(0xff616364),black,1);
+    shade(g,{2128,869,20,8},Colour(0xff616364),black,2);
+    Random grain(846);
+    for (float x : {172.f,2206.f}) {
+        Area wood{x,877,22,621};
+        shade(g,wood,Colour(0xffb57647),Colour(0xff865537),3);
+        for (int i=0;i<155;++i) {
+            float u=x+1+grain.nextFloat()*19,y=877+grain.nextFloat()*567;
+            g.setColour(Colour(0xff37231c).withAlpha(.04f+grain.nextFloat()*.18f));
+            g.drawLine(u,y,u+grain.nextFloat()*1.8f,y+grain.nextFloat()*51,.4f+grain.nextFloat()*1.5f);
+        }
+        g.setColour(Colour(0xffd5a477));
+        g.drawRoundedRectangle(wood.reduced(.5f),2,.85f);
+        g.setColour(Colour(0x9b130f0c));
+        g.fillRect(x==172?191:2206,878,3,618);
+    }
+    // Original letterforms and mark drawn with strokes, independent of the product photo.
+    g.setColour(ink);
+    g.fillRoundedRectangle(220,887,21,21,2);
+    g.setColour(black);
+    g.drawLine(223,900,232,890,4);
+    g.drawLine(229,905,238,895,4);
+    Path word;
+    word.startNewSubPath(2055,891); word.lineTo(2039,891);
+    word.quadraticTo(2033,894,2039,897); word.lineTo(2051,897);
+    word.quadraticTo(2057,900,2051,903); word.lineTo(2034,903);
+    word.startNewSubPath(2060,889); word.lineTo(2060,899);
+    word.quadraticTo(2060,904,2067,904); word.lineTo(2072,904);
+    word.quadraticTo(2078,904,2078,899); word.lineTo(2078,889);
+    for (float x : {2080.f,2109.f}) {
+        word.startNewSubPath(x,905); word.lineTo(x+10,891); word.lineTo(x+19,905);
+        word.startNewSubPath(x+14,897);word.lineTo(x+19,891);word.lineTo(x+29,905);
+    }
+    word.startNewSubPath(2144,889); word.lineTo(2144,905);
+    word.startNewSubPath(2150,891); word.lineTo(2177,891);
+    word.startNewSubPath(2163,891); word.lineTo(2163,905);
+    g.setColour(ink);
+    g.strokePath(word,PathStrokeType(5,PathStrokeType::curved));
+    print(g,463,1197,"OXFORD OSCILLATORS",12.6f,125,Justification::centredLeft);
+    print(g,2059,1196,"BI-TIMBRAL POLYPHONIC SYNTHESISER",12.4f,200,Justification::centredRight);
+}
+
+void choices(Graphics& g,int x,int y,std::initializer_list<const char*> labels, int width=30, int lit=-1) {
+    int i=0;
+    for (auto name : labels) {
+        lamp(g,x,y,i==lit);
+        print(g,x+7+width/2.f,y,str(name),8,width,Justification::centredLeft);
+        y+=9;
+        ++i;
+    }
+}
+void waves(Graphics& g,float x,float y,bool oscillator) {
+    for (int i=0;i<(oscillator?3:2);++i) lamp(g,x,y+9*i);
+    Path lines;
+    lines.startNewSubPath(x+6,y+1);
+    lines.cubicTo(x+8,y-6,x+11,y+6,x+14,y-1);
+    lines.startNewSubPath(x+18,y+2); lines.lineTo(x+26,y-2); lines.lineTo(x+26,y+2);
+    lines.startNewSubPath(x+6,y+11); lines.lineTo(x+10,y+7); lines.lineTo(x+14,y+11);
+    if (oscillator) {
+        lines.startNewSubPath(x+18,y+11);lines.lineTo(x+18,y+7);
+        lines.lineTo(x+24,y+7);lines.lineTo(x+24,y+11);lines.lineTo(x+27,y+11);
+        print(g,x+15,y+18,"more",7.7f,20);
+    } else print(g,x+24,y+9,"S+H",7.4f,15);
+    g.setColour(ink);
+    g.strokePath(lines,PathStrokeType(1));
+}
+void printing(Graphics& g,int view) {
+    if (!view || view==1) {
+        rule(g,220,910,347,"MASTER");
+        rule(g,352,910,605,"MENU");
+        print(g,312,1010,"-     Patch     +",9,60);
+        print(g,475,1095,"<     Page     >",9,58);
+        print(g,584,1095,"-     Value     +",9,58);
+        for(int i=0;i<3;++i) {
+            g.setColour(ink);
+            g.drawLine(388,1017+i*26,399,1020+i*11,.9f);
+        }
+        rule(g,222,1021,347,"ACTIVE VOICES",1.5f);
+    }
+    if (!view || view==1 || view==7) {
+        rule(g,222,1073,347,"MULTI PART CONTROL",1.5f);
+        bracket(g,271,310,1119,"Both");
+        rule(g,222,1125,347,"MULTI MODE",1.5f);
+        rule(g,222,1177,347,"ANIMATES",1.5f);
+        print(g,292,1260,"Octave");
+    }
+    if (!view || view==2) {
+        rule(g,612,909,787,"VOICE");
+        choices(g,657,935,{"Poly","Poly 2"});
+        for (int i=0;i<3;++i) {
+            lamp(g,638,935+i*10);
+            print(g,620,935+i*10,StringArray{"Mono","Mono 2","Mono LG"}[i],7.7f,26);
+        }
+        rule(g,612,998,787,"ARP");
+        for (int i=0;i<7;++i) {
+            auto pos=XY(702,1124).getPointOnCircumference(27,-1.91f+.5f*i);
+            print(g,pos.x,pos.y,String(i+1),8,9);
+        }
+        print(g,756,1099,"Play",8,17);
+        print(g,778,1102,"Random",8,24);
+        print(g,778,1111,"Chord",8,19);
+        print(g,730,1105,str("▲▼"),7,15);
+    }
+    if (!view || view==3) {
+        rule(g,1189,908,1276,"FM");
+        for (int i=0;i<3;++i) {
+            int y=934+i*90;
+            rule(g,793,y-26,1183,"OSCILLATOR "+String(i+1));
+            lamp(g,800,y+10);lamp(g,800,y+19);
+            print(g,819,y+10,"16'    4'",8,24);
+            print(g,819,y+19,"8'      2'",8,24);
+            waves(g,949,y,true);
+            choices(g,1152,y,{"Manual","Mod Env 1","LFO 1"},31);
+            choices(g,1247,y,{"Manual","Mod Env 2","LFO 2"},27,0);
+            bracket(g,1011,1065,y+48,"Pitch");
+            bracket(g,1118,1161,y+48,"");
+            bracket(g,1213,1256,y+48,"");
+        }
+    }
+    if (!view || view==4) {
+        rule(g,1282,908,1386,"MIXER");
+        rule(g,1392,908,1552,"FILTER");
+        choices(g,1406,1068,{"Amp Env","Mod Env"},30,0);
+        choices(g,1406,1122,{"12 dB","24 dB"});
+        choices(g,1514,1103,{"LP","BP","HP","more"});
+    }
+    if (!view || view==5) {
+        rule(g,1557,908,1766,"AMP ENVELOPE");
+        rule(g,1557,1038,1766,"MOD ENVELOPES");
+        choices(g,1569,1122,{"1","2"},12);
+    }
+    if (!view || view==6) {
+        for(int i=0;i<2;++i) {
+            const int y=934+i*90;
+            rule(g,1772,y-26,1955,"LFO "+String(i+1));
+            waves(g,1782,y+10,false);
+            choices(g,1877,y,{"Low","High","Sync"},19);
+            bracket(g,1886,1930,y+48,"");
+        }
+        rule(g,1772,1087,1955,"GLOBAL LFO 3 & 4");
+        choices(g,1782,1122,{"3","4"},12);
+        waves(g,1827,1122,false);
+        bracket(g,1885,1930,1160,"");
+        rule(g,1960,908,2006,"DISTORTION");
+        rule(g,2012,908,2177,"CHORUS");
+        choices(g,2077,934,{"2 Tap","4 Tap","Ensemble"},30);
+        rule(g,1960,998,2177,"DELAY");
+        bracket(g,2036,2086,1071,"");
+        rule(g,1960,1087,2006,"EFFECTS");
+        rule(g,2012,1087,2177,"REVERB");
+        choices(g,2077,1112,{"1","2","3"},13);
+    }
+}
+void screen(Graphics& g,const std::array<String,4>& lines) {
+    Area area{398,1011,153,48};
+    shade(g,area.expanded(2),black,Colour(0xff36383a),2);
+    shade(g,area,Colour(0xff0e1214),Colour(0xff1b1d1d),1);
+    g.setColour(Colour(0xffc5efff));
+    g.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(),13,Font::plain)));
+    for(int i=0;i<4;++i)
+        g.drawFittedText(lines[i],401,1012+i*11,147,13,Justification::centredLeft,1);
+}
+} // namespace
+
+Area PanelItem::bounds() const {
+    switch (shape) {
+        case Shape::volume: return box(x,y,54,62);
+        case Shape::knob: return box(x,y+3,50,60);
+        case Shape::encoder: return box(x,y,44,44);
+        case Shape::slider: return box(x,y+4,38,124);
+        case Shape::button: return box(x,y+3,36,finish==Finish::pad?36:26);
+        case Shape::display: return box(x,y,153,48);
+        case Shape::led: return box(x,y,120,33);
+        case Shape::key: return box(x,y,1734,282);
+        case Shape::wheel: return box(x,y,40,130);
+    }
+    return {};
+}
+
+Panel::Panel() {
+    setBufferedToImage(true);
+    setTitle("Summit front panel");
+}
+
+void Panel::setView(int i) {
+    if (i == view) return;
+    view=jlimit(0,int(std::size(views))-1,i);
+    resized();
+    repaint();
+}
+void Panel::resized() {
+    auto source=views[view].area.toFloat();
+    auto dest=getLocalBounds().toFloat().reduced(5);
+    float scale=jmin(dest.getWidth()/source.getWidth(),dest.getHeight()/source.getHeight());
+    transform=AffineTransform::translation(-source.getCentreX(),-source.getCentreY())
+        .scaled(scale).translated(dest.getCentreX(),dest.getCentreY());
+}
+void Panel::setDisplay(const Session& session, Part target, int selected) {
+    const auto& p=registry[selected];
+    const auto& s=session.get(target,selected);
+    auto program=session.program ? String(*session.program).paddedLeft('0',3) : "---";
+    std::array<String,4> next {
+        (session.simulated?"SIM ":"USB ")+program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
+        str(p.name), "Live   "+valueText(p,s.live),
+        s.pending ? "Edit   "+valueText(p,s.pending) : "Ref    "+valueText(p,s.reference)
+    };
+    if (next==display && target==part && session.simulated==simulated) return;
+    display=next;
+    part=target;
+    simulated=session.simulated;
+    repaint();
+}
+void Panel::paint(Graphics& g) {
+    g.addTransform(transform);
+    g.reduceClipRegion(views[view].area);
+    chassis(g);
+    printing(g,view);
+    for (const auto& item : panelItems) {
+        if (item.id>=0 || !views[view].area.contains(item.x,item.y)) continue;
+        if (view==2 && item.section=="Menu") continue;
+        switch(item.shape) {
+            case Shape::volume:
+            case Shape::encoder:
+            case Shape::knob: knob(g,item); break;
+            case Shape::slider: fader(g,item); break;
+            case Shape::key: keybed(g); break;
+            case Shape::wheel: wheel(g,item); break;
+            case Shape::display: screen(g,display); break;
+            case Shape::led:
+                for(int i=0;i<16;++i) {
+                    int x=232+(i%8)*14;
+                    lamp(g,x,1047+(i/8)*9);
+                    print(g,x,i<8 ? 1039:1063,String(i+1),7.8f,12);
+                }
+                break;
+            case Shape::button: {
+                const bool a=part==Part::a && item.name=="A";
+                const bool b=part==Part::b && item.name=="B";
+                const bool mode=part==Part::single ? item.name=="Single" : item.name=="Multi";
+                button(g,item,a||b||mode,a ? blue:amber);
+                break;
+            }
+        }
+    }
+}
+Rect Panel::controlBounds(int id) const {
+    for (const auto& item:panelItems)
+        if (item.id==id && views[view].area.contains(item.x,item.y))
+            return item.bounds().transformedBy(transform).getSmallestIntegerContainer().translated(getX(),getY());
+    return {};
+}
+void Panel::drawEditor(Graphics& g,const Component& child,int id,const State& state,bool focused) {
+    for (const auto& item:panelItems) {
+        if (item.id!=id) continue;
+        g.addTransform(transform.translated(float(getX()-child.getX()),float(getY()-child.getY())));
+        if (item.shape==Shape::knob) knob(g,item,&state,focused);
+        if (item.shape==Shape::slider) fader(g,item,&state,focused);
+        if (item.shape==Shape::button) {
+            button(g,item,state.live==1);
+            if (focused) {
+                g.setColour(cyan);
+                g.drawRoundedRectangle(box(item.x,item.y,32,16),2,1.5f);
+            }
+        }
+        g.setColour(state.pending ? orange : state.restored ? mint : cyan);
+        if (item.shape==Shape::button)
+            g.fillRoundedRectangle(box(item.x,item.y-8,14,2),1);
+        else
+            g.fillRoundedRectangle(box(item.x,item.bounds().getBottom()-1.5f,14,2),1);
+        return;
+    }
+}
+
+const PanelItem* Panel::itemAt(Point<int> point) const {
+    auto p=point.toFloat().transformedBy(transform.inverted());
+    if (views[view].area.toFloat().contains(p))
+        for (const auto& c:panelItems)
+            if (views[view].area.contains(c.x,c.y) && !(view==2 && c.section=="Menu")
+                && c.bounds().contains(p)) return &c;
+    return nullptr;
+}
+String Panel::describe(const PanelItem& c) const {
+    const String title=str(c.section)+" / "+str(c.name);
+    if (c.section=="Multipart Control" && part!=Part::single)
+        return title+"   Select the editor part. No mode message is sent.";
+    if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
+        return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
+    if (c.section=="FM" || (c.section=="Filter" && c.name=="Source"))
+        return title+"   /   Fixed editor assignment. Source switching is hardware only.";
+    if (c.shape==Shape::display) return "Studio display of observed values. No hardware OLED data.";
+    if (c.shape==Shape::led) return "Active voice indicators are unavailable over this connection.";
+    return title+"   /   Hardware only in this build"+(c.context.empty()?String():"   /   "+str(c.context));
+}
+void Panel::mouseMove(const MouseEvent& e) {
+    auto* c=itemAt(e.getPosition());
+    setTooltip(c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
+    setMouseCursor(c && c->section=="Multipart Control" && part!=Part::single ?
+                    MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
+}
+void Panel::mouseDown(const MouseEvent& e) {
+    if (auto* c=itemAt(e.getPosition())) {
+        if (c->section=="Multipart Control" && part!=Part::single)
+            onPart(c->name=="A" ? Part::a : Part::b);
+        else onInfo(describe(*c));
+    }
+}
+void Panel::mouseDoubleClick(const MouseEvent& e) {
+    if (view) { onZoom(0); return; }
+    auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
+    for (int i=int(std::size(views))-1;i>0;--i)
+        if (views[i].area.toFloat().contains(p)) {onZoom(i);return;}
+}
+} // namespace summit::hardware

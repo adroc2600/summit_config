@@ -1,0 +1,13 @@
+id,label,type,bias,firmware,help
+filter_resonance,Resonance,knob,0,guide,Emphasis near the filter frequency. Keep monitoring volume low when testing.
+filter_overdrive,Overdrive,knob,0,guide,Drive into the filter before filtering.
+filter_key_tracking,Key tracking,knob,0,guide,Amount by which played pitch changes the filter frequency.
+filter_ampenv_filter,Amp Env depth,knob,64,guide,Signed contribution of the amplifier envelope to the filter frequency.
+amp_envelope_attack,Attack,fader,0,guide,Time to reach peak level at the start of a note.
+amp_envelope_decay,Decay,fader,0,guide,Time to move from the peak to the sustain level.
+amp_envelope_sustain,Sustain,fader,0,guide,Level maintained while a note is held.
+amp_envelope_release,Release,fader,0,guide,Fade after note release. The raw value is not a duration in seconds.
+fm_osc3_1_manual_amount,Osc 3 → 1,knob,0,2.1,Manual depth of oscillator 3 modulating oscillator 1.
+fm_osc1_2_manual_amount,Osc 1 → 2,knob,0,2.1,Manual depth of oscillator 1 modulating oscillator 2.
+fm_osc2_3_manual_amount,Osc 2 → 3,knob,0,2.1,Manual depth of oscillator 2 modulating oscillator 3.
+glide_on,Glide,switch,0,guide,Enables glide between pitches. The glide time is separate.

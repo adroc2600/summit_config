@@ -1,0 +1,401 @@
+#include "Session.h"
+
+#include <array>
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+
+namespace {
+using namespace summit;
+
+// Remains active in Release builds. Include the failing expression in ctest output.
+#define CHECK(...) do { if (!(__VA_ARGS__)) throw std::runtime_error( \
+    "CoreTests.cpp line " + std::to_string(__LINE__) + " failed: " #__VA_ARGS__); } while (false)
+
+bool noOutput(const CC&) {
+    throw std::runtime_error("unexpected MIDI output");
+}
+
+int parameter(std::string_view name) {
+    const auto id = findParameter(name);
+    CHECK(id >= 0);
+    return id;
+}
+
+const int resonance = parameter("filter_resonance");
+const int attack = parameter("amp_envelope_attack");
+const int fm = parameter("fm_osc3_1_manual_amount");
+
+void testWireFixtures() {
+    // Independent examples from the Summit appendix and the firmware addendum p. 15.
+    // A registry typo would otherwise cancel out during encode/decode round trips.
+    struct Fixture {
+        std::string_view id;
+        int low, high;
+        std::vector<CC> messages;
+    };
+    const Fixture examples[] = {
+        {"filter_resonance", 0, 127, {{0xB0, 79, 42}}},
+        {"filter_overdrive", 0, 127, {{0xB0, 80, 43}}},
+        {"filter_key_tracking", 0, 127, {{0xB0, 75, 44}}},
+        {"filter_ampenv_filter", 1, 127, {{0xB0, 77, 54}}},
+        {"amp_envelope_attack", 0, 127, {{0xB0, 86, 45}}},
+        {"amp_envelope_decay", 0, 127, {{0xB0, 87, 46}}},
+        {"amp_envelope_sustain", 0, 127, {{0xB0, 88, 47}}},
+        {"amp_envelope_release", 0, 127, {{0xB0, 89, 48}}},
+        {"fm_osc3_1_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 13}, {0xB0, 6, 49}}},
+        {"fm_osc1_2_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 17}, {0xB0, 6, 50}}},
+        {"fm_osc2_3_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 21}, {0xB0, 6, 51}}},
+        {"glide_on", 0, 1, {{0xB0, 35, 1}}}
+    };
+    std::set<int> covered;
+    for (const auto& f : examples) {
+        const int id = parameter(f.id);
+        const auto& p = registry[id];
+        CHECK(writable(id) && p.low == f.low && p.high == f.high);
+        CHECK(p.verification == "officially_documented");
+        CHECK(encode(id, 1, f.messages.back()[2]) == f.messages);
+        CHECK(covered.insert(id).second);
+    }
+    CHECK(covered.size() == editorIds.size());
+    CHECK(covered == std::set<int>(editorIds.begin(), editorIds.end()));
+    for (std::size_t i = 0; i < registry.size(); ++i) {
+        const int id = static_cast<int>(i);
+        CHECK(parameter(registry[i].id) == id);
+        CHECK(writable(id) == covered.contains(id));
+        if (!writable(id))
+            CHECK(encode(id, 1, registry[i].low).empty());
+    }
+    CHECK(encode(-1, 1, 0).empty());
+    CHECK(encode(static_cast<int>(registry.size()), 1, 0).empty());
+    const auto& depth = registry[parameter("filter_ampenv_filter")];
+    CHECK(depth.display(1) == -63 && depth.display(54) == -10);
+    CHECK(depth.display(64) == 0 && depth.display(127) == 63);
+    const int glide = parameter("glide_on");
+    CHECK(registry[glide].control == Control::toggle && encode(glide, 1, 127).empty());
+    CHECK(hex(CC{0xB0, 77, 54}) == "B0 4D 36");
+}
+
+void testRoundTrips() {
+    Decoder decoder;
+    TimeMs now = 0;
+    for (const int id : editorIds) {
+        const auto& p = registry[id];
+        CHECK(encode(id, 0, p.low).empty() && encode(id, 17, p.low).empty());
+        CHECK(encode(id, 1, p.low - 1).empty() && encode(id, 1, p.high + 1).empty());
+        for (const int channel : {1, 16}) {
+            for (int raw = p.low; raw <= p.high; ++raw) {
+                const auto messages = encode(id, channel, raw);
+                CHECK(messages.size() == (p.kind == Kind::cc ? 1u : 3u));
+                Decoded decoded;
+                for (const auto& message : messages) {
+                    CHECK(message[0] == 0xB0 + channel - 1);
+                    decoded = decoder.decode(message, ++now);
+                }
+                CHECK(decoded.type == (p.kind == Kind::cc ? Event::cc : Event::nrpn));
+                CHECK(decoded.index == id && decoded.value == raw && decoded.channel == channel);
+            }
+        }
+    }
+}
+
+void testDecoder() {
+    Decoder d;
+    TimeMs now = 0;
+    auto read = [&](const Bytes& raw) { return d.decode(raw, ++now); };
+    const Bytes malformed[] = {{}, {0x01}, {0xB0}, {0xB0, 77}, {0xB0, 79, 128},
+                               {0xC0, 0, 1}, {0xF0, 0x7D}, {0xF0, 0x90, 0xF7}, {0xF7}};
+    for (const auto& bytes : malformed)
+        CHECK(read(bytes).type == Event::invalid);
+    CHECK(read({0xF0, 0x7D, 0, 0xF7}).type == Event::sysex);
+    CHECK(read({0xB1, 0, 1}).type == Event::bank);
+    CHECK(read({0xB1, 32, 2}).type == Event::bank);
+    CHECK(read({0xB1, 32, 3}).text.find("select C") != std::string::npos);
+    CHECK(read({0xB1, 32, 0}).text.find("select") == std::string::npos);
+    CHECK(read({0xC1, 127}).type == Event::program);
+    CHECK(read({0xB1, 2, 1}).index == -1);
+    CHECK(read({0xF8}).type == Event::other);
+
+    // Assemble only halves from the same channel, controller pair and recent time.
+    const auto first = read({0xB0, 29, 7});
+    CHECK(first.type == Event::pair && first.value == -1);
+    CHECK(first.index == parameter("filter_frequency"));
+    CHECK(read({0xB1, 61, 64}).value == -1);
+    CHECK(read({0xB0, 60, 22}).value == -1);
+    CHECK(read({0xB0, 61, 64}).value == 960); // generic 14-bit concatenation
+    CHECK(read({0xB1, 29, 2}).value == 320);
+    CHECK(read({0xB0, 29, 3}).value == -1);
+    now += 101;
+    CHECK(read({0xB0, 61, 1}).value == -1);
+    d.clear();
+    CHECK(read({0xB0, 29, 4}).value == -1);
+
+    auto select = [&] {
+        CHECK(read({0xB0, 99, 25}).type == Event::selector);
+        CHECK(read({0xB0, 98, 13}).type == Event::selector);
+    };
+    CHECK(read({0xB0, 98, 13}).type == Event::selector);
+    CHECK(read({0xB0, 6, 1}).type != Event::nrpn);
+    select();
+    CHECK(read({0xB1, 6, 2}).type != Event::nrpn);
+    CHECK(read({0xB0, 6, 3}).index == fm);
+    CHECK(read({0xB0, 38, 5}).index == parameter("oscillator_2_modenv2_pitch"));
+    CHECK(read({0xB0, 99, 25}).type == Event::selector);
+    CHECK(read({0xB0, 6, 4}).type != Event::nrpn);
+    const Bytes cancel[] = {{0xB0, 100, 0}, {0xB0, 101, 0}, {0xB0, 121, 0}, {0xC0, 1}, {0xFF}};
+    for (const auto& reset : cancel) {
+        select();
+        read(reset);
+        CHECK(read({0xB0, 6, 5}).type != Event::nrpn);
+    }
+    select();
+    now += 501;
+    CHECK(read({0xB0, 6, 9}).type != Event::nrpn);
+    read({0xB0, 99, 127});
+    read({0xB0, 98, 127});
+    CHECK(read({0xB0, 6, 10}).type != Event::nrpn);
+    read({0xB0, 99, 65});
+    read({0xB0, 98, 111});
+    auto unknown = read({0xB0, 6, 42});
+    CHECK(unknown.type == Event::nrpn && unknown.index == -1);
+}
+
+void testSimulation() {
+    Session s;
+    constexpr auto part = Part::single;
+    s.configure({}, true, true, false, 0);
+    s.delayMs = 75;
+    CHECK(s.simulated && s.connected && s.armed && s.program == 0);
+    TimeMs t = 100;
+    for (const int id : editorIds) {
+        const auto& p = registry[id];
+        const auto& state = s.get(part, id);
+        CHECK(s.canEdit(part, id) && !s.canEdit(Part::a, id));
+        CHECK(state.live && p.accepts(*state.live));
+        const int initial = *state.live;
+        CHECK(state.reference == initial && state.stored == initial && !state.modified());
+        CHECK(!state.physical && !state.init && !state.pending);
+        CHECK(!s.edit(part, id, initial, t));
+        const int changed = initial == p.low ? p.high : p.low;
+        CHECK(s.edit(part, id, changed, t + 1));
+        CHECK(!s.edit(part, id, changed, t + 2));
+        CHECK(state.pending == changed && !state.dispatched && state.live == initial);
+        s.tick(t + 3, noOutput);
+        CHECK(state.pending == changed && state.dispatched);
+        s.tick(t + 77, noOutput);
+        CHECK(state.live == initial && !state.modified());
+        s.tick(t + 78, noOutput);
+        CHECK(!state.pending && !state.dispatched && state.live == changed);
+        CHECK(state.modified() && state.reference == initial && !state.physical);
+        CHECK(s.restore(part, id, t + 79));
+        s.tick(t + 80, noOutput);
+        s.tick(t + 155, noOutput);
+        CHECK(state.live == initial && state.restored && !state.modified());
+        s.simulateMove(part, id, changed, t + 156);
+        CHECK(state.live == changed && state.physical == changed && state.modified());
+        CHECK(state.reference == initial && state.stored == initial && !state.init);
+        s.baseline(part);
+        CHECK(state.reference == changed && !state.modified() && state.stored == initial);
+        t += 200;
+    }
+    CHECK(s.exportLog().find("SIM OUT") != std::string::npos);
+    s.simulatePatch(42, ++t);
+    CHECK(s.program == 42 && s.armed);
+    for (const int id : editorIds) {
+        const auto& state = s.get(part, id);
+        CHECK(state.live && state.reference == state.live && state.stored == state.live);
+        CHECK(!state.physical && !state.init && !state.pending && !state.modified());
+    }
+    // A delayed simulated reply must never cross a program change.
+    const int raw = s.get(part, resonance).live == 0 ? 1 : 0;
+    CHECK(s.edit(part, resonance, raw, ++t));
+    s.tick(++t, noOutput);
+    s.simulatePatch(1, ++t);
+    const auto after = s.get(part, resonance).live;
+    s.tick(t + 1000, noOutput);
+    CHECK(s.get(part, resonance).live == after && !s.get(part, resonance).pending);
+}
+
+void testHardwareQueue() {
+    // The injected output only collects bytes. These tests never open a MIDI device.
+    Session s;
+    constexpr auto part = Part::single;
+    const auto& state = s.get(part, resonance);
+    std::vector<CC> sent;
+    auto output = [&](const CC& message) { sent.push_back(message); return true; };
+    s.configure({}, false, false, false, 0);
+    s.enable(true);
+    s.receive(CC{0xB0, 79, 20}, 1);
+    CHECK(!s.armed && !state.live && !s.edit(part, resonance, 42, 2));
+    s.configure({}, false, true, false, 3);
+    CHECK(!s.armed && !s.edit(part, resonance, 42, 4));
+    s.enable(true);
+    CHECK(!s.canEdit(part, fm) && !s.edit(part, fm, 42, 5));
+    CHECK(!s.canEdit(part, parameter("filter_frequency")));
+    CHECK(!s.edit(Part::a, resonance, 10, 6));
+    CHECK(!s.restore(part, resonance, 7));
+    s.receive(CC{0xB0, 79, 20}, 8);
+    CHECK(state.live == 20 && !state.reference && !state.physical && !state.stored && !state.init);
+    s.baseline(part);
+    s.receive(CC{0xB0, 79, 30}, 9);
+    CHECK(state.reference == 20 && state.live == 30 && state.modified());
+    s.tick(10, noOutput);
+    CHECK(s.edit(part, resonance, 41, 11) && s.edit(part, resonance, 42, 12));
+    CHECK(!s.edit(part, resonance, 42, 13));
+    CHECK(s.edit(part, attack, 73, 14));
+    s.baseline(part);
+    CHECK(state.reference == 20 && state.pending == 42);
+    s.receive(CC{0xB0, 79, 39}, 10); // Late arrival recorded before this edit
+    CHECK(state.live == 30 && state.pending == 42);
+    s.tick(15, output);
+    s.tick(34, output);
+    CHECK(sent == std::vector<CC>{{0xB0, 79, 42}});
+    s.tick(35, output);
+    CHECK(sent == std::vector<CC>{{0xB0, 79, 42}, {0xB0, 86, 73}});
+    s.tick(1800, noOutput);
+    CHECK(state.dispatched && state.pending == 42 && state.live == 30);
+    s.receive(CC{0xB0, 79, 42}, 1801);
+    CHECK(!state.pending && !state.dispatched && state.live == 42 && !state.physical);
+    CHECK(s.restore(part, resonance, 1802));
+    s.tick(1803, output);
+    CHECK(sent.size() == 3 && sent.back() == CC{0xB0, 79, 20});
+    s.receive(CC{0xB0, 79, 20}, 1804);
+    CHECK(state.restored && !state.modified());
+    CHECK(s.edit(part, resonance, 3, 1805));
+    s.receive(CC{0xB0, 79, 4}, 1806);
+    s.tick(1850, noOutput);
+    CHECK(state.live == 4 && !state.pending);
+    CHECK(s.edit(part, resonance, 45, 1851));
+    s.tick(3352, noOutput);
+    CHECK(!state.pending && state.live == 4);
+    CHECK(s.edit(part, resonance, 65, 3353));
+    s.tick(3354, [](const CC&) { return false; });
+    CHECK(!s.armed && !state.pending && !s.get(part, attack).pending);
+    CHECK(s.exportLog().find("B0 4F 2A") != std::string::npos);
+    s.enable(true);
+    CHECK(s.edit(part, resonance, 7, 3355));
+    s.configure({}, false, false, false, 3356);
+    s.configure({}, false, true, true, 3357);
+    CHECK(!s.armed && !state.pending && !state.reference && !state.live);
+    s.enable(true);
+    s.tick(3400, noOutput);
+    s.receive(CC{0xB0, 35, 127}, 3401);
+    CHECK(!s.get(part, parameter("glide_on")).live);
+    s.receive(CC{0xB0, 77, 0}, 3402);
+    CHECK(!s.get(part, parameter("filter_ampenv_filter")).live);
+}
+
+void testRouting() {
+    const Routing single{false, 16, 2, 3};
+    CHECK(single.valid() && single.channel(Part::single) == 16);
+    CHECK(single.destination(16) == Part::single && !single.destination(2));
+    CHECK(!Routing{false, 0, 2, 3}.valid() && !Routing{false, 17, 2, 3}.valid());
+    CHECK(!Routing{true, 1, 1, 3}.valid() && !Routing{true, 1, 3, 3}.valid());
+    CHECK(!Routing{true, 1, 2, 1}.valid() && !Routing{true, 1, 2, 17}.valid());
+    const Routing multi{true, 7, 4, 15};
+    CHECK(multi.valid() && !multi.destination(7) && !multi.destination(0));
+    CHECK(multi.destination(4) == Part::a && multi.destination(15) == Part::b);
+    Session s;
+    s.configure({true, 1, 2, 2}, false, true, true, 0);
+    s.enable(true);
+    CHECK(!s.armed);
+    s.configure(multi, false, true, true, 1);
+    s.enable(true);
+    CHECK(!s.canEdit(Part::single, resonance));
+    const auto& a = s.get(Part::a, resonance);
+    const auto& b = s.get(Part::b, resonance);
+    s.receive(CC{0xB3, 79, 22}, 2);
+    s.receive(CC{0xBE, 79, 33}, 3);
+    s.baseline(Part::a);
+    s.receive(CC{0xB6, 79, 44}, 4);
+    CHECK(a.live == 22 && a.reference == 22 && b.live == 33 && !b.reference);
+    CHECK(s.edit(Part::b, fm, 42, 5));
+    std::vector<CC> sent;
+    s.tick(6, [&](const CC& cc) { sent.push_back(cc); return true; });
+    CHECK(sent == std::vector<CC>{{0xBE, 99, 25}, {0xBE, 98, 13}, {0xBE, 6, 42}});
+    TimeMs t = 7;
+    for (auto cc : sent)
+        s.receive(cc, ++t);
+    CHECK(s.get(Part::b, fm).live == 42 && !s.get(Part::a, fm).live);
+    s.receive(Bytes{0xC0, 10}, 11);
+    CHECK(s.armed && a.live == 22 && b.live == 33);
+    CHECK(s.edit(Part::a, resonance, 11, 12));
+    s.receive(Bytes{0xCE, 99}, 13);
+    CHECK(s.program == 99 && !s.armed && !a.pending && !a.live && !b.live && !a.reference);
+    s.enable(true);
+    s.tick(100, noOutput);
+    s.configure(multi, true, true, false, 101);
+    CHECK(a.live && b.live && !s.get(Part::single, resonance).live);
+    const auto savedB = b.live;
+    const int value = a.live == 1 ? 2 : 1;
+    s.simulateMove(Part::a, resonance, value, 102);
+    CHECK(a.live == value && a.physical == value && a.modified());
+    CHECK(b.live == savedB && !b.physical && !b.modified());
+    s.configure(multi, true, false, false, 103);
+    CHECK(!s.connected && !s.armed && !a.live && !b.live);
+    s.configure(multi, true, true, false, 104);
+    CHECK(a.live && b.live && !a.physical && !a.modified());
+}
+
+void testTransfersAndLoss() {
+    Session s;
+    const Bytes frame{0xF0, 0x7D, 1, 0, 127, 0xF7};
+    s.configure({}, false, true, true, 0);
+    s.receive(frame, 1);
+    CHECK(s.capture.latest() == frame);
+    s.partial(8, 2);
+    CHECK(s.capture.latest().empty());
+    s.partial(16, 100);
+    const auto entries = s.log.size();
+    s.tick(2100, noOutput);
+    CHECK(s.log.size() == entries);
+    s.tick(2101, noOutput);
+    CHECK(s.log.size() == entries + 1 && s.log.back().description.find("timeout") != std::string::npos);
+    s.partial(2, 2200);
+    s.receive(frame, 2201);
+    CHECK(s.capture.setA());
+    s.tick(4300, noOutput);
+    CHECK(s.log.back().bytes == frame);
+    s.receive(Bytes{0xF0, 0x7D}, 4301);
+    CHECK(s.capture.latest().empty() && s.capture.a() == frame);
+    s.enable(true);
+    s.receive(CC{0xB0, 79, 33}, 4302);
+    CHECK(s.edit(Part::single, resonance, 40, 4303));
+    s.loss(2, 4304);
+    CHECK(!s.armed && !s.get(Part::single, resonance).live);
+    s.enable(true);
+    s.tick(4400, noOutput);
+    s.receive(Bytes{0xFF}, 4401);
+    CHECK(!s.armed);
+    s.clearLog();
+    for (int i = 0; i < 4100; ++i)
+        s.receive(Bytes{0xF8}, 4500 + i);
+    CHECK(s.log.size() == 4096 && s.discarded == 4);
+    s.clearLog();
+    CHECK(s.log.empty() && s.discarded == 0);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        CHECK(argc == 2);
+        testWireFixtures();
+        testRoundTrips();
+        testDecoder();
+        testSimulation();
+        testHardwareQueue();
+        testRouting();
+        testTransfersAndLoss();
+        std::ofstream evidence(argv[1]);
+        for (int id : summit::editorIds)
+            evidence << summit::registry[id].id << '\n';
+        evidence.close();
+        CHECK(evidence.good());
+        std::cout << "Protocol and offline simulation tests passed for "
+                  << summit::editorIds.size() << " controls.\n";
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

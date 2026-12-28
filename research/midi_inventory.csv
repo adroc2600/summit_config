@@ -1,0 +1,251 @@
+id,section,name,kind,number,range,default,raw_min,raw_max,verification,caveat,source_row,source
+patch_category,Patch,Patch Category,NRPN,0:0,0-14,0,0,14,officially_documented,,1,appendix
+patch_genre,Patch,Patch Genre,NRPN,0:1,0-9,0,0,9,hardware_verification_required,enum_unresolved,2,appendix
+voice_mode,Voice and glide,Voice Mode,NRPN,0:2,0-4,3,0,4,officially_documented,,3,appendix
+voice_unison,Voice and glide,Voice Unison,NRPN,0:3,0-4,0,0,4,officially_documented,,4,appendix
+voice_unison_detune,Voice and glide,Voice Unison Detune,NRPN,0:4,0-127,25,0,127,officially_documented,,5,appendix
+voice_spread,Voice and glide,Voice Spread,NRPN,0:5,0-127,0,0,127,officially_documented,,6,appendix
+pan_posn,Voice and glide,Pan Posn,NRPN,0:51,0-127,0,0,127,hardware_verification_required,pan_conversion,7,appendix
+pan_type,Voice and glide,Pan Type,NRPN,0:52,0-3,0,0,3,officially_documented,,8,appendix
+voice_keyboard_octave,Voice and glide,Voice Keyboard Octave,NRPN,0:6,61-67 (-3 to +3),64 (0),61,67,officially_documented,,9,appendix
+glide_time,Voice and glide,Glide Time,CC,5,0-127 (0 to +127),0 (60),0,127,officially_documented,check_default,10,appendix
+voice_pre_glide,Voice and glide,Voice Pre-Glide,NRPN,0:7,52-76 (-12 to +12),64 (Off),52,76,officially_documented,,11,appendix
+glide_on,Voice and glide,Glide On,CC,35,0-1 (0 to +1),0 (0),0,1,officially_documented,,12,appendix
+osc_common_diverge,Oscillators,Osc Common Diverge,NRPN,0:9,0-127 (0 to +127),0 (0),0,127,officially_documented,,13,appendix
+osc_common_drift,Oscillators,Osc Common Drift,NRPN,0:10,0-127 (0 to +127),0 (0),0,127,officially_documented,,14,appendix
+osc_common_noise_lpf,Oscillators,Osc Common Noise LPF,NRPN,0:11,0-127 (0 to +127),127,0,127,officially_documented,,15,appendix
+oscillator_1_range,Oscillators,Oscillator 1 Range,CC,3,63-66 (-1 to +2),64 (0),63,66,officially_documented,,16,appendix
+oscillator_1_coarse,Oscillators,Oscillator 1 Coarse,CC pair,"14, 46",0-255 (-128 to +127),128 (0),0,255,hardware_verification_required,packing_unverified,17,appendix
+oscillator_1_fine,Oscillators,Oscillator 1 Fine,CC pair,"15, 47",28-228 (-100 to +100),128 (0),28,228,hardware_verification_required,packing_unverified,18,appendix
+oscillator_1_modenv2_pitch,Oscillators,Oscillator 1 ModEnv2 > Pitch,CC,9,1-127 (-63 to +63),64 (0),1,127,officially_documented,,19,appendix
+oscillator_1_lfo2_pitch,Oscillators,Oscillator 1 LFO2 > Pitch,CC pair,"16, 48",1-255 (-127 to +127),128 (0),1,255,hardware_verification_required,packing_unverified,20,appendix
+oscillator_1_wave,Oscillators,Oscillator 1 Wave,NRPN,0:14,0-4 (0 to +4),0 (2),0,4,officially_documented,check_default,21,appendix
+oscillator_1_wave_more,Oscillators,Oscillator 1 Wave More,NRPN,0:15,4-63 (4 to +63),0 (4),4,63,officially_documented,default_outside_range|check_default,22,appendix
+oscillator_1_shape_source,Oscillators,Oscillator 1 Shape Source,NRPN,0:16,0-2 (0 TO +2),0 (0),0,2,officially_documented,,23,appendix
+oscillator_1_manual_shape,Oscillators,Oscillator 1 Manual Shape,CC,12,0-127 (-64 to +63),64 (0),0,127,officially_documented,,24,appendix
+oscillator_1_modenv1_shape,Oscillators,Oscillator 1 ModEnv1 > Shape,CC,119,0-127 (-64 to +63),64 (0),0,127,officially_documented,,25,appendix
+oscillator_1_lfo1_shape,Oscillators,Oscillator 1 LFO1 > Shape,CC,33,1-127 (-64 to +63),64 (0),1,127,hardware_verification_required,range_mismatch|check_default,26,appendix
+oscillator_1_vsync,Oscillators,Oscillator 1 Vsync,CC,34,0-127 (0 to +127),0 (0),0,127,officially_documented,,27,appendix
+oscillator_1_saw_density,Oscillators,Oscillator 1 Saw Density,NRPN,0:17,0-127 (0 to +127),0 (0),0,127,officially_documented,,28,appendix
+oscillator_1_saw_density_detune,Oscillators,Oscillator 1 Saw Density Detune,NRPN,0:18,0-127 (0 to +127),0,0,127,officially_documented,menu_default,29,appendix
+oscillator_1_fixed_note,Oscillators,Oscillator 1 Fixed Note,NRPN,0:19,0-88 (0 to +88),0 (Off),0,88,officially_documented,,30,appendix
+oscillator_1_bend_range,Oscillators,Oscillator 1 Bend Range,NRPN,0:20,40-88 (-24 to +24),76,40,88,officially_documented,,31,appendix
+oscillator_2_range,Oscillators,Oscillator 2 Range,CC,37,63-66 (-1 to +2),64 (0),63,66,officially_documented,,32,appendix
+oscillator_2_coarse,Oscillators,Oscillator 2 Coarse,CC pair,"17, 49",0-255 (-128 to +127),64,0,255,hardware_verification_required,packing_unverified|check_osc2_default,33,appendix
+oscillator_2_fine,Oscillators,Oscillator 2 Fine,CC pair,"18, 50",28-228 (-100 to +100),64,28,228,hardware_verification_required,packing_unverified|check_osc2_default,34,appendix
+oscillator_2_modenv2_pitch,Oscillators,Oscillator 2 ModEnv2 > Pitch,CC,38,1-127 (-63 to +63),64 (0),1,127,officially_documented,,35,appendix
+oscillator_2_lfo2_pitch,Oscillators,Oscillator 2 LFO2 > Pitch,CC pair,"19, 51",1-255 (-127 to +127),64,1,255,hardware_verification_required,packing_unverified|check_osc2_default,36,appendix
+oscillator_2_wave,Oscillators,Oscillator 2 Wave,NRPN,0:23,0-4 (0 to +4),0 (2),0,4,officially_documented,check_default,37,appendix
+oscillator_2_wave_more,Oscillators,Oscillator 2 Wave More,NRPN,0:24,4-63 (4 to +63),0 (4),4,63,officially_documented,default_outside_range|check_default,38,appendix
+oscillator_2_shape_source,Oscillators,Oscillator 2 Shape Source,NRPN,0:25,0-2 (0 TO +2),0 (0),0,2,officially_documented,,39,appendix
+oscillator_2_manual_shape,Oscillators,Oscillator 2 Manual Shape,CC,39,0-127 (-64 to +63),64 (0),0,127,officially_documented,,40,appendix
+oscillator_2_modenv1_shape,Oscillators,Oscillator 2 ModEnv1 > Shape,CC,40,0-127 (-64 to +63),64 (0),0,127,officially_documented,,41,appendix
+oscillator_2_lfo1_shape,Oscillators,Oscillator 2 LFO1 > Shape,CC,41,1-127 (-64 to +63),64 (0),1,127,hardware_verification_required,range_mismatch|check_default,42,appendix
+oscillator_2_vsync,Oscillators,Oscillator 2 Vsync,CC,42,0-127 (0 to +127),0 (0),0,127,officially_documented,,43,appendix
+oscillator_2_saw_density,Oscillators,Oscillator 2 Saw Density,NRPN,0:26,0-127 (0 to +127),0 (0),0,127,officially_documented,,44,appendix
+oscillator_2_saw_density_detune,Oscillators,Oscillator 2 Saw Density Detune,NRPN,0:27,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default,45,appendix
+oscillator_2_fixed_note,Oscillators,Oscillator 2 Fixed Note,NRPN,0:28,0-88 (0 to +88),0 (Off),0,88,officially_documented,,46,appendix
+oscillator_2_bend_range,Oscillators,Oscillator 2 Bend Range,NRPN,0:29,40-88 (-24 to +24),76 (12),40,88,officially_documented,,47,appendix
+oscillator_3_range,Oscillators,Oscillator 3 Range,CC,65,63-66 (-1 to +2),64 (0),63,66,officially_documented,,48,appendix
+oscillator_3_coarse,Oscillators,Oscillator 3 Coarse,CC pair,"20, 52",0-255 (-128 to +127),128 (0),0,255,hardware_verification_required,packing_unverified,49,appendix
+oscillator_3_fine,Oscillators,Oscillator 3 Fine,CC pair,"21, 53",28-228 (-100 to +100),128 (0),28,228,hardware_verification_required,packing_unverified,50,appendix
+oscillator_3_modenv2_pitch,Oscillators,Oscillator 3 ModEnv2 > Pitch,CC,43,1-127 (-63 to +63),64 (0),1,127,officially_documented,,51,appendix
+oscillator_3_lfo2_pitch,Oscillators,Oscillator 3 LFO2 > Pitch,CC pair,"22,54",1-255 (-127 to +127),128 (0),1,255,hardware_verification_required,packing_unverified,52,appendix
+oscillator_3_wave,Oscillators,Oscillator 3 Wave,NRPN,0:32,0-4 (0 to +4),0 (2),0,4,officially_documented,check_default,53,appendix
+oscillator_3_wave_more,Oscillators,Oscillator 3 Wave More,NRPN,0:33,4-63 (4 to +63),0 (4),4,63,officially_documented,default_outside_range|check_default,54,appendix
+oscillator_3_shape_source,Oscillators,Oscillator 3 Shape Source,NRPN,0:34,0-2 (0 TO +2),0 (0),0,2,officially_documented,,55,appendix
+oscillator_3_manual_shape,Oscillators,Oscillator 3 Manual Shape,CC,71,0-127 (-64 to +63),64 (0),0,127,officially_documented,,56,appendix
+oscillator_3_modenv1_shape,Oscillators,Oscillator 3 ModEnv1 > Shape,CC,72,0-127 (-64 to +63),64 (0),0,127,officially_documented,,57,appendix
+oscillator_3_lfo1_shape,Oscillators,Oscillator 3 LFO1 > Shape,CC,73,1-127 (-64 to +63),64 (0),1,127,hardware_verification_required,range_mismatch|check_default,58,appendix
+oscillator_3_vsync,Oscillators,Oscillator 3 Vsync,CC,44,0-127 (0 to +127),0 (0),0,127,officially_documented,,59,appendix
+oscillator_3_saw_density,Oscillators,Oscillator 3 Saw Density,NRPN,0:35,0-127 (0 to +127),0 (0),0,127,officially_documented,,60,appendix
+oscillator_3_saw_density_detune,Oscillators,Oscillator 3 Saw Density Detune,NRPN,0:36,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default,61,appendix
+oscillator_3_fixed_note,Oscillators,Oscillator 3 Fixed Note,NRPN,0:37,0-88 (0 to +88),0 (Off),0,88,officially_documented,,62,appendix
+oscillator_3_bend_range,Oscillators,Oscillator 3 Bend Range,NRPN,0:38,40-88 (-24 to +24),76 (12),40,88,officially_documented,,63,appendix
+mixer_osc1,Mixer,Mixer Osc1,CC pair,"23,55",0-255 (0 to +255),255,0,255,hardware_verification_required,packing_unverified,64,appendix
+mixer_osc2,Mixer,Mixer Osc2,CC pair,"24,56",0-255,0 (0),0,255,hardware_verification_required,packing_unverified,65,appendix
+mixer_osc3,Mixer,Mixer Osc3,CC pair,"25,57",(0 to +255),0 (0),,,hardware_verification_required,packing_unverified|display_range_only,66,appendix
+ring_1_2_level,Mixer,Ring 1*2 Level,CC pair,"26,58",0-255,0 (0),0,255,hardware_verification_required,packing_unverified,67,appendix
+noise_level,Mixer,Noise Level,CC pair,"27,59",(0 to +255),0 (0),,,hardware_verification_required,packing_unverified|display_range_only,68,appendix
+mixer_patch_level,Mixer,Mixer Patch Level,NRPN,0:41,0-127 (0 to +127),64,0,127,officially_documented,,69,appendix
+mixer_vca_gain,Mixer,Mixer VCA gain,NRPN,0:42,0-127 (0 to +127),127,0,127,officially_documented,,70,appendix
+mixer_dry_level,Mixer,Mixer Dry Level,NRPN,0:43,0-127 (0 to +127),127,0,127,officially_documented,,71,appendix
+mixer_wet_level,Mixer,Mixer Wet Level,NRPN,0:44,0-127 (0 to +127),127,0,127,officially_documented,menu_default,72,appendix
+filter_overdrive,Filter,Filter Overdrive,CC,80,0-127 (0 to +127),0 (0),0,127,officially_documented,,73,appendix
+filter_post_drive,Filter,Filter Post Drive,CC,36,0-127 (0 to +127),0 (0),0,127,officially_documented,,74,appendix
+filter_slope,Filter,Filter Slope,NRPN,0:45,0-1 (0 to +1),1,0,1,officially_documented,,75,appendix
+filter_shape,Filter,Filter Shape,NRPN,0:46,0-2 (0 to +2),0 (0),0,2,hardware_verification_required,enum_unresolved,76,appendix
+filter_key_tracking,Filter,Filter Key Tracking,CC,75,0-127 (0 to +127),127,0,127,officially_documented,,77,appendix
+filter_resonance,Filter,Filter Resonance,CC,79,0-127 (0 to +127),0 (0),0,127,officially_documented,,78,appendix
+filter_frequency,Filter,Filter Frequency,CC pair,"29, 61",0-255 (0 to +255),0 (255),0,255,hardware_verification_required,packing_unverified|check_default,79,appendix
+filter_lfo1_filter,Filter,Filter LFO1 > Filter,CC pair,"28, 60",1-255 (-127 to +127),128 (0),1,255,hardware_verification_required,packing_unverified,80,appendix
+filter_osc3_filter,Filter,Filter Osc3 > Filter,CC,76,0-127 (0 to +127),0 (0),0,127,officially_documented,,81,appendix
+filter_env_select,Filter,Filter Env Select,NRPN,0:47,0-1 (0 to +1),0 (1),0,1,officially_documented,check_default,82,appendix
+filter_ampenv_filter,Filter,Filter AmpEnv > Filter,CC,77,1-127 (-63 to +63),64 (0),1,127,officially_documented,,83,appendix
+filter_modenv1_filter,Filter,Filter ModEnv1 > Filter,CC,78,1-127 (-63 to +63),64 (0),1,127,hardware_verification_required,envelope_conflict,84,appendix
+filter_divergence,Filter,Filter Divergence,NRPN,0:48,0-127 (0 to +127),0 (0),0,127,officially_documented,,85,appendix
+amp_envelope_attack,Envelopes,Amp Envelope Attack,CC,86,0-127 (0 to +127),0,0,127,officially_documented,,86,appendix
+amp_envelope_decay,Envelopes,Amp Envelope Decay,CC,87,0-127 (0 to +127),90,0,127,officially_documented,,87,appendix
+amp_envelope_sustain,Envelopes,Amp Envelope Sustain,CC,88,0-127 (0 to +127),127,0,127,officially_documented,,88,appendix
+amp_envelope_release,Envelopes,Amp Envelope Release,CC,89,0-127 (0 to +127),40,0,127,officially_documented,,89,appendix
+amp_envelope_velocity,Envelopes,Amp Envelope Velocity,NRPN,0:55,0-127 (-64 to +63),64 (0),0,127,officially_documented,,90,appendix
+amp_envelope_trigger,Envelopes,Amp Envelope Trigger,NRPN,0:56,0-1 (0 to +1),0,0,1,officially_documented,,91,appendix
+mod_envelope_select,Envelopes,Mod Envelope Select,NRPN,0:59,0-1 (0 to +1),0 (1),0,1,officially_documented,check_default,92,appendix
+mod_envelope_1_attack,Envelopes,Mod Envelope 1 Attack,CC,90,0-127 (0 to +127),0,0,127,officially_documented,,93,appendix
+mod_envelope_1_decay,Envelopes,Mod Envelope 1 Decay,CC,91,0-127 (0 to +127),75,0,127,officially_documented,,94,appendix
+mod_envelope_1_sustain,Envelopes,Mod Envelope 1 Sustain,CC,92,0-127 (0 to +127),35,0,127,officially_documented,,95,appendix
+mod_envelope_1_release,Envelopes,Mod Envelope 1 Release,CC,93,0-127 (0 to +127),45,0,127,officially_documented,,96,appendix
+mod_envelope_1_velocity,Envelopes,Mod Envelope 1 Velocity,NRPN,0:60,0-127 (-64 to +63),64 (0),0,127,officially_documented,,97,appendix
+mod_envelope_1_trigger,Envelopes,Mod Envelope 1 Trigger,NRPN,0:61,0-1 (0 to +1),0 (1),0,1,officially_documented,check_default,98,appendix
+mod_envelope_2_attack,Envelopes,Mod Envelope 2 Attack,CC,94,0-127 (0 to +127),0,0,127,officially_documented,,99,appendix
+mod_envelope_2_decay,Envelopes,Mod Envelope 2 Decay,CC,95,0-127 (0 to +127),75,0,127,officially_documented,,100,appendix
+mod_envelope_2_sustain,Envelopes,Mod Envelope 2 Sustain,CC,117,0-127 (0 to +127),35,0,127,officially_documented,,101,appendix
+mod_envelope_2_release,Envelopes,Mod Envelope 2 Release,CC,103,0-127 (0 to +127),45,0,127,officially_documented,,102,appendix
+mod_envelope_2_velocity,Envelopes,Mod Envelope 2 Velocity,NRPN,0:64,0-127 (-64 to +63),64 (0),0,127,officially_documented,,103,appendix
+mod_envelope_2_trigger,Envelopes,Mod Envelope 2 Trigger,NRPN,0:65,0-1 (0 to +1),0 (1),0,1,officially_documented,check_default,104,appendix
+lfo_1_range,LFOs,LFO 1 Range,NRPN,0:68,0-2 (0 to +2),0 (0),0,2,officially_documented,,105,appendix
+lfo_1_rate,LFOs,LFO 1 Rate,CC pair,"30, 62",0-255 (0 to +255),128,0,255,hardware_verification_required,packing_unverified,106,appendix
+lfo_1_sync_rate,LFOs,LFO 1 Sync Rate,CC,81,0-34 (0 to +34),16,0,34,officially_documented,,107,appendix
+lfo_1_wave,LFOs,LFO 1 Wave,NRPN,0:69,0-3 (0 to +3),0 (0),0,3,officially_documented,,108,appendix
+lfo_1_phase,LFOs,LFO 1 Phase,NRPN,0:70,0-120 (0 to +120),0 (0),0,120,officially_documented,,109,appendix
+lfo_1_slew,LFOs,LFO 1 Slew,NRPN,0:71,0-127 (0 to +127),0 (0),0,127,officially_documented,,110,appendix
+lfo_1_fade_time,LFOs,LFO 1 Fade Time,CC,82,0-127 (0 to +127),0 (0),0,127,officially_documented,,111,appendix
+lfo_1_fade_in_out,LFOs,LFO 1 Fade In/Out,NRPN,0:72,0-3 (0 to +3),0 (0),0,3,officially_documented,,112,appendix
+lfo_1_one_shot,LFOs,LFO 1 One Shot,NRPN,0:75,0-1 (0 to +1),0 (0),0,1,hardware_verification_required,menu_unresolved,113,appendix
+lfo_1_common,LFOs,LFO 1 Common,NRPN,0:76,0-1 (0 to +1),0 (0),0,1,officially_documented,,114,appendix
+lfo_2_range,LFOs,LFO 2 Range,CC,83,0-2 (0 to +2),0 (0),0,2,officially_documented,,115,appendix
+lfo_2_rate,LFOs,LFO 2 Rate,CC pair,"31, 63",0-255 (0 to +255),128,0,255,hardware_verification_required,packing_unverified,116,appendix
+lfo_2_sync_rate,LFOs,LFO 2 Sync Rate,CC,84,0-34 (0 to +34),0 (12),0,34,officially_documented,check_default,117,appendix
+lfo_2_wave,LFOs,LFO 2 Wave,NRPN,0:78,0-3 (0 to +3),0 (0),0,3,officially_documented,,118,appendix
+lfo_2_phase,LFOs,LFO 2 Phase,NRPN,0:79,0-120 (0 to +120),0 (0),0,120,officially_documented,,119,appendix
+lfo_2_slew,LFOs,LFO 2 Slew,NRPN,0:80,0-127 (0 to +127),0 (0),0,127,officially_documented,,120,appendix
+lfo_2_fade_time,LFOs,LFO 2 Fade Time,CC,85,0-127 (0 to +127),0 (0),0,127,officially_documented,,121,appendix
+lfo_2_fade_in_out,LFOs,LFO 2 Fade In/Out,NRPN,0:81,0-3 (0 to +3),0 (0),0,3,officially_documented,,122,appendix
+lfo_2_one_shot,LFOs,LFO 2 One Shot,NRPN,0:84,0-1 (0 to +1),0 (0),0,1,hardware_verification_required,menu_unresolved,123,appendix
+lfo_2_common,LFOs,LFO 2 Common,NRPN,0:85,0-1 (0 to +1),0 (0),0,1,officially_documented,,124,appendix
+lfo_3_phase,LFOs,LFO 3 Phase,NRPN,25:38,0-120,0,0,120,officially_documented,,125,appendix
+lfo_3_slew,LFOs,LFO 3 Slew,NRPN,25:39,0-127,0,0,127,officially_documented,,126,appendix
+lfo_3_fade_time,LFOs,LFO 3 Fade Time,NRPN,25:40,0-127,0,0,127,officially_documented,,127,appendix
+lfo_4_phase,LFOs,LFO 4 Phase,NRPN,25:41,0-120,0,0,120,officially_documented,,128,appendix
+lfo_4_slew,LFOs,LFO 4 Slew,NRPN,25:42,0-127,0,0,127,officially_documented,,129,appendix
+lfo_4_fade_time,LFOs,LFO 4 Fade Time,NRPN,25:43,0-127,0,0,127,officially_documented,,130,appendix
+distortion_level,Effects,Distortion level,CC,104,0-127 (0 to +127),0 (0),0,127,officially_documented,,131,appendix
+effects_master_bypass,Effects,Effects Master Bypass,NRPN,0:88,0-1 (0 to +1),0 (0),0,1,officially_documented,,132,appendix
+effects_routing,Effects,Effects Routing,NRPN,0:89,,0 (0),,,hardware_verification_required,no_range,133,appendix
+delay_level,Effects,Delay Level,CC,108,0-127 (0 to +127),0 (0),0,127,officially_documented,,134,appendix
+delay_time,Effects,Delay Time,CC,109,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default,135,appendix
+delay_width,Effects,Delay Width,NRPN,0:92,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default|menu_default,136,appendix
+delay_sync,Effects,Delay Sync,NRPN,0:93,0-1 (0 to +1),0 (0),0,1,officially_documented,,137,appendix
+delay_sync_time,Effects,Delay Sync Time,NRPN,0:94,0-18 (0 to +18),0 (4),0,18,hardware_verification_required,check_default|sync_count,138,appendix
+delay_feedback,Effects,Delay Feedback,CC,110,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default,139,appendix
+delay_lp_damp,Effects,Delay LP Damp,NRPN,0:95,0-127 (0 to +127),85,0,127,officially_documented,,140,appendix
+delay_hp_damp,Effects,Delay HP Damp,NRPN,0:96,0-127 (0 to +127),0 (0),0,127,officially_documented,,141,appendix
+delay_slew_rate,Effects,Delay Slew Rate,NRPN,0:97,0-127 (0 to +127),32,0,127,officially_documented,,142,appendix
+lo_fi_delay_time_mode,Effects,Lo-fi Delay Time Mode,NRPN,0:98,0-4,0,0,4,officially_documented,,143,appendix
+reverb_level,Effects,Reverb Level,CC,112,0-127 (0 to +127),0 (0),0,127,officially_documented,,144,appendix
+reverb_type,Effects,Reverb Type,NRPN,0:101,0-2 (0 to +2),2,0,2,officially_documented,,145,appendix
+reverb_time,Effects,Reverb Time,CC,113,0-127 (0 to +127),0 (90),0,127,officially_documented,check_default,146,appendix
+reverb_damping_lp,Effects,Reverb Damping LP,NRPN,0:102,0-127 (0 to +127),0 (50),0,127,officially_documented,check_default,147,appendix
+reverb_damping_hp,Effects,Reverb Damping HP,NRPN,0:103,0-127 (0 to +127),0 (1),0,127,officially_documented,check_default,148,appendix
+reverb_size,Effects,Reverb Size,NRPN,0:104,0-127 (0 to +127),64,0,127,officially_documented,menu_default,149,appendix
+reverb_mod,Effects,Reverb Mod,NRPN,0:105,0-127 (0 to +127),64,0,127,officially_documented,,150,appendix
+reverb_mod_rate,Effects,Reverb Mod Rate,NRPN,0:106,0-127 (0 to +127),0 (4),0,127,officially_documented,check_default,151,appendix
+reverb_low_pass,Effects,Reverb Low Pass,NRPN,0:107,0-127 (0 to +127),0 (74),0,127,officially_documented,check_default,152,appendix
+reverb_high_pass,Effects,Reverb High Pass,NRPN,0:108,0-127 (0 to +127),0 (0),0,127,officially_documented,,153,appendix
+reverb_pre_delay,Effects,Reverb Pre Delay,NRPN,0:109,0-127 (0 to +127),40,0,127,hardware_verification_required,menu_range,154,appendix
+chorus_level,Effects,Chorus Level,CC,105,0-127 (0 to +127),0 (0),0,127,officially_documented,,155,appendix
+chorus_phaser_flanger,Effects,Chorus/Phaser/Flanger,NRPN,0:115,0-2,0,0,2,hardware_verification_required,enum_unresolved,156,appendix
+chorus_type,Effects,Chorus Type,NRPN,0:111,,2,,,hardware_verification_required,no_range,157,appendix
+chorus_rate,Effects,Chorus Rate,CC,118,0-127 (0 to +127),20,0,127,officially_documented,,158,appendix
+chorus_mod_depth,Effects,Chorus Mod Depth,NRPN,0:112,0-127 (0 to +127),0 (64),0,127,officially_documented,check_default,159,appendix
+chorus_feedback,Effects,Chorus Feedback,CC,107,0-127 (-64 to +63),64,0,127,officially_documented,,160,appendix
+chorus_lp,Effects,Chorus LP,NRPN,0:113,0-127 (0 to +127),90,0,127,officially_documented,,161,appendix
+chorus_hp,Effects,Chorus HP,NRPN,0:114,0-127 (0 to +127),2,0,127,officially_documented,,162,appendix
+arp_clock_rate,ARP,Arp/Clock Rate,NA,NA:NA,40-240 (40 to +240),120,40,240,unsupported_or_unavailable,no_cc_nrpn,163,appendix
+arp_clock_sync_rate,ARP,Arp/Clock Sync Rate,NRPN,0:116,0-18 (0 to +18),16th.,0,18,officially_documented,,164,appendix
+arp_clock_type,ARP,Arp/Clock Type,NRPN,0:117,0-6 (0 to +6),0 (0),0,6,hardware_verification_required,enum_unresolved,165,appendix
+arp_clock_rhythm,ARP,Arp/Clock Rhythm,NRPN,0:118,0-32 (0 to +32),0 (0),0,32,officially_documented,,166,appendix
+arp_clock_octave,ARP,Arp/Clock Octave,NRPN,0:119,0-5 (0 to +5),1,0,5,hardware_verification_required,enum_unresolved,167,appendix
+arp_clock_gate,ARP,Arp/Clock Gate,CC,116,0-127 (0 to +127),64,0,127,officially_documented,,168,appendix
+arp_clock_swing,ARP,Arp/Clock Swing,NRPN,0:120,20-80 (20 to +80),50,20,80,officially_documented,,169,appendix
+arp_clock_on,ARP,Arp/Clock On,NRPN,0:121,0-1 (0 to +1),0 (0),0,1,officially_documented,,170,appendix
+arp_clock_key_latch,ARP,Arp/Clock Key Latch,NRPN,0:122,0-1 (0 to +1),0 (0),0,1,officially_documented,,171,appendix
+arp_clock_key_sync,ARP,Arp/Clock Key Sync,NRPN,0:123,0-1 (0 to +1),0 (0),0,1,officially_documented,,172,appendix
+arp_chance,ARP,Arp Chance,NRPN,25:33,01-100,100,1,100,hardware_verification_required,chance_minimum,173,appendix
+animate_1_att,Animate,Animate 1 Att,NRPN,25:34,0-127,0,0,127,officially_documented,,174,appendix
+animate_1_hold,Animate,Animate 1 Hold,CC,114,0-1 (0 to +1),0 (0),0,1,officially_documented,,175,appendix
+animate_1_rel,Animate,Animate 1 Rel,NRPN,25:35,0-127,0,0,127,officially_documented,,176,appendix
+animate_2_att,Animate,Animate 2 Att,NRPN,25:36,0-127,0,0,127,officially_documented,,177,appendix
+animate_2_hold,Animate,Animate 2 Hold,CC,115,0-1 (0 to +1),0 (0),0,1,officially_documented,,178,appendix
+animate_2_rel,Animate,Animate 2 Rel,NRPN,25:37,0-127,0,0,127,officially_documented,,179,appendix
+mod_matrix_selection,Modulation matrix,Mod Matrix Selection,NRPN,0:125,0-15 (0 to +15),0 (0),0,15,officially_documented,,180,appendix
+mod_matrix_1_source1,Modulation matrix,Mod Matrix 1 Source1,NRPN,1:0,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,matrix_count,181,appendix
+mod_matrix_1_source2,Modulation matrix,Mod Matrix 1 Source2,NRPN,1:1,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,matrix_count,182,appendix
+mod_matrix_1_depth,Modulation matrix,Mod Matrix 1 Depth,NRPN,1:2,0-127 (-64 to +63),64 (0),0,127,officially_documented,,183,appendix
+mod_matrix_1_destination,Modulation matrix,Mod Matrix 1 Destination,NRPN,1:3,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,matrix_count,184,appendix
+mod_matrix_2_source1,Modulation matrix,Mod Matrix 2 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,185,appendix
+mod_matrix_2_source2,Modulation matrix,Mod Matrix 2 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,186,appendix
+mod_matrix_2_depth,Modulation matrix,Mod Matrix 2 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,187,appendix
+mod_matrix_2_destination,Modulation matrix,Mod Matrix 2 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,188,appendix
+mod_matrix_3_source1,Modulation matrix,Mod Matrix 3 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,189,appendix
+mod_matrix_3_source2,Modulation matrix,Mod Matrix 3 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,190,appendix
+mod_matrix_3_depth,Modulation matrix,Mod Matrix 3 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,191,appendix
+mod_matrix_3_destination,Modulation matrix,Mod Matrix 3 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,192,appendix
+mod_matrix_4_source1,Modulation matrix,Mod Matrix 4 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,193,appendix
+mod_matrix_4_source2,Modulation matrix,Mod Matrix 4 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,194,appendix
+mod_matrix_4_depth,Modulation matrix,Mod Matrix 4 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,195,appendix
+mod_matrix_4_destination,Modulation matrix,Mod Matrix 4 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,196,appendix
+mod_matrix_5_source1,Modulation matrix,Mod Matrix 5 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,197,appendix
+mod_matrix_5_source2,Modulation matrix,Mod Matrix 5 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,198,appendix
+mod_matrix_5_depth,Modulation matrix,Mod Matrix 5 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,199,appendix
+mod_matrix_5_destination,Modulation matrix,Mod Matrix 5 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,200,appendix
+mod_matrix_6_source1,Modulation matrix,Mod Matrix 6 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,201,appendix
+mod_matrix_6_source2,Modulation matrix,Mod Matrix 6 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,202,appendix
+mod_matrix_6_depth,Modulation matrix,Mod Matrix 6 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,203,appendix
+mod_matrix_6_destination,Modulation matrix,Mod Matrix 6 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,204,appendix
+mod_matrix_7_source1,Modulation matrix,Mod Matrix 7 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,205,appendix
+mod_matrix_7_source2,Modulation matrix,Mod Matrix 7 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,206,appendix
+mod_matrix_7_depth,Modulation matrix,Mod Matrix 7 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,207,appendix
+mod_matrix_7_destination,Modulation matrix,Mod Matrix 7 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,208,appendix
+mod_matrix_8_source1,Modulation matrix,Mod Matrix 8 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,209,appendix
+mod_matrix_8_source2,Modulation matrix,Mod Matrix 8 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,210,appendix
+mod_matrix_8_depth,Modulation matrix,Mod Matrix 8 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,211,appendix
+mod_matrix_8_destination,Modulation matrix,Mod Matrix 8 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,212,appendix
+mod_matrix_9_source1,Modulation matrix,Mod Matrix 9 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,213,appendix
+mod_matrix_9_source2,Modulation matrix,Mod Matrix 9 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,214,appendix
+mod_matrix_9_depth,Modulation matrix,Mod Matrix 9 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,215,appendix
+mod_matrix_9_destination,Modulation matrix,Mod Matrix 9 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,216,appendix
+mod_matrix_10_source1,Modulation matrix,Mod Matrix 10 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,217,appendix
+mod_matrix_10_source2,Modulation matrix,Mod Matrix 10 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,218,appendix
+mod_matrix_10_depth,Modulation matrix,Mod Matrix 10 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,219,appendix
+mod_matrix_10_destination,Modulation matrix,Mod Matrix 10 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,220,appendix
+mod_matrix_11_source1,Modulation matrix,Mod Matrix 11 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,221,appendix
+mod_matrix_11_source2,Modulation matrix,Mod Matrix 11 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,222,appendix
+mod_matrix_11_depth,Modulation matrix,Mod Matrix 11 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,223,appendix
+mod_matrix_11_destination,Modulation matrix,Mod Matrix 11 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,224,appendix
+mod_matrix_12_source1,Modulation matrix,Mod Matrix 12 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,225,appendix
+mod_matrix_12_source2,Modulation matrix,Mod Matrix 12 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,226,appendix
+mod_matrix_12_depth,Modulation matrix,Mod Matrix 12 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,227,appendix
+mod_matrix_12_destination,Modulation matrix,Mod Matrix 12 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,228,appendix
+mod_matrix_13_source1,Modulation matrix,Mod Matrix 13 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,229,appendix
+mod_matrix_13_source2,Modulation matrix,Mod Matrix 13 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,230,appendix
+mod_matrix_13_depth,Modulation matrix,Mod Matrix 13 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,231,appendix
+mod_matrix_13_destination,Modulation matrix,Mod Matrix 13 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,232,appendix
+mod_matrix_14_source1,Modulation matrix,Mod Matrix 14 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,233,appendix
+mod_matrix_14_source2,Modulation matrix,Mod Matrix 14 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,234,appendix
+mod_matrix_14_depth,Modulation matrix,Mod Matrix 14 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,235,appendix
+mod_matrix_14_destination,Modulation matrix,Mod Matrix 14 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,236,appendix
+mod_matrix_15_source1,Modulation matrix,Mod Matrix 15 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,237,appendix
+mod_matrix_15_source2,Modulation matrix,Mod Matrix 15 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,238,appendix
+mod_matrix_15_depth,Modulation matrix,Mod Matrix 15 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,239,appendix
+mod_matrix_15_destination,Modulation matrix,Mod Matrix 15 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,240,appendix
+mod_matrix_16_source1,Modulation matrix,Mod Matrix 16 Source1,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,241,appendix
+mod_matrix_16_source2,Modulation matrix,Mod Matrix 16 Source2,NRPN,,0-16 (0 to +16),0 (0),0,16,hardware_verification_required,no_address|matrix_count,242,appendix
+mod_matrix_16_depth,Modulation matrix,Mod Matrix 16 Depth,NRPN,,0-127 (-64 to +63),64 (0),0,127,hardware_verification_required,no_address,243,appendix
+mod_matrix_16_destination,Modulation matrix,Mod Matrix 16 Destination,NRPN,,0-36 (0 to +36),0 (0),0,36,hardware_verification_required,no_address|matrix_count,244,appendix
+select_tuning_table,Tuning,Select Tuning Table,NRPN,25:6,0-16,0,0,16,officially_documented,,245,appendix
+atouch_scale,Settings,Atouch Scale,NRPN,64:3,1-10,5,1,10,officially_documented,,246,appendix
+patch_cue,Settings,Patch Cue,NRPN,64:0,0-1,0,0,1,officially_documented,,247,appendix
+fm_osc3_1_manual_amount,Oscillator FM,FM OSC3 -> 1 Manual Amount,NRPN,25:13,0-127 (0 to +127),,0,127,officially_documented,no_default,248,addendum_2_1_p15
+fm_osc1_2_manual_amount,Oscillator FM,FM OSC1 -> 2 Manual Amount,NRPN,25:17,0-127 (0 to +127),,0,127,officially_documented,no_default,249,addendum_2_1_p15
+fm_osc2_3_manual_amount,Oscillator FM,FM OSC2 -> 3 Manual Amount,NRPN,25:21,0-127 (0 to +127),,0,127,officially_documented,no_default,250,addendum_2_1_p15

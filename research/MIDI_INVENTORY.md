@@ -1,0 +1,53 @@
+# Summit MIDI mapping inventory
+
+This research snapshot records what Novation publishes for the Summit. Only an explicit application allowlist can turn a research row into a writable control. Neither a valid address nor a listed default establishes the value of a connected instrument.
+
+## Source and coverage
+
+- [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) supplies the first 247 records of [midi_inventory.csv](midi_inventory.csv) in the order of the MIDI parameters table, excluding section headers. It also supplies the modulation display labels and clock divisions.
+- [Summit and Peak firmware addendum](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) covers updates 2.0 and 2.1. The three manual FM amounts from p. 15 are records 248–250. All 19 addresses, numeric ranges and leading default values on p. 18 agree with entries already in the appendix. The addendum reports a tuning table receive fix for 2.1 on p. 16. Do not assume earlier firmware receives that NRPN.
+- [Summit in detail](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) describes the controls, menu ranges and MIDI settings. Its menu values and MIDI data can have different units. The table below counts protocol evidence independently of implementation or testing.
+
+| Kind | Officially documented | Hardware verification required | Unsupported or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| CC | 52 | 4 | 0 | 56 |
+| CC pair | 0 | 18 | 0 | 18 |
+| NRPN | 99 | 76 | 0 | 175 |
+| No CC/NRPN | 0 | 0 | 1 | 1 |
+| Total | 151 | 98 | 1 | 250 |
+
+No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts cover the published mapping table and supplement only. They exclude other controls without published mappings, such as the FX matrix. No Peak-specific messages or dump offsets have been imported.
+
+## Reading the data
+
+`id` is a stable key. `section` groups records for the editor. `name`, `kind`, `number`, `range` and `default` preserve technical labels and values from the indicated source, with whitespace normalized. CC pairs occupy a single quoted CSV field. NRPN numbers use the two decimal selector bytes in source order. `raw_min` and `raw_max` parse the leading numeric interval only. Empty fields mean unknown. A program must distinguish empty fields from zero. `source_row` numbers the combined snapshot starting at one. `source` identifies the appendix or the firmware addendum.
+
+`verification` classifies the address and usable range. `caveat` contains zero or more flags separated by `|`. These flags call out gaps and inconsistencies encountered during review. Always validate the encoding, units, firmware and routing before promoting a mapping. In particular, preserve distinct values for Init, stored patch, loaded reference, live value, observed physical position and any edit awaiting observation.
+
+| Flag | Consequence |
+| --- | --- |
+| `no_address` | The source omits a number. Leave the selector unknown. |
+| `no_cc_nrpn` | The source marks the arp clock rate unavailable through these message types. MIDI timing clock is a separate function. |
+| `packing_unverified` | Both controller numbers are listed. Capture wire order, bit significance, behavior at boundaries and omitted bytes before sending. |
+| `no_range`, `display_range_only` | No leading MIDI range appears. This affects Effects Routing, Chorus Type, Mixer Osc3 and Noise Level. |
+| `no_default` | The FM fix lists no initial values. |
+| `check_default`, `default_outside_range` | The raw and parenthesized defaults disagree under a straightforward offset conversion, or the first value lies outside the interval. The default may refer to another domain. |
+| `check_osc2_default`, `menu_default` | Compare the oscillator 2 paired defaults with oscillators 1 and 3, or compare the MIDI default with the corresponding menu initial value. |
+| `range_mismatch` | The LFO 1 to shape CC intervals have 127 raw values and 128 displayed values. |
+| `pan_conversion` | Pan has a bipolar display while the MIDI table gives an unsigned range and default zero. Capture left, center and right. |
+| `envelope_conflict` | The filter modulation explanation mentions both Mod Env 1 and Mod Env 2 for the Mod source. Confirm which is selected for CC 78. |
+| `enum_unresolved` | Check Genre, Dual filter shape, chorus mode naming, Chord 2 and arp octave choices against firmware. The UI offers more filter shapes and arp types than the MIDI table can identify. |
+| `menu_unresolved` | The LFO menus describe Repeats. A relationship to the two One Shot flags has yet to be established. |
+| `menu_range` | Pre-delay starts at 1 in the menu and 0 in the MIDI table. |
+| `chance_minimum` | Arp Chance starts at 1 in both MIDI tables. The addendum p. 11 describes 10%, and the online menu range starts at 0%. |
+| `matrix_count`, `sync_count` | Published labels and MIDI value counts differ as discussed below. |
+
+## Modulation and timing
+
+[matrix.json](matrix.json) groups OLED labels alphabetically for lookup. The [appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) gives 24 sources and 49 destinations for 16 main slots. Its NRPN ranges allow only 17 source and 37 destination values. Only slot 1 has four explicit NRPN addresses. Slots 2–16 have 60 blank address cells, also blank in the [earlier manual, pp. 48–49](https://fael-downloads-prod.focusrite.com/customer/test/s3fs-public/downloads/Summit%20User%20Guide%201.1%20EN.pdf#page=48). The separate selection parameter does not establish an addressing scheme. The [modulation menus](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) describe two inputs per slot, main depth −64 through +63, and four FX slots. The FX table lists 17 sources and 24 destinations without CC/NRPN assignments. The FX depth interval is printed with a lower bound greater than the upper bound. Its lower bound remains unknown in the JSON.
+
+[clock_divisions.json](clock_divisions.json) records ticks per cycle assuming 24 pulses per quarter note. The [sync tables](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) list 19 arp, 16 delay and 35 LFO divisions. The Delay Sync Time MIDI interval has 19 possibilities. Neither JSON file assigns MIDI values by list position. A capture should record the displayed selection beside each received message.
+
+## Checking an update
+
+Run `cmake -P research/validate_inventory.cmake` from the repository root. The offline check validates schema, key and address uniqueness, raw range extraction, missing matrix addresses, row counts and JSON label counts. It cannot validate hardware behavior. When refreshing the snapshot, compare each changed row against the linked source, preserve its stable ID, record any conflict here and review the count expectations alongside the change.

@@ -1,0 +1,14 @@
+.DS_Store
+.deps/
+build*/
+dist/
+.cache/
+compile_commands.json
+*.xcuserstate
+*.xcuserdata/
+*.dSYM/
+captures/
+*.syx
+*.tsv
+*.log
+__pycache__/

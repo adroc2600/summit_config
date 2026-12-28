@@ -1,0 +1,85 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Summit: Setup",
+      "type": "process",
+      "command": "${workspaceFolder}/Setup.command",
+      "problemMatcher": [],
+      "windows": {
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "Setup.cmd"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      }
+    },
+    {
+      "label": "Summit: Build",
+      "type": "process",
+      "command": "${workspaceFolder}/Build.command",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$gcc",
+      "windows": {
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "Build.cmd"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile"
+      }
+    },
+    {
+      "label": "Summit: Test",
+      "type": "process",
+      "command": "${workspaceFolder}/Test.command",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": "$gcc",
+      "windows": {
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "Test.cmd"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile"
+      }
+    },
+    {
+      "label": "Summit: Launch",
+      "type": "process",
+      "command": "${workspaceFolder}/Launch.command",
+      "problemMatcher": [],
+      "windows": {
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "Launch.cmd"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      }
+    }
+  ]
+}

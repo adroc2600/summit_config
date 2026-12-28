@@ -1,0 +1,72 @@
+#pragma once
+#include "Capture.h"
+#include "Midi.h"
+#include <deque>
+#include <functional>
+#include <optional>
+
+namespace summit {
+enum class Part { single, a, b };
+
+struct Routing {
+    bool multi = false;
+    int global = 1, a = 2, b = 3;
+    bool valid() const;
+    int channel(Part) const;
+    std::optional<Part> destination(int ch) const;
+};
+
+struct State {
+    std::optional<int> stored, reference, live, physical, pending, init;
+    TimeMs lastObservation = -1, lastEdit = -1;
+    bool dispatched = false;
+    bool restored = false;
+    bool modified() const { return reference && live && *reference != *live; }
+};
+
+struct Record {
+    TimeMs time;
+    std::string direction;
+    int channel;
+    Bytes bytes;
+    std::string description;
+};
+
+class Session {
+public:
+    using Send = std::function<bool(const CC&)>;
+    Routing routing;
+    Capture capture;
+    std::deque<Record> log;
+    std::optional<int> program;
+    bool simulated = false, connected = false, armed = false, firmware21 = false;
+    int delayMs = 100;
+    unsigned discarded = 0;
+
+    void configure(Routing, bool simulation, bool online, bool firmware, TimeMs);
+    void enable(bool);
+    bool canEdit(Part, int id) const;
+    const State& get(Part, int id) const;
+    bool edit(Part, int id, int raw, TimeMs);
+    bool restore(Part, int id, TimeMs);
+    void baseline(Part);
+    void receive(std::span<const Byte>, TimeMs);
+    void partial(int count, TimeMs);
+    void loss(unsigned count, TimeMs);
+    void tick(TimeMs, const Send& send);
+    void simulatePatch(int number, TimeMs);
+    void simulateMove(Part, int id, int raw, TimeMs);
+    void clearLog();
+    std::string exportLog() const;
+private:
+    struct Intent { Part part; int id, raw; TimeMs time; };
+    std::array<std::array<State, registry.size()>, 3> states {};
+    Decoder decoder;
+    std::deque<Intent> outgoing, replies;
+    TimeMs nextSend = 0, lastPartial = -1;
+    std::size_t logBytes = 0;
+    void record(Record);
+    void invalidate();
+    void applySimulation(const Intent&, bool movement, TimeMs);
+};
+} // namespace summit

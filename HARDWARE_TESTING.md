@@ -1,0 +1,45 @@
+# Summit acceptance record
+
+**Status for 0.2.1 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+
+## Controlled test
+
+1. Read [the capture procedure](docs/TRANSFER_CAPTURE.md). Record OS version and architecture, app version, Summit firmware, port names, channel assignments, PatchCue, mode, Multi type and original MIDI settings. Use a test patch you can share, back up important sounds independently, lower monitoring volume and remove DAW echo routes. Do not press Save or Initialise.
+2. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
+3. In Single record Attack, Sustain, Resonance and signed Amp Env depth one at a time. Verify the active envelope source on the hardware. Record displayed and transmitted values. For Glide check both states. For FM select manual amount, verify firmware and capture the complete selector, data sequence and channel for each path.
+4. Use **Set reference** on observed values. Change one physically. The pointer should follow the new observation while Ref remains fixed. Check numeric difference. Keep absolute physical position marked unknown. Enable output only after confirming the destination. Move one known value a small amount in the app, observe OUT and verify the result independently on the instrument or by a before/after dump. Check **Restore selected** against that original observation. Neither an OUT row nor a matching echo proves success. Disable output.
+5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and output disarms. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
+6. Collect the raw examples below. Restore the original MIDI settings when done. Do not send any capture back to the instrument.
+
+## Acceptance matrix
+
+| # | Check | Required evidence | Status |
+|---|---|---|---|
+| 1 | USB connection | Correct selected ports, receive, disconnect, disarmed recovery | Not run |
+| 2 | Current sound | PCurrent and Mcurrent exports with unsaved edits | Manual capture untested. Host query gated |
+| 3 | Patch values populate controls | Independent display and decoded dump agree across sections | Gated on codec |
+| 4 | Panel to app | Values, channels, ranges and no echo | Not run |
+| 5 | App to instrument | Outgoing bytes and independent observed result | Not run |
+| 6 | Reference stability | Reference remains fixed during both edit directions | Not run |
+| 7 | Parameter restore | Correct address, channel and original value | Not run |
+| 8 | Physical patch change | Bank/PC sequence, state invalidation, then retrieval | Invalidation untested. Retrieval gated |
+| 9 | Matrices | All 16 main and four FX slots checked independently | Gated on addresses and enums |
+| 10 | Part isolation | A/B before and after in all three Multi layouts | Not run |
+| 11 | Save and export | Raw export byte identity, unknown regions preserved after codec changes | Raw untested. Modified export gated |
+| 12 | Read safety | Independent monitor sees no outbound data on connect, Backup and export | Not run |
+
+## Files to provide for Phase 3
+
+Choose **Capture → Export pair** after each experiment. It creates a timestamped directory. Label each folder after export and keep the contents intact. Use **MIDI Monitor → Export log** before changing the setup. If any transfer appears incomplete or multi-frame include the whole log and note the event count.
+
+| Suggested folder | A | B |
+|---|---|---|
+| single-repeat | Freshly loaded Single, PCurrent | Same PCurrent again without any edits |
+| single-attack | Same fresh starting patch | Change only Amp Attack to a recorded second value |
+| single-depth | Known Amp Env depth | One different value. Repeat for negative, zero and positive |
+| single-frequency | Known cutoff | Change to an adjacent value, then repeat around a coarse step boundary |
+| multi-repeat | Fresh Multi, Mcurrent | Same Mcurrent again |
+| multi-a and multi-b | Same freshly loaded Multi per experiment | One Amp Attack edit in only the named part |
+| matrix and fx-matrix | Known route | Change one source, destination or depth per experiment, including slot numbers |
+
+Include **A.syx**, **B.syx**, **diff.tsv**, **metadata.txt**, corresponding monitor TSVs, and an independently downloaded **stored** version of the same patch from Components if possible. Include displayed names, categories and all known before/after values. For name and category experiments use only non-destructive changes supported by the instrument. An unchanged repeat and a Single Attack pair are the most useful first delivery. No whole bank is required.

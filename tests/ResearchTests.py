@@ -1,0 +1,41 @@
+"""Reject missing inventory groups, unresolved cross-links and false coverage."""
+import csv
+import re
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    with (root / name).open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+        if any(None in row or None in row.values() for row in rows):
+            raise ValueError(f"Malformed CSV in {name}")
+        return rows
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+panel = load("research/panel.csv")
+menus = load("research/menus.csv")
+editors = load("research/editor.csv")
+ids = {r['id'] for r in editors}
+links = [r['implemented_id'] for r in panel if r['implemented_id']]
+check(len(panel) == 131 and len(menus) == 314, "Inventory count changed")
+check({int(r["guide_item"]) for r in panel if r["guide_item"]} == set(range(1, 85)),
+      "Missing numbered panel group")
+check(len(links) == len(ids) and set(links) == ids, "Inconsistent panel bindings")
+check(len({(r['menu'],r['group'],r['field']) for r in menus}) == len(menus),
+      "Repeated display field")
+for row in load("reports/coverage.csv"):
+    check((row["editor_implemented"] == "1") == (row["id"] in ids), row["id"])
+    check(row["physically_verified"] == row["sysex_decoded"] == "0",
+          "Review new hardware evidence before changing release status")
+for folder in (root, root / 'docs', root / 'research', root / 'reports'):
+    for doc in folder.glob('*.md'):
+        for link in re.findall(r'\]\(([^)]+)\)', doc.read_text(encoding='utf-8')):
+            if '://' not in link:
+                check((doc.parent / link.split('#')[0]).is_file(), f"{doc.name} broken link {link}")
