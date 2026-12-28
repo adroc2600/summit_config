@@ -14,16 +14,25 @@ Every knob has a readout. Click the patch name to label the current session. Sim
 
 ## Build on Windows 11 x64
 
-For a native build, install Visual Studio 2022 or Build Tools with Desktop development with C++, MSVC v143, a Windows SDK, CMake 3.22+ and Python 3.8+. Use a short local path such as `C:\src\summit`. Open a VS 2022 Developer Command Prompt in the source folder. The first setup downloads JUCE 8.0.12 from GitHub, checks its SHA-256 and unpacks it in `.deps`.
+Install Visual Studio or Build Tools with **Desktop development with C++**, the Windows SDK and Python 3.8+. Check `cmake --version` in your Developer Command Prompt.
+
+| Visual Studio | C++ toolset | CMake | Solution folder |
+|---|---|---|---|
+| [2026](https://cmake.org/cmake/help/latest/generator/Visual%20Studio%2018%202026.html) | v145 | 4.2+ | `build-win11-vs2026` |
+| [2022](https://cmake.org/cmake/help/latest/generator/Visual%20Studio%2017%202022.html) | v143 | 3.22+ | `build-win11` |
+
+From the source folder, e.g. `C:\src\summit`, run these commands to build, test, package and open the app with Visual Studio 2026.
 
 ```bat
-Setup.cmd
-Build.cmd
-Test.cmd
+Test.cmd 2026
 Launch.cmd
 ```
 
-**Test.cmd** includes setup and build. It runs six CTest checks in a desktop session. The virtual CoreMIDI test runs only on macOS. The release uses the static MSVC runtime. **Launch.cmd** reuses the portable app in `dist/Windows-x64`. The scripts also work from the VS Code tasks when CMake is on PATH. The [cross-build notes](docs/WINDOWS.md) describe the experimental Mac-built executable and the remaining Windows checks.
+**Setup.cmd 2026** generates the solution for editing in Visual Studio. Open the SummitStudio solution in the folder above, choose **Release | x64** and set **SummitStudio** as the startup project. **Build.cmd 2026** builds and packages without running tests. The first setup downloads JUCE 8.0.12 and verifies its SHA-256. Build and Test both include setup.
+
+Use `2022` for the previous toolchain. Omitting the year uses the active Developer Command Prompt or detects the newest compatible installed C++ tools. The VS Code tasks use automatic detection. The two versions keep separate build caches and share the packaged output in `dist/Windows-x64`. **Launch.cmd** reuses the last packaged build.
+
+See the [Windows build notes](docs/WINDOWS.md) for troubleshooting and the experimental Mac cross-build.
 
 ## Build on macOS
 

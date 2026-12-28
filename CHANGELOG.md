@@ -1,5 +1,9 @@
 # Changelog
 
+## Windows build tools
+
+- Support Visual Studio 2026 with CMake 4.2+ alongside Visual Studio 2022. Setup, Build and Test accept a year or detect the toolchain. Each generator has a separate build directory.
+
 ## 0.2.2 · Patch labels and knob values
 
 - Show the current label in the toolbar and OLED. Simulator patches get generated names. Click either display to label the current session locally.

@@ -2,8 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 where cmake.exe >nul 2>&1 || (
-    echo Install CMake 3.22+ on PATH or use the VS 2022 Developer Command Prompt.
+    echo Install CMake on PATH or use a Visual Studio Developer Command Prompt. VS 2026 needs CMake 4.2+.
     exit /b 1
 )
-cmake -P tools/windows/setup.cmake || exit /b 1
-cmake -S . -B build-win11 -G "Visual Studio 17 2022" -A x64 -DSUMMIT_DESKTOP=ON -DBUILD_TESTING=ON || exit /b 1
+cmake -Daction=setup "-Dyear=%~1" -P tools/windows/build.cmake || exit /b 1
