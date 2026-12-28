@@ -11,3 +11,24 @@ fm_osc3_1_manual_amount,Osc 3 → 1,knob,0,2.1,Manual depth of oscillator 3 modu
 fm_osc1_2_manual_amount,Osc 1 → 2,knob,0,2.1,Manual depth of oscillator 1 modulating oscillator 2.
 fm_osc2_3_manual_amount,Osc 2 → 3,knob,0,2.1,Manual depth of oscillator 2 modulating oscillator 3.
 glide_on,Glide,switch,0,guide,Enables glide between pitches. The glide time is separate.
+glide_time,Glide time,knob,0,guide,Time for a pitch transition when glide is on.
+arp_clock_rhythm,Arp rhythm,knob,0,guide,Rhythm pattern number in the MIDI table.
+arp_clock_gate,Arp gate,knob,0,guide,Duration of each arpeggiated note.
+oscillator_1_modenv2_pitch,Osc 1 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
+oscillator_1_manual_shape,Osc 1 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+oscillator_2_modenv2_pitch,Osc 2 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
+oscillator_2_manual_shape,Osc 2 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+oscillator_3_modenv2_pitch,Osc 3 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
+oscillator_3_manual_shape,Osc 3 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+mixer_vca_gain,VCA gain,knob,0,guide,Amplifier gain before the effects section.
+filter_osc3_filter,Osc 3 to filter,knob,0,guide,Filter modulation from oscillator 3.
+lfo_1_fade_time,LFO 1 fade,knob,0,guide,Time over which the modulation fades.
+lfo_2_fade_time,LFO 2 fade,knob,0,guide,Time over which the modulation fades.
+distortion_level,Distortion level,knob,0,guide,Distortion level amount.
+chorus_level,Chorus level,knob,0,guide,Chorus level amount.
+chorus_rate,Chorus rate,knob,0,guide,Chorus rate amount.
+delay_time,Delay time,knob,0,guide,Free delay time. Use with Sync off.
+delay_level,Delay level,knob,0,guide,Delay level amount.
+delay_feedback,Delay feedback,knob,0,guide,Delay feedback amount.
+reverb_level,Reverb level,knob,0,guide,Reverb level amount.
+reverb_time,Reverb time,knob,0,guide,Reverb time amount.

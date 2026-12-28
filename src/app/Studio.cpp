@@ -123,6 +123,13 @@ class Studio final : public Component, private Timer {
     Part part = Part::single;
     hardware::Panel instrument;
     ComboBox zoom;
+    Label patchTitle;
+    unsigned labelContext = 0;
+    TextButton previous{"<"}, next{">"};
+    static constexpr int perPage = 12;
+    static constexpr int pageCount = (int(controlIds.size())+perPage-1)/perPage;
+    int largePage = 0;
+    std::vector<int> largeOrder;
     TextButton isolate{"Panel only"};
     bool panelOnly = false;
     bool keyPressed(const KeyPress& key) override {
@@ -135,8 +142,7 @@ class Studio final : public Component, private Timer {
     bool detailed() const { return zoom.getSelectedId() == 99; }
     bool selectionVisible() const { return detailed() || !instrument.controlBounds(selected).isEmpty(); }
     std::array<TextButton,4> tabs;
-    std::array<std::unique_ptr<ParameterView>, editorIds.size()> controls;
-    std::array<Rect,4> panels;
+    std::array<std::unique_ptr<ParameterView>, controlIds.size()> controls;
     Rect body, toolbar;
     int page = 0, selected = editorIds[0], frameCounter = 0;
     TimeMs lastScan = 0, lastPaint = 0;
@@ -162,7 +168,35 @@ public:
             tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings"}[i]);
             tabs[i].onClick = [this,i] { show(i); };
         }
-        groups[0] = {&instrument, &zoom, &isolate};
+        groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next};
+        patchTitle.setEditable(true,true);
+        patchTitle.setFont(font(17,true));
+        patchTitle.setColour(Label::textColourId,mint);
+        patchTitle.setColour(Label::backgroundColourId,surface);
+        patchTitle.setTooltip("Click to label this session locally. No patch write.");
+        patchTitle.onEditorShow = [this] {
+            if (auto* field=patchTitle.getCurrentTextEditor()) {
+                field->setInputRestrictions(20);
+                field->setText(str(session.patchName),false);
+                field->selectAll();
+            }
+        };
+        patchTitle.onTextChange = [this] {
+            if (session.contextId==labelContext)
+                session.patchName=patchTitle.getText().trim().substring(0,20).toStdString();
+            sync();
+        };
+        instrument.onName=[this]{ if (patchTitle.isEnabled()) patchTitle.showEditor(); };
+        instrument.onValue=[this](const MouseEvent& e,bool drag) {
+            for (auto& c:controls) if (c->id==selected && c->isVisible()) {
+                if (drag) c->mouseDrag(e);
+                else c->mouseDown(e);
+                break;
+            }
+        };
+        for (auto& item:hardware::panelItems) if (item.id>=0) largeOrder.push_back(item.id);
+        previous.onClick=[this]{largePage=(largePage+pageCount-1)%pageCount; resized(); sync();};
+        next.onClick=[this]{largePage=(largePage+1)%pageCount; resized(); sync();};
         isolate.onClick=[this] {
             panelOnly=!panelOnly;
             isolate.setButtonText(panelOnly?"Show tools":"Panel only");
@@ -178,14 +212,19 @@ public:
         zoom.addSeparator();
         zoom.addItem("Large controls",99);
         zoom.setSelectedId(1,dontSendNotification);
-        zoom.onChange=[this] { noticeUntil=0; resized(); sync(); };
+        zoom.onChange=[this] {
+            if (detailed()) largePage=int(std::find(largeOrder.begin(),largeOrder.end(),selected)-largeOrder.begin())/perPage;
+            noticeUntil=0;
+            resized();
+            sync();
+        };
         instrument.onZoom=[this](int z){zoom.setSelectedId(z+1,sendNotificationSync);};
         instrument.onInfo=[this](String info){message(info);};
         instrument.onPart=[this](Part p){target.setSelectedId(p==Part::a ? 1:2,sendNotificationSync);};
         for (size_t i=0; i<controls.size(); ++i) {
-            int id = editorIds[i];
+            int id = controlIds[i];
             auto& c = controls[i];
-            c = std::make_unique<ParameterView>(id, i<4 ? mint : i<8 ? blue : i<11 ? orange : purple);
+            c = std::make_unique<ParameterView>(id, registry[id].localOnly() ? purple : mint);
             c->drawCompact = [this](Graphics& g,const Component& view,int index,const State& state,bool focus) {
                 instrument.drawEditor(g,view,index,state,focus);
             };
@@ -206,7 +245,7 @@ public:
             for (auto* c : group) addChildComponent(c);
         baseline.onClick = [this] {
             session.baseline(part);
-            message("Reference updated for observed values without pending edits in this part.");
+            message("Reference updated for known values in this part. Pending edits were skipped.");
             sync();
         };
         restore.onClick = [this] { restoreOne(); };
@@ -218,7 +257,7 @@ public:
         };
         move.onClick = [this] {
             const auto& p = registry[selected];
-            const int live = session.get(part,selected).live.value_or(p.low);
+            const int live = session.get(part,selected).value().value_or(p.low);
             session.simulateMove(part, selected, p.low + (live - p.low + 17) % (p.high - p.low + 1), nowMs());
             sync();
         };
@@ -309,7 +348,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.2.1\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.2.2\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -407,6 +446,16 @@ void Studio::configure() {
 void Studio::sync() {
     const bool online = session.connected;
     const bool valid = session.routing.valid();
+    if (labelContext!=session.contextId) {
+        patchTitle.hideEditor(true);
+        labelContext=session.contextId;
+    }
+    patchTitle.setEnabled(online && valid);
+    patchTitle.setColour(Label::textColourId,simulated ? mint : purple);
+    if (!patchTitle.isBeingEdited())
+        patchTitle.setText(session.patchName.empty() ? String("Enter patch name") : str(session.patchName),dontSendNotification);
+    previous.setVisible(page==0 && detailed());
+    next.setVisible(page==0 && detailed());
     target.setVisible(page==0 && !panelOnly && session.routing.multi);
     move.setVisible(page==0 && !panelOnly && simulated);
     patch.setVisible(page==0 && !panelOnly && simulated);
@@ -485,6 +534,7 @@ void Studio::resized() {
     place(target,106);
     isolate.setBounds(getWidth()-125,panelOnly?getHeight()-42:19,101,panelOnly?30:36);
     zoom.setBounds(toolbar.withWidth(157));
+    patchTitle.setBounds(panelOnly ? Rect(21,getHeight()-42,182,30) : toolbar.withTrimmedLeft(170).withWidth(182));
     instrument.setVisible(page==0 && !detailed());
     for (auto& c:controls) c->setCompact(!detailed());
     if (!detailed()) {
@@ -506,28 +556,25 @@ void Studio::resized() {
         actionBar.removeFromRight(8);
         move.setBounds(actionBar.removeFromRight(110));
     } else {
-        for (auto& c:controls) c->setVisible(page==0);
-        auto left = r.removeFromLeft(roundToInt(r.getWidth() * .59f));
-        left.removeFromRight(7);
-        r.removeFromLeft(7);
-        const int half = (left.getHeight()-14)/2;
-        panels[0] = left.removeFromTop(half);
-        panels[1] = left.withTrimmedTop(14);
-        panels[2] = r.removeFromTop(half);
-        panels[3] = r.withTrimmedTop(14);
-        for (int i=0;i<4;++i) {
-            auto group = panels[i].reduced(9,9).withTrimmedTop(28);
-            const int n = i==2 ? 3 : i==3 ? 1 : 4;
-            const int w = group.getWidth()/(i>=2 ? 3 : 4);
-            for (int j=0;j<n;++j) controls[i*4+j-(i==3 ? 1 : 0)]->setBounds(group.removeFromLeft(w));
-            if (i==3) {
-                group.reduce(8,4);
-                auto buttons = group.removeFromBottom(33);
-                move.setBounds(buttons.removeFromLeft(buttons.getWidth()/2).withTrimmedRight(4));
-                patch.setBounds(buttons.withTrimmedLeft(4));
-            }
+        auto bar=r.removeFromBottom(48).reduced(0,8);
+        previous.setBounds(bar.removeFromLeft(39));
+        bar.removeFromLeft(86);
+        next.setBounds(bar.removeFromLeft(39));
+        patch.setBounds(bar.removeFromRight(103));
+        bar.removeFromRight(8);
+        move.setBounds(bar.removeFromRight(110));
+        const int first=largePage*perPage;
+        bool found=false;
+        for (auto& c:controls) {
+            const int slot=int(std::find(largeOrder.begin(),largeOrder.end(),c->id)-largeOrder.begin())-first;
+            const bool visible=slot>=0 && slot<perPage;
+            c->setVisible(page==0 && visible);
+            if (!visible) continue;
+            found |= c->id==selected;
+            const int w=r.getWidth()/6, h=r.getHeight()/2;
+            c->setBounds(r.getX()+w*(slot%6),r.getY()+h*(slot/6),w,h);
         }
-
+        if (!found) selected=largeOrder[first];
     }
     monitor.setBounds(body);
     auto area = body.reduced(20, 0);
@@ -587,10 +634,10 @@ void Studio::paint(Graphics& g) {
     const auto& state = session.get(part,selected);
     const auto routeName = String(route.multi ? part == Part::a ? "Multi A" : "Multi B" : "Single")
         + "   ·   Ch " + (route.channel(part) ? String(route.channel(part)) : str("—"));
-    const auto program = session.program ? String(simulated ? "Test patch " : "Program ") +
-        String(*session.program).paddedLeft('0',3) : String("Patch unknown");
+    const auto program = session.program ? String(simulated ? "SIM " : "PC ") +
+        String(*session.program).paddedLeft('0',3) : String("PC ---");
     int changes=0, pending=0;
-    for (auto id : editorIds) {
+    for (auto id : controlIds) {
         changes += session.get(part,id).modified() ? 1 : 0;
         pending += session.get(part,id).pending ? 1 : 0;
     }
@@ -598,8 +645,8 @@ void Studio::paint(Graphics& g) {
         + (pending ? "    /    " + String(pending) + " pending" : "");
     auto bottom = getLocalBounds().reduced(24,0).removeFromBottom(52);
     if (panelOnly) {
-        bottom=bottom.withRight(statusBox.getX()-10);
-        String selectedValue=selectionVisible() ? str(p.label)+"   "+valueText(p,state.live) : zoom.getText();
+        bottom=bottom.withLeft(patchTitle.getRight()+12).withRight(statusBox.getX()-10);
+        String selectedValue=selectionVisible() ? str(p.label)+"   "+valueText(p,state.value()) : zoom.getText();
         if (state.pending && selectionVisible()) selectedValue+=str(" → ")+valueText(p,state.pending);
         label(g,bottom,noticeUntil>nowMs()?notice:context+"    /    "+selectedValue,15,soft,true);
         return;
@@ -609,15 +656,16 @@ void Studio::paint(Graphics& g) {
         label(g,bottom,"Double-click the panel background to return to the full Summit.",14,soft);
     }
     else if (page == 0) {
-        label(g,bottom.removeFromLeft(126),p.address(),14,mint,true);
+        label(g,bottom.removeFromLeft(126),p.address(),14,p.localOnly()?purple:mint,true);
         label(g,bottom.removeFromRight(233), session.canEdit(part,selected) ?
             (state.pending ? (state.dispatched ? "Sent  /  unconfirmed" : "Queued") : str("Shift for fine  ·  Double-click to type"))
             : "Output locked",14,state.pending ? orange : soft,false,Justification::centredRight);
         label(g,bottom,str(p.help),14,soft);
-    } else label(g,bottom,context,15,soft);
+    } else label(g,bottom,str(session.patchName)+"    /    "+context,15,soft);
     if (page == 0) {
-        auto infoArea=toolbar.withTrimmedLeft(172).withRight((target.isVisible()?target.getX():baseline.getX())-8);
-        label(g,infoArea,context,15,textColour,true);
+        auto infoArea=toolbar.withTrimmedLeft(364).withRight((target.isVisible()?target.getX():baseline.getX())-8);
+        const auto compactContext=program+"  /  "+routeName;
+        label(g,infoArea,infoArea.getWidth()<340 ? compactContext:context,15,textColour,true);
         if (!detailed()) {
             auto info=getLocalBounds().reduced(24,0).removeFromBottom(138).removeFromTop(86);
             g.setColour(edge);
@@ -635,35 +683,23 @@ void Studio::paint(Graphics& g) {
             auto number=[&](const String& title, const String& value, Colour color, int width) {
                 label(g,top.removeFromLeft(width),title+"   "+value,15,color,true);
             };
-            number("Live",valueText(p,state.live),textColour,95);
+            number(p.localOnly()?"Local":"Live",valueText(p,state.value()),p.localOnly()?purple:textColour,95);
             number("Ref",valueText(p,state.reference),purple,92);
-            auto delta=state.live && state.reference ? String(*state.live-*state.reference) : str("—");
+            auto delta=state.value() && state.reference ? String(*state.value()-*state.reference) : str("—");
             number(str("Δ"),delta,state.modified()?orange:soft,78);
             number("Stored",valueText(p,state.stored),soft,105);
             number("Init",valueText(p,state.init),soft,78);
             number("Physical",valueText(p,state.physical),blue,128);
             if (state.pending) number("Edit",valueText(p,state.pending),orange,90);
             label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
-                "Cyan marks editable controls. Other controls are hardware only. Double-click a section to zoom.",14,soft);
+                "Cyan = MIDI   /   Purple = local only   /   Orange = pending   /   Click the patch name to edit locally.",14,soft);
             return;
         }
-        panel(g,panels[0],"FILTER",mint);
-        panel(g,panels[1],"AMPLIFIER ENVELOPE",blue);
-        panel(g,panels[2],"OSCILLATOR FM     /     MANUAL AMOUNT",orange);
-        panel(g,panels[3],"VOICE     /     PARAMETER INSPECTOR",purple);
-        auto info = panels[3].reduced(9,9).withTrimmedTop(28);
-        info.removeFromLeft(info.getWidth()/3);
-        info.reduce(9,4);
-        if (simulated) info.removeFromBottom(38);
-        const int step = jmin(29,info.getHeight()/5);
-        label(g,info.removeFromTop(step),str(p.name),16,textColour,true);
-        label(g,info.removeFromTop(step),String(p.address()) + "    ·    " + str(p.range),14,soft);
-        label(g,info.removeFromTop(step),"Reference    " + valueText(p,state.reference)
-            + "     /     Stored    " + valueText(p,state.stored),14,purple);
-        label(g,info.removeFromTop(step),"Physical    " + valueText(p,state.physical)
-            + "     /     Init    " + valueText(p,state.init),14,blue);
-        label(g,info.removeFromTop(step), simulated ? "Simulated movement and patches" :
-            state.pending ? "Awaiting observation" : "Unknown values appear as a dash",13.5f,soft);
+        label(g,previous.getBounds().withX(previous.getRight()).withWidth(86),
+              String(largePage+1)+" / "+String(pageCount),15,textColour,true,Justification::centred);
+        label(g,next.getBounds().translated(55,0).withWidth(getWidth()-500),
+              str(p.name)+"    /    "+(p.localOnly()?"Local only":"MIDI")+"    /    "+str(p.range),
+              14,p.localOnly()?purple:mint,true);
     }
     if (page == 2) {
         panel(g,body,"SYSEX CAPTURE     /     ONE CHANGE AT A TIME",mint);
@@ -698,7 +734,7 @@ void Studio::paint(Graphics& g) {
             label(g,info.removeFromTop(24),line,14,soft);
         info = right.reduced(24,0).withTrimmedTop(392);
         label(g,info.removeFromTop(24),route.valid() ? "FM output requires firmware confirmation." : "Use three distinct MIDI channels.",14,orange,true);
-        label(g,info.removeFromTop(24),"Output sends only the 12 listed live controls.",14,soft);
+        label(g,info.removeFromTop(24),"Only cyan MIDI controls can send. Purple knobs stay local.",14,soft);
         label(g,info.removeFromTop(24),"Program and memory writes are disabled.",14,soft);
     }
 }
@@ -707,15 +743,22 @@ bool Studio::smoke(const File& directory) {
     stopTimer();
     setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
     if (!directory.createDirectory()) return false;
+    if (patchTitle.getText().isEmpty() || patchTitle.getText()!=str(session.patchName)) return false;
+    patchTitle.setText("Studio test",sendNotificationSync);
+    if (session.patchName!="Studio test") return false;
     move.onClick();
     if (!session.get(part,selected).modified()) return false;
     for (auto& c : controls) {
         c->select();
         const auto& p=registry[c->id];
-        c->change(session.get(part,c->id).live==p.low ? p.high : p.low);
-        if (!session.get(part,c->id).pending) return false;
+        const auto& state=session.get(part,c->id);
+        if (!state.value()) return false;
+        const int value=state.value()==p.low ? p.high : p.low;
+        c->change(value);
+        if (p.localOnly() ? state.local!=value || state.pending.has_value() : state.pending!=value) return false;
     }
     patch.onClick();
+    if (session.patchName=="Studio test" || patchTitle.getText()!=str(session.patchName)) return false;
     controls.front()->select();
     sample.onClick();
     setA.onClick();
@@ -734,7 +777,7 @@ bool Studio::smoke(const File& directory) {
         }
     }
     show(0);
-    constexpr int expectedCounts[] {0,12,0,1,3,4,4,0,0};
+    constexpr int expectedCounts[] {0,56,1,7,18,13,4,13,0};
     for (int z : {1,2,3,4,5,6,7,8,99}) {
         zoom.setSelectedId(z,sendNotificationSync);
         const int count=int(std::count_if(controls.begin(),controls.end(),[](auto& c){return c->isVisible();}));
@@ -745,15 +788,23 @@ bool Studio::smoke(const File& directory) {
         FileOutputStream out(directory.getChildFile("panel-"+String(z)+".png"));
         if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() || !PNGImageFormat().writeImageToStream(image,out)) return false;
         for (auto& c : controls) {
-            if (z==1 || z==99) {
-                if (!c->isVisible() || !getLocalBounds().contains(c->getBounds())) return false;
-            }
+            if (z==1 && !c->isVisible()) return false;
+            if (c->isVisible() && !getLocalBounds().contains(c->getBounds())) return false;
             if (c->isVisible() && getComponentAt(c->getBounds().getCentre()) != c.get()) {
                 Logger::writeToLog("Missed control " + str(registry[c->id].name) + " in view " + String(z));
                 return false;
             }
         }
     }
+    std::array<bool,registry.size()> seen{};
+    for (int i=0;i<pageCount;++i) {
+        for (auto& c:controls) if (c->isVisible()) {
+            if (seen[c->id] || getComponentAt(c->getBounds().getCentre())!=c.get()) return false;
+            seen[c->id]=true;
+        }
+        next.onClick();
+    }
+    for (int id:controlIds) if (!seen[id]) return false;
     zoom.setSelectedId(1,sendNotificationSync);
     isolate.onClick();
     if (zoom.isVisible() || tabs[0].isVisible() || !instrument.isVisible()) return false;

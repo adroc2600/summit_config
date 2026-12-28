@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. This is the Phase 1 research and Phase 2 transport release, version 0.2.1. It starts in an isolated simulator, has no audio engine and does not write patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. This is the Phase 1 research and Phase 2 transport release, version 0.2.2. It starts in an isolated simulator, has no audio engine and does not write patch memory.
 
 ## Try the development build
 
@@ -10,7 +10,7 @@ Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summ
 
 Choose **Panel only** for a full-instrument view or use the **Full Summit** menu to enlarge a section. Drag a cyan-marked control, try **Move control**, then **Restore selected**. For hardware, choose **Settings → USB MIDI**, match the instrument's channels and check the input in **MIDI Monitor** before enabling output. See the [user guide](USER_GUIDE.md).
 
-The 12 editable controls cover resonance, drive, key tracking, signed envelope depth, amp ADSR, glide and three manual FM amounts. FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. There is no automatic patch read. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for decoding.
+Every knob has a readout. Click the patch name to label the current session. Simulator patches have generated names. Hardware names require manual entry. The 33 MIDI controls include 28 knobs, four amp faders and Glide On. Another 23 knobs have local values only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. There is no automatic patch read. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for decoding.
 
 ## Build on Windows 11 x64
 

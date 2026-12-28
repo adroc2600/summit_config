@@ -6,6 +6,7 @@ namespace summit {
 using std::to_string;
 
 std::string Parameter::address() const {
+    if (localOnly()) return "Local only";
     if (first < 0) return "Unavailable";
     if (kind == Kind::nrpn) return "NRPN " + to_string(first) + ":" + to_string(second);
     return "CC " + to_string(first) + (kind == Kind::pair ? "/" + to_string(second) : "");
@@ -18,7 +19,8 @@ int findParameter(std::string_view id) {
 }
 
 bool writable(int index) {
-    return index >= 0 && index < int(registry.size()) && registry[index].editable();
+    return index >= 0 && index < int(registry.size()) && registry[index].editable()
+        && !registry[index].localOnly();
 }
 
 std::vector<CC> encode(int index, int channel, int raw) {

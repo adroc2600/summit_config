@@ -17,11 +17,13 @@ struct Routing {
 };
 
 struct State {
-    std::optional<int> stored, reference, live, physical, pending, init;
+    std::optional<int> stored, reference, live, physical, pending, init, local;
     TimeMs lastObservation = -1, lastEdit = -1;
     bool dispatched = false;
     bool restored = false;
-    bool modified() const { return reference && live && *reference != *live; }
+    std::optional<int> value() const { return local ? local : live; }
+    bool operator==(const State&) const = default;
+    bool modified() const { return reference && value() && reference != value(); }
 };
 
 struct Record {
@@ -39,6 +41,8 @@ public:
     Capture capture;
     std::deque<Record> log;
     std::optional<int> program;
+    std::string patchName; // Simulator name or user-supplied session label, never decoded.
+    unsigned contextId = 0;
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;
     unsigned discarded = 0;

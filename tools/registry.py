@@ -59,12 +59,28 @@ for i, row in enumerate(rows):
     bindings.append('    Parameter{' + ', '.join(fields) + '}')
     passed = int(key in tested)
     writer.writerow([key, row['verification'], int(bool(spec)), passed, passed, 0, 0, row['caveat']])
+# Local positions have their own IDs. Never inherit an address or claim MIDI coverage.
+local = read('local_controls.csv')
+for row in local:
+    key, label = row['id'], row['label']
+    low, high, bias = (int(row[field]) for field in ('low', 'high', 'bias'))
+    if not key.startswith('local_') or key in indices or low >= high:
+        raise ValueError(key)
+    indices[key] = len(bindings)
+    strings = [key, row['section'], label, f'{low-bias} to {high-bias}', '',
+               'local_only', 'panel', '', label, row['help'], '']
+    values = [json.dumps(s, ensure_ascii=False) for s in strings]
+    values += ['Kind::none', 'Control::knob', '-1', '-1', str(low), str(high), str(bias)]
+    bindings.append('    Parameter{' + ', '.join(values) + '}')
+controls = list(editors) + [r['id'] for r in local]
 slots = ', '.join(str(indices[k]) for k in editors)
+all_slots = ', '.join(str(indices[k]) for k in controls)
 header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'
           'inline constexpr std::array registry {\n' + ',\n'.join(bindings) + '\n};\n'
-          f'inline constexpr std::array<int, {len(editors)}> editorIds {{{slots}}};\n')
+          f'inline constexpr std::array<int, {len(editors)}> editorIds {{{slots}}};\n'
+          f'inline constexpr std::array<int, {len(controls)}> controlIds {{{all_slots}}};\n')
 if args.header:
-    panel = build_panel(root, indices, editors)
+    panel = build_panel(root, indices, controls)
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.with_name("Panel.inc").write_text(panel, encoding="utf-8")
 for path, content in [(args.header, header), (args.report, report.getvalue())]:

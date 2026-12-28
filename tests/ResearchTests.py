@@ -23,11 +23,17 @@ panel = load("research/panel.csv")
 menus = load("research/menus.csv")
 editors = load("research/editor.csv")
 ids = {r['id'] for r in editors}
+local = {r['id'] for r in load('research/local_controls.csv')}
+check(not ids.intersection(local), "Local and MIDI controls must be disjoint")
+for item in panel:
+    if item['kind'] in ('knob', 'volume'):
+        check(item['implemented_id'] in ids | local, item['control'])
+    check((item['remote_access'] == 'local_only') == (item['implemented_id'] in local), item['control'])
 links = [r['implemented_id'] for r in panel if r['implemented_id']]
 check(len(panel) == 131 and len(menus) == 314, "Inventory count changed")
 check({int(r["guide_item"]) for r in panel if r["guide_item"]} == set(range(1, 85)),
       "Missing numbered panel group")
-check(len(links) == len(ids) and set(links) == ids, "Inconsistent panel bindings")
+check(len(links) == len(ids | local) and set(links) == ids | local, "Inconsistent panel bindings")
 check(len({(r['menu'],r['group'],r['field']) for r in menus}) == len(menus),
       "Repeated display field")
 for row in load("reports/coverage.csv"):

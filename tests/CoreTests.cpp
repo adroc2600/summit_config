@@ -47,7 +47,28 @@ void testWireFixtures() {
         {"fm_osc3_1_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 13}, {0xB0, 6, 49}}},
         {"fm_osc1_2_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 17}, {0xB0, 6, 50}}},
         {"fm_osc2_3_manual_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 21}, {0xB0, 6, 51}}},
-        {"glide_on", 0, 1, {{0xB0, 35, 1}}}
+        {"glide_on", 0, 1, {{0xB0, 35, 1}}},
+        {"glide_time", 0, 127, {{0xB0, 5, 60}}},
+        {"arp_clock_rhythm", 0, 32, {{0xB0, 99, 0}, {0xB0, 98, 118}, {0xB0, 6, 31}}},
+        {"arp_clock_gate", 0, 127, {{0xB0, 116, 50}}},
+        {"oscillator_1_modenv2_pitch", 1, 127, {{0xB0, 9, 55}}},
+        {"oscillator_2_modenv2_pitch", 1, 127, {{0xB0, 38, 55}}},
+        {"oscillator_3_modenv2_pitch", 1, 127, {{0xB0, 43, 55}}},
+        {"oscillator_1_manual_shape", 0, 127, {{0xB0, 12, 99}}},
+        {"oscillator_2_manual_shape", 0, 127, {{0xB0, 39, 99}}},
+        {"oscillator_3_manual_shape", 0, 127, {{0xB0, 71, 99}}},
+        {"mixer_vca_gain", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 42}, {0xB0, 6, 72}}},
+        {"filter_osc3_filter", 0, 127, {{0xB0, 76, 60}}},
+        {"lfo_1_fade_time", 0, 127, {{0xB0, 82, 60}}},
+        {"lfo_2_fade_time", 0, 127, {{0xB0, 85, 60}}},
+        {"distortion_level", 0, 127, {{0xB0, 104, 15}}},
+        {"chorus_level", 0, 127, {{0xB0, 105, 48}}},
+        {"chorus_rate", 0, 127, {{0xB0, 118, 61}}},
+        {"delay_time", 0, 127, {{0xB0, 109, 77}}},
+        {"delay_level", 0, 127, {{0xB0, 108, 46}}},
+        {"delay_feedback", 0, 127, {{0xB0, 110, 38}}},
+        {"reverb_time", 0, 127, {{0xB0, 113, 27}}},
+        {"reverb_level", 0, 127, {{0xB0, 112, 63}}}
     };
     std::set<int> covered;
     for (const auto& f : examples) {
@@ -56,6 +77,22 @@ void testWireFixtures() {
         CHECK(writable(id) && p.low == f.low && p.high == f.high);
         CHECK(p.verification == "officially_documented");
         CHECK(encode(id, 1, f.messages.back()[2]) == f.messages);
+        const bool signedDepth = f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
+            || f.id.ends_with("_manual_shape");
+        for (int raw=f.low; raw<=f.high; ++raw)
+            CHECK(p.display(raw)==raw-(signedDepth ? 64 : 0));
+        Session route;
+        route.configure({true,1,2,3},false,true,true,0);
+        route.enable(true);
+        CHECK(route.edit(Part::b,id,f.messages.back()[2],1));
+        auto expected=f.messages;
+        for (auto& cc:expected) cc[0]=0xB2;
+        std::vector<CC> sent;
+        route.tick(2,[&](CC cc){sent.push_back(cc); return true;});
+        CHECK(sent==expected);
+        for (auto cc:sent) route.receive(cc,3);
+        CHECK(route.get(Part::b,id).live==f.messages.back()[2] && !route.get(Part::a,id).live);
+        route.tick(100,noOutput);
         CHECK(covered.insert(id).second);
     }
     CHECK(covered.size() == editorIds.size());
@@ -215,6 +252,48 @@ void testSimulation() {
     const auto after = s.get(part, resonance).live;
     s.tick(t + 1000, noOutput);
     CHECK(s.get(part, resonance).live == after && !s.get(part, resonance).pending);
+}
+
+void testLocalControls() {
+    Session s;
+    s.configure({true,1,2,3},true,true,true,0);
+    auto name=s.patchName;
+    CHECK(!name.empty());
+    s.simulatePatch(1,1);
+    CHECK(!s.patchName.empty() && s.patchName!=name);
+    int count=0;
+    for (auto id:controlIds) {
+        const auto& p=registry[id];
+        if (!p.localOnly()) continue;
+        ++count;
+        CHECK(!writable(id) && p.first==-1 && p.second==-1);
+        auto& state=s.get(Part::a,id);
+        CHECK(state.local && state.reference==state.local && !state.live && !state.stored);
+        const auto b=s.get(Part::b,id).local;
+        for (int v=p.low;v<=p.high;++v) {
+            CHECK(encode(id,1,v).empty());
+            s.edit(Part::a,id,v,2);
+            CHECK(state.local==v && !state.pending && !state.live);
+        }
+        CHECK(!s.edit(Part::a,id,p.high+1,3) && !s.edit(Part::a,id,p.low-1,4));
+        if (!state.modified()) CHECK(s.edit(Part::a,id,p.low,5));
+        CHECK(s.restore(Part::a,id,6) && !state.modified());
+        CHECK(s.get(Part::b,id).local==b);
+    }
+    CHECK(count==23);
+    s.configure({},false,true,true,7);
+    CHECK(s.patchName.empty());
+    s.patchName="My patch";
+    s.enable(true);
+    for (auto id:controlIds) if (registry[id].localOnly()) {
+        CHECK(!s.get(Part::single,id).value());
+        CHECK(s.edit(Part::single,id,registry[id].low,8));
+        s.tick(50,noOutput);
+        CHECK(!s.get(Part::single,id).live);
+    }
+    s.receive(Bytes{0xc0,2},60);
+    CHECK(s.patchName.empty());
+    for (auto id:controlIds) CHECK(!s.get(Part::single,id).value());
 }
 
 void testHardwareQueue() {
@@ -384,6 +463,7 @@ int main(int argc, char** argv) {
         testRoundTrips();
         testDecoder();
         testSimulation();
+        testLocalControls();
         testHardwareQueue();
         testRouting();
         testTransfersAndLoss();

@@ -38,6 +38,9 @@ public:
     void paint(Graphics&) override;
     void mouseMove(const MouseEvent&) override;
     void mouseDown(const MouseEvent&) override;
+    void mouseDrag(const MouseEvent&) override;
+    std::function<void(const MouseEvent&,bool)> onValue;
+    std::function<void()> onName;
     void mouseDoubleClick(const MouseEvent&) override;
     Rect controlBounds(int id) const;
     void drawEditor(Graphics&, const Component&, int, const State&, bool focused);
@@ -49,7 +52,9 @@ private:
     Part part = Part::single;
     AffineTransform transform;
     std::array<String,4> display;
-    bool simulated = false;
+    bool simulated = false, draggingValue = false;
+    String encoderValue;
+    Colour encoderColour;
     const PanelItem* itemAt(Point<int>) const;
     String describe(const PanelItem&) const;
 };

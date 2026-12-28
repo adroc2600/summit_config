@@ -79,7 +79,11 @@ public:
         entry.onFocusLost = [this] { entry.setVisible(false); };
     }
     void update(const State& state, bool enabled, bool highlighted) {
+        if (s == state && enabled == active && selected == highlighted) return;
         s = state;
+        auto tip = str(p.name) + "   " + valueText(p, s.value());
+        if (s.pending) tip += str(" → ") + valueText(p,s.pending) + " (pending)";
+        setTooltip(tip + "   /   " + p.address() + "   /   " + str(p.range) + "\n" + str(p.help));
         active = enabled;
         selected = highlighted;
         if (!active || !selected) entry.setVisible(false);
@@ -137,16 +141,16 @@ public:
             g.setColour(color.withAlpha(hasKeyboardFocus(true) ? 0.8f : 0.35f));
             g.drawRoundedRectangle(r.toFloat(), 8, 1);
         }
-        label(g, r.removeFromTop(26), str(p.label), 16, textColour, true, Justification::centred);
+        label(g, r.removeFromTop(26), str(p.label), 16, color, true, Justification::centred);
         auto ref = r.removeFromBottom(23);
         auto value = r.removeFromBottom(26);
         auto base = "Ref  " + valueText(p, s.reference);
-        if (s.reference && s.live) {
-            const int d = *s.live - *s.reference;
+        if (s.reference && s.value()) {
+            const int d = *s.value() - *s.reference;
             base += str("     Δ ") + (d > 0 ? "+" : "") + String(d);
         }
         label(g, ref, base, 13, s.modified() ? orange : soft, false, Justification::centred);
-        String v = valueText(p, s.live);
+        String v = valueText(p, s.value());
         if (s.pending) v += str(" → ") + valueText(p, s.pending);
         label(g, value, v, 21, s.pending ? orange : s.restored ? mint : textColour, true, Justification::centred);
         if (p.control == Control::fader) drawFader(g, r);
@@ -168,7 +172,7 @@ private:
     int start = 0;
     bool selected = false, active = false, compact = false;
     TextEditor entry;
-    int suggested() const { return s.pending.value_or(s.live.value_or(p.bias ? p.bias : p.low)); }
+    int suggested() const { return s.pending.value_or(s.value().value_or(p.bias ? p.bias : p.low)); }
     float norm(int raw) const { return float(raw - p.low) / (p.high - p.low); }
     void editNumber() {
         if (!active || p.control == Control::toggle) return;
@@ -182,8 +186,8 @@ private:
         auto track = r.withSizeKeepingCentre(64, 30).toFloat();
         g.setColour(background);
         g.fillRoundedRectangle(track, 15);
-        g.setColour(s.live ? color : edge);
-        if (s.live) g.fillEllipse(track.getX() + (*s.live ? 37.f : 3.f), track.getY()+3.f, 24.f, 24.f);
+        g.setColour(s.value() ? color : edge);
+        if (s.value()) g.fillEllipse(track.getX() + (*s.value() ? 37.f : 3.f), track.getY()+3.f, 24.f, 24.f);
         else label(g, r, "?", 16, soft, false, Justification::centred);
     }
     void drawKnob(Graphics& g, Rect r) {
@@ -204,8 +208,8 @@ private:
         };
         for (int i=0; i<=20; ++i) mark(-angle + angle*i/10, 1.02f, 1.10f, i%5 == 0 ? soft : edge, 1.2f);
         arc(-angle, angle, edge, 3.2f);
-        if (s.live) arc(-angle, theta(*s.live), color, 3.2f);
-        if (s.modified()) arc(theta(*s.reference), theta(*s.live), *s.live > *s.reference ? orange : blue, 4);
+        if (s.value()) arc(-angle, theta(*s.value()), color, 3.2f);
+        if (s.modified()) arc(theta(*s.reference), theta(*s.value()), *s.value() > *s.reference ? orange : blue, 4);
         if (s.reference) mark(theta(*s.reference), 0.81f, 1.11f, purple, 3);
         if (s.physical) mark(theta(*s.physical), 0.68f, 0.81f, blue, 3);
         if (s.pending) mark(theta(*s.pending), 0.7f, 1.1f, orange, 3);
@@ -217,7 +221,7 @@ private:
         g.fillEllipse(knob);
         g.setColour(Colour(0xff525a66));
         g.drawEllipse(knob, 1);
-        if (s.live) mark(theta(*s.live), 0.26f, 0.64f, textColour, 3);
+        if (s.value()) mark(theta(*s.value()), 0.26f, 0.64f, textColour, 3);
         else label(g, r, "?", 17, soft, false, Justification::centred);
     }
     void drawFader(Graphics& g, Rect r) {
@@ -232,8 +236,8 @@ private:
             g.fillRect(cx-28, y, 12, 1);
             g.fillRect(cx+16, y, 12, 1);
         }
-        if (s.live) {
-            const int y = pos(*s.live);
+        if (s.value()) {
+            const int y = pos(*s.value());
             g.setColour(color);
             g.fillRect(cx-1, y, 2, track.getBottom()-y);
             g.setColour(Colour(0xff464e5c));

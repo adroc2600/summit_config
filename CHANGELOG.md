@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 · Patch labels and knob values
+
+- Show the current label in the toolbar and OLED. Simulator patches get generated names. Click either display to label the current session locally.
+- Show every knob value and connect the Value encoder to the selection. All 56 editors are available across five large-control pages.
+- Expand MIDI coverage from 12 to 33 controls with explicit wire fixtures. Keep 23 local-only knobs outside the MIDI queue. No new SysEx or patch write path.
+- Sign macOS builds in a temporary staging folder to avoid Finder metadata changes during packaging.
+
 ## 0.2.1 · Windows 11 x64 preview
 
 - Added portable Windows packaging, Visual Studio build scripts, shared VS Code tasks and offline checks. Added a separate experimental LLVM-MinGW cross-build.

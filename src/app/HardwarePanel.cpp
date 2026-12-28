@@ -69,7 +69,13 @@ void button(Graphics& g, const PanelItem& c, bool on=false, Colour light=amber) 
     if (pad || small) print(g,x,y,str(c.caption),8.6f,21,Justification::centred,black);
     else print(g,x,y+11,str(c.caption),8.55f,36);
 }
-void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focus=false) {
+void readout(Graphics& g, float x, float y, const String& value, Colour colour, float scale) {
+    const float size=jlimit(13.f,18.f,10.5f/scale);
+    g.setColour(Colour(0xff101417));
+    g.fillRoundedRectangle(box(x,y,36,14),3);
+    print(g,x,y,value,size,35,Justification::centred,colour);
+}
+void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focus=false, float scale=1.f) {
     const bool large=c.name=="Frequency" || c.shape==Shape::volume;
     const float x=c.x, y=c.y, radius=large ? 22.f : 16.6f;
     const XY centre{x,y};
@@ -117,29 +123,34 @@ void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focu
     if (state) {
         const auto& p=registry[c.id];
         auto angle=[&](int value){return 4.86f*(value-p.low)/(p.high-p.low)-2.43f;};
-        if (state->live) {
-            auto a=angle(*state->live);
+        const auto current=state->value();
+        if (current) {
+            auto a=angle(*current);
             line(a,1.4f,metal,1.85f,black);
             line(a,metal,radius,2.4f,ink);
         } else print(g,x,y,"?",12,11,Justification::centred,black);
         if (state->modified()) {
             Path arc;
-            arc.addCentredArc(x,y,tick-2,tick-2,0,angle(*state->reference),angle(*state->live),true);
-            g.setColour(*state->live>*state->reference ? orange : blue);
+            arc.addCentredArc(x,y,tick-2,tick-2,0,angle(*state->reference),angle(*current),true);
+            g.setColour(*current>*state->reference ? orange : blue);
             g.strokePath(arc,PathStrokeType(1.9f));
         }
         if (state->reference) line(angle(*state->reference),tick-3,tick+2,3,purple);
         if (state->physical) line(angle(*state->physical),tick+2,tick+4,3,blue);
         if (state->pending) line(angle(*state->pending),metal,tick+2,2.5f,orange);
         if (focus) {
-            g.setColour(cyan);
-            g.drawEllipse(rim.expanded(6.6f),1.4f);
+            Path outline;
+            outline.addCentredArc(x,y,radius+6,radius+6,0,-2.15f,2.15f,true);
+            g.setColour(p.localOnly()?purple:cyan);
+            g.strokePath(outline,PathStrokeType(1.4f));
         }
+        readout(g,x,y+(large?18:14),valueText(p,state->pending ? state->pending : current),
+                state->pending ? orange : p.localOnly() ? purple : cyan,scale);
     }
     if (c.shape==Shape::volume) {
-        print(g,x,y+26,"Master");
-        print(g,x,y+34,"Volume");
-    } else print(g,x,y+(large?29:25),str(c.caption),8.65f,c.section=="Filter" ? 52:46);
+        print(g,x,y+30,"Master");
+        print(g,x,y+39,"Volume");
+    } else print(g,x,y+(large?30:26),str(c.caption),8.65f,c.section=="Filter" ? 52:46);
 }
 void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=false) {
     float x=c.x,y=c.y;
@@ -343,7 +354,7 @@ void printing(Graphics& g,int view) {
             print(g,819,y+10,"16'    4'",8,24);
             print(g,819,y+19,"8'      2'",8,24);
             waves(g,949,y,true);
-            choices(g,1152,y,{"Manual","Mod Env 1","LFO 1"},31);
+            choices(g,1152,y,{"Manual","Mod Env 1","LFO 1"},31,0);
             choices(g,1247,y,{"Manual","Mod Env 2","LFO 2"},27,0);
             bracket(g,1011,1065,y+48,"Pitch");
             bracket(g,1118,1161,y+48,"");
@@ -397,7 +408,7 @@ void screen(Graphics& g,const std::array<String,4>& lines) {
 
 Area PanelItem::bounds() const {
     switch (shape) {
-        case Shape::volume: return box(x,y,54,62);
+        case Shape::volume: return box(x,y+7,54,76);
         case Shape::knob: return box(x,y+3,50,60);
         case Shape::encoder: return box(x,y,44,44);
         case Shape::slider: return box(x,y+4,38,124);
@@ -432,12 +443,17 @@ void Panel::setDisplay(const Session& session, Part target, int selected) {
     const auto& p=registry[selected];
     const auto& s=session.get(target,selected);
     auto program=session.program ? String(*session.program).paddedLeft('0',3) : "---";
+    auto value = valueText(p,s.pending ? s.pending : s.value());
+    auto colour = s.pending ? orange : p.localOnly() ? purple : cyan;
     std::array<String,4> next {
+        session.patchName.empty() ? String("Name unknown") : str(session.patchName),
         (session.simulated?"SIM ":"USB ")+program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
-        str(p.name), "Live   "+valueText(p,s.live),
-        s.pending ? "Edit   "+valueText(p,s.pending) : "Ref    "+valueText(p,s.reference)
+        str(p.label), String(p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
+            + (s.pending ? "  Edit "+value : "  Ref "+valueText(p,s.reference))
     };
-    if (next==display && target==part && session.simulated==simulated) return;
+    if (next==display && target==part && colour==encoderColour && session.simulated==simulated) return;
+    encoderValue=value;
+    encoderColour=colour;
     display=next;
     part=target;
     simulated=session.simulated;
@@ -452,8 +468,11 @@ void Panel::paint(Graphics& g) {
         if (item.id>=0 || !views[view].area.contains(item.x,item.y)) continue;
         if (view==2 && item.section=="Menu") continue;
         switch(item.shape) {
-            case Shape::volume:
             case Shape::encoder:
+                knob(g,item);
+                readout(g,item.x,item.y+18,encoderValue,encoderColour,transform.mat00);
+                break;
+            case Shape::volume:
             case Shape::knob: knob(g,item); break;
             case Shape::slider: fader(g,item); break;
             case Shape::key: keybed(g); break;
@@ -486,7 +505,10 @@ void Panel::drawEditor(Graphics& g,const Component& child,int id,const State& st
     for (const auto& item:panelItems) {
         if (item.id!=id) continue;
         g.addTransform(transform.translated(float(getX()-child.getX()),float(getY()-child.getY())));
-        if (item.shape==Shape::knob) knob(g,item,&state,focused);
+        if (item.shape==Shape::knob || item.shape==Shape::volume) {
+            knob(g,item,&state,focused,transform.mat00);
+            return;
+        }
         if (item.shape==Shape::slider) fader(g,item,&state,focused);
         if (item.shape==Shape::button) {
             button(g,item,state.live==1);
@@ -520,24 +542,35 @@ String Panel::describe(const PanelItem& c) const {
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
     if (c.section=="FM" || (c.section=="Filter" && c.name=="Source"))
         return title+"   /   Fixed editor assignment. Source switching is hardware only.";
-    if (c.shape==Shape::display) return "Studio display of observed values. No hardware OLED data.";
+    if (c.shape==Shape::display) return "Click to label this patch locally. No hardware rename.";
+    if (c.shape==Shape::encoder) return "Drag to change the selected control.";
     if (c.shape==Shape::led) return "Active voice indicators are unavailable over this connection.";
     return title+"   /   Hardware only in this build"+(c.context.empty()?String():"   /   "+str(c.context));
 }
 void Panel::mouseMove(const MouseEvent& e) {
     auto* c=itemAt(e.getPosition());
     setTooltip(c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
-    setMouseCursor(c && c->section=="Multipart Control" && part!=Part::single ?
+    setMouseCursor(c && (c->shape==Shape::display || c->shape==Shape::encoder ||
+                    (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
 void Panel::mouseDown(const MouseEvent& e) {
+    draggingValue=false;
     if (auto* c=itemAt(e.getPosition())) {
-        if (c->section=="Multipart Control" && part!=Part::single)
+        if (c->shape==Shape::encoder) {
+            draggingValue=true;
+            onValue(e,false);
+        } else if (c->shape==Shape::display) onName();
+        else if (c->section=="Multipart Control" && part!=Part::single)
             onPart(c->name=="A" ? Part::a : Part::b);
         else onInfo(describe(*c));
     }
 }
+void Panel::mouseDrag(const MouseEvent& e) {
+    if (draggingValue) onValue(e,true);
+}
 void Panel::mouseDoubleClick(const MouseEvent& e) {
+    if (auto* c=itemAt(e.getPosition()); c && (c->shape==Shape::encoder || c->shape==Shape::display)) return;
     if (view) { onZoom(0); return; }
     auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
     for (int i=int(std::size(views))-1;i>0;--i)

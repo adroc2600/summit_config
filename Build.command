@@ -7,12 +7,14 @@ cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES="${SUMMIT_ARCHS:-arm64;x86_64}" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build --parallel "${SUMMIT_JOBS:-4}"
 mkdir -p dist
-ditto --norsrc --noextattr "build/SummitStudio_artefacts/Release/Summit Studio.app" "dist/Summit Studio.app"
-# Finder can attach display metadata to app folders in synced Documents.
-if xattr -p com.apple.FinderInfo "dist/Summit Studio.app" >/dev/null 2>&1; then
-    xattr -d com.apple.FinderInfo "dist/Summit Studio.app"
-fi
-codesign --force --sign - --timestamp=none "dist/Summit Studio.app"
-codesign --verify --strict "dist/Summit Studio.app"
-ditto -c -k --keepParent --norsrc --noextattr "dist/Summit Studio.app" "dist/Summit Studio.zip"
+# Sign outside synced Documents so Finder metadata cannot race strict verification.
+stage=$(mktemp -d "${TMPDIR:-/tmp}/summit-sign.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/Summit Studio.app"
+ditto --norsrc --noextattr "build/SummitStudio_artefacts/Release/Summit Studio.app" "$app"
+codesign --force --sign - --timestamp=none "$app"
+codesign --verify --strict "$app"
+ditto -c -k --keepParent --norsrc --noextattr "$app" "dist/Summit Studio.zip"
+ditto --norsrc --noextattr "$app" "dist/Summit Studio.app"
+codesign --verify "dist/Summit Studio.app"
 echo "$PWD/dist/Summit Studio.app"

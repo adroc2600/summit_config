@@ -4,25 +4,29 @@
 
 The app opens on the full instrument. Choose **Panel only** to hide the editing tools. The bottom strip still identifies the simulator or connection, patch context and selected value. Click **Show tools** or press Escape to return. If a numeric editor has focus, Escape first cancels entry.
 
-Use the **Full Summit** menu to enlarge one of seven sections or select **Large controls** to work with just the 12 supported parameters. Double-click the background or a hardware-only control in a section to zoom. Double-click the background again to return. The zoomed view selects an editor within that section if available. Set reference still covers the current part.
+Use the **Full Summit** menu to enlarge one of seven sections or select **Large controls** to browse all 56 controls with the page arrows. This view opens on the page containing your selection. Double-click the background or a hardware-only control in a section to zoom. Double-click the background again to return. The zoomed view selects an editor within that section if available. Set reference still covers the current part.
 
-A short cyan mark identifies a bound control. Hover over other controls or click them for their current limitations. The keyboard and wheels are visual references. They send no MIDI. In Multi the A and B pads choose the editor target. The mode lights, FM Manual and filter Amp Env lights show the editor's assignments. They do not report hardware LED states. The on-screen OLED shows the selected Studio parameter and comparison values.
+Click the patch title or the on-screen OLED to enter a local name of up to 20 characters. Press Return to apply it. The name belongs to this session and clears on program or connection changes. It never renames the Summit patch. The simulator generates names. The USB program number is a separate observation and cannot supply the name.
+
+Drag any knob vertically, or drag the Value encoder beside the OLED to adjust the selection. Cyan numbers identify MIDI-capable knobs. Purple numbers show local settings that cannot transmit. Orange numbers show pending edits while the inspector retains the last observation. A dash means unknown. In USB mode, observe a control or edit a local setting to populate it. Enable output only after checking your route. See the [control list](PARAMETER_REFERENCE.md).
+
+Hover over other controls or click them for their current limitations. The keyboard and wheels are visual references. They send no MIDI. In Multi the A and B pads choose the editor target. The mode lights, FM Manual and filter Amp Env lights show the editor's assignments. They do not report hardware LED states. The on-screen OLED shows the selected Studio parameter and comparison values.
 
 ## First minute
 
-On Windows 11 x64, extract the ZIP and open **Summit Studio.exe**. On macOS, open **Launch.command**. The initial **Simulator** label means that no MIDI endpoints are open. The test sound contains generated numbers for the 12 supported controls. These are examples, with no claim about any factory sound.
+On Windows 11 x64, extract the ZIP and open **Summit Studio.exe**. On macOS, open **Launch.command**. The initial **Simulator** label means that no MIDI endpoints are open. The test sound contains generated numbers for all 56 controls. These are examples, with no claim about any factory sound.
 
 1. On **Front Panel**, select Resonance and press **Move control** to simulate a physical movement. The purple reference stays in place while the main pointer follows the observation. The inspector shows the simulated physical position.
 2. Drag vertically to edit. Hold Shift for finer control. Double-click a continuous control to type its displayed value, then press Return. Escape cancels. The bipolar field accepts negative values. Click Glide to toggle it.
 3. Press Tab to move focus, use arrows for four steps or Shift plus arrows for one. Return opens numeric editing. Backspace, a secondary click or **Restore selected** recalls one captured reference using the normal edit path.
-4. **Set reference** replaces the selected part's references with observed values, skipping unknown and pending fields. **Next patch** loads a different simulated test patch. Changing the simulator's mode in Settings starts a new session. Select **Multi** and switch parts on Front Panel to try independent edits.
+4. **Set reference** replaces the selected part's references with observed and local values, skipping unknown and pending fields. **Next patch** loads a different simulated test patch. Changing the simulator's mode in Settings starts a new session. Select **Multi** and switch parts on Front Panel to try independent edits.
 5. To practice captures, choose **Capture → Test frame → Set A**. Press **Test frame** again, then **Set B**. The byte comparison is synthetic. **Partial frame** exercises the timeout. Try disconnect and reconnect in Settings.
 
 ## Read the indicators
 
 | Indicator | Meaning |
 |---|---|
-| Main pointer, handle or switch and first number | Last observed parameter, or an explicit unknown. It can differ from both the requested value and the physical position. |
+| Main pointer, handle or switch | Last observed MIDI value, local setting or an explicit unknown. It can differ from both the requested value and the physical position. |
 | Purple marker and Ref | Reference for the current sound context. The simulator starts with a saved reference. Real hardware requires an explicit snapshot of known values. |
 | Δ, orange or blue arc | Observed value minus reference. Orange arcs mark increases, blue arcs mark decreases. A restored value appears green. |
 | Arrow and orange value | Queued or dispatched edit. The inspector footer distinguishes the two. Sending cannot establish an observed hardware value. |

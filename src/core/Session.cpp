@@ -53,6 +53,8 @@ void Session::invalidate() {
     enable(false);
     states = {};
     program.reset();
+    patchName.clear();
+    ++contextId;
     capture.invalidateLatest();
     lastPartial = -1;
     nextSend = 0;
@@ -86,7 +88,9 @@ void Session::enable(bool on) {
 }
 
 bool Session::canEdit(Part part, int id) const {
-    return connected && armed && routing.channel(part) && writable(id)
+    if (!connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
+    if (registry[id].localOnly()) return true;
+    return armed && writable(id)
         && (firmware21 || registry[id].firmware != "2.1");
 }
 
@@ -97,6 +101,12 @@ const State& Session::get(Part part, int id) const {
 bool Session::edit(Part part, int id, int raw, TimeMs now) {
     if (!canEdit(part, id) || !registry[id].accepts(raw)) return false;
     auto& state = states[int(part)][id];
+    if (registry[id].localOnly()) {
+        if (state.local == raw) return false;
+        state.restored = state.modified() && state.reference == raw;
+        state.local = raw;
+        return true;
+    }
     if (state.pending == raw || (!state.pending && state.live == raw)) return false;
     auto same = [=](const Intent& item) { return item.part == part && item.id == id; };
     auto it = std::find_if(outgoing.begin(), outgoing.end(), same);
@@ -117,10 +127,10 @@ bool Session::restore(Part part, int id, TimeMs now) {
 
 void Session::baseline(Part part) {
     if (!connected || !routing.channel(part)) return;
-    for (int id : editorIds) {
+    for (int id : controlIds) {
         auto& state = states[int(part)][id];
-        if (state.live && !state.pending) {
-            state.reference = state.live;
+        if (state.value() && !state.pending) {
+            state.reference = state.value();
             state.restored = false;
         }
     }
@@ -213,6 +223,10 @@ void Session::tick(TimeMs now, const Send& send) {
 
 void Session::applySimulation(const Intent& item, bool movement, TimeMs now) {
     if (!simulated || !canEdit(item.part, item.id) || !registry[item.id].accepts(item.raw)) return;
+    if (registry[item.id].localOnly()) {
+        edit(item.part, item.id, item.raw, now);
+        return;
+    }
     for (const auto& message : encode(item.id, routing.channel(item.part), item.raw))
         receive(message, now);
     if (movement) states[int(item.part)][item.id].physical = item.raw;
@@ -226,14 +240,22 @@ void Session::simulatePatch(int number, TimeMs now) {
     if (!simulated || !connected || !routing.valid() || number < 0 || number > 127) return;
     receive(std::array<Byte, 2>{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
     enable(true);
+    static constexpr const char* colours[] = {"Amber", "Silver", "Indigo", "Copper", "Glass", "Neon", "Velvet", "Polar"};
+    static constexpr const char* sounds[] = {"Horizon", "Drift", "Mist", "Cloud", "Rain", "Tide", "Sky", "Light",
+                                             "Echo", "Bloom", "Dawn", "Waves", "Glow", "Frost", "Dust", "Haze"};
+    patchName = std::string(colours[number % 8]) + " " + sounds[number / 8];
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
         int seed = number * 13 + (part == Part::b ? 31 : 0);
-        for (int id : editorIds) {
+        for (int id : controlIds) {
             const auto& p = registry[id];
-            seed = (seed * 7 + 23) % 127;
+            seed = (seed * 7 + 23) % 65521;
             const int value = p.low + seed % (p.high - p.low + 1);
             auto& s = states[int(part)][id];
+            if (p.localOnly()) {
+                s.local = s.reference = value;
+                continue;
+            }
             s.stored = s.reference = s.live = value;
             s.lastObservation = now;
         }

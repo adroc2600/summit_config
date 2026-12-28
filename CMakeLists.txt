@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS release")
-project(SummitStudio VERSION 0.2.1 LANGUAGES C CXX)
+project(SummitStudio VERSION 0.2.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -17,7 +17,7 @@ set(registry "${CMAKE_CURRENT_BINARY_DIR}/generated/Registry.inc")
 set(panel "${CMAKE_CURRENT_BINARY_DIR}/generated/Panel.inc")
 add_custom_command(OUTPUT "${registry}" "${panel}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/registry.py" --header "${registry}"
-    DEPENDS tools/registry.py tools/panel.py research/panel.csv research/midi_inventory.csv research/editor.csv VERBATIM)
+    DEPENDS tools/registry.py tools/panel.py research/panel.csv research/midi_inventory.csv research/editor.csv research/local_controls.csv VERBATIM)
 add_library(summit_core src/core/Midi.cpp src/core/Session.cpp src/core/Capture.cpp "${registry}" "${panel}")
 target_include_directories(summit_core PUBLIC src/core "${CMAKE_CURRENT_BINARY_DIR}/generated")
 if(MSVC)

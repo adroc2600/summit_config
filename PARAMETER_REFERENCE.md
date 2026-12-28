@@ -18,8 +18,23 @@ These are part sound parameters, routed via Global in Single and directly via A 
 | FM | Osc 1 → 2 | NRPN 25:17 | 0–127 | Manual amount |
 | FM | Osc 2 → 3 | NRPN 25:21 | 0–127 | Manual amount |
 | Voice | Glide | CC 35 | Off / On | Raw 0 / 1 |
+| Voice | Glide time | CC 5 | 0–127 | Separate from Glide On |
+| Arp | Gate, rhythm | CC 116, NRPN 0:118 | 0–127, 0–32 | Rhythm is a numeric pattern |
+| Oscillators 1, 2, 3 | Mod Env 2 to pitch | CC 9, 38, 43 | −63 to +63 | Raw 1–127 minus 64 |
+| Oscillators 1, 2, 3 | Manual shape | CC 12, 39, 71 | −64 to +63 | Raw 0–127 minus 64 |
+| Mixer | VCA gain | NRPN 0:42 | 0–127 | Gain |
+| Filter | Osc 3 modulation | CC 76 | 0–127 | Modulation depth |
+| LFO 1, 2 | Fade time | CC 82, 85 | 0–127 | Fade |
+| Distortion | Level | CC 104 | 0–127 | Amount |
+| Chorus | Level, rate | CC 105, 118 | 0–127 | Independent values |
+| Delay | Level, time, feedback | CC 108, 109, 110 | 0–127 | Free time with Sync off |
+| Reverb | Level, time | CC 112, 113 | 0–127 | Independent values |
 
-The CC ranges are from the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The [firmware addendum, p. 15](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) documents the FM fix. The app conservatively requires confirmation of 2.1 or later for those three sends. This threshold is a software guard. The app cannot discover the installed version.
+The CC and non-FM NRPN ranges are from the MIDI implementation table in the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The [firmware addendum, p. 15](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) documents the FM fix. The app conservatively requires confirmation of 2.1 or later for those three sends. This threshold is a software guard. The app cannot discover the installed version.
+
+## Local controls
+
+The 23 [local positions](research/local_controls.csv) store session edits per part. They have no MIDI addresses. Oscillator coarse, fine and LFO 2 depth, mixer input levels, filter frequency and LFO 1 depth, and LFO 1/2 rates await verified paired-CC packing. Tempo uses BPM. Arp octave and type show numeric positions only. Master volume and the shared LFO 3/4 rate use local percentages. They cannot affect audio. The menu Value encoder edits the selected control.
 
 ## Inventory and coverage
 
