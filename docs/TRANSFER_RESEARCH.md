@@ -31,7 +31,17 @@ Novation’s [Settings → Backup section](https://userguides.novationmusic.com/
 - [SummitDump](https://github.com/edoutthere/Novation-Summit/tree/main/SummitDump) and the [Summit patch field study](https://github.com/Chris-Nicholls/summit-patches) provide independent field comparisons. Their offsets use different origins. For example, the first Amp Attack is at absolute frame index 160. The composition table gives payload field 146. SummitDump uses 144 relative to the name. A MIDI library that omits F0 indexes that same field at 159.
 - The [Summit randomizer](https://github.com/balidani/summit-randomizer) provides a Summit Init template and independent low-bit examples. A private Single export provided a separate unaddressed real-world check. Both were read locally. No third-party implementation, raw patch or user fixture is included in the source distribution.
 - The intersection of [Twinpeaks](https://github.com/sildater/twinpeaks) and SummitDump supports display names for main source codes 0–22 and destination codes 0–27. Show raw numbers for remaining codes and FX routes. The alphabetical lists are reference material only. No route writer was added.
-- A [Summit Exchange](https://github.com/digbys202/summit_exchange) comparison corroborates the unaddressed Single header. The Multi layout still lacks an independently checked real export in this project. Unknown layouts remain capture-only.
+- A [Summit Exchange](https://github.com/digbys202/summit_exchange) comparison corroborates the unaddressed Single header. Unknown layouts remain capture-only.
+
+## Current buffer requests
+
+The [request table in post 35](https://forum.electra.one/t/preset-novation-summit/1424/35) and the [Summit Exchange request and response definitions](https://github.com/digbys202/summit_exchange/blob/main/Effects/Summit%20Exchange/Summit%20Exchange.jsfx) agree on the two 15-byte current reads and the lengths of the unaddressed replies. The [protocol contract](../MIDI_PROTOCOL.md) records the fixed frame. The editor uses this read to populate controls independently of the public preset names. Neither source supplies hardware acceptance evidence for this build.
+
+## Current Multi evidence
+
+[Getting started, Multi patches](https://userguides.novationmusic.com/hc/en-gb/articles/25003970829330-Getting-started-with-the-Summit) describes two independent sounds. [Novation’s part selection note](https://support.novationmusic.com/hc/en-gb/articles/360012491540-Changing-Summit-A-B-patches-in-Multi-Mode-to-Single-patches) explains why displayed starting locations cannot identify source slots. Firmware 2.1 remains the reference. The guide does not define byte offsets.
+
+The Electra One table identifies a 1,024-byte Multi payload with two part names 512 bytes apart. [SummitDump](https://github.com/edoutthere/Novation-Summit/tree/main/SummitDump) reads the control blocks with that same stride. Summit Exchange checks the 1,039-byte frame, command 2, and title at index 411 including F0. A private Multi export supplied an independent check of both part blocks, the title and the different envelope, filter and LFO values. Only the first block supplies the Multi title. No claim is made about the second block’s corresponding text or Multi bank addressing.
 
 ## Hardware verification required
 
@@ -41,4 +51,4 @@ A complete, versioned Summit transfer schema and a lossless writer are still unv
 
 ## Unsupported in this build
 
-Automatic device identity or firmware queries, active mode discovery, automatic current or stored requests, interpretation beyond the Single reader, modified dump transmission, memory writes, tuning and wavetable transfers are unavailable. Capture complete raw frames losslessly. A valid SysEx envelope alone establishes neither patch type nor payload integrity.
+Automatic device identity or firmware queries, active mode discovery, stored patch requests, interpretation beyond the Single and current Multi readers, modified dump transmission, memory writes, tuning and wavetable transfers are unavailable. Capture complete raw frames losslessly. A valid SysEx envelope alone establishes neither patch type nor payload integrity.

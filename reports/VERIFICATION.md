@@ -1,4 +1,4 @@
-# Development verification · 0.3.0
+# Development verification · 0.4.0
 
 Run on 2026-12-28 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -11,19 +11,25 @@ Run on 2026-12-28 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
-| coremidi | Passed | CC output, NRPN reception and exact C017 bank and program bytes through temporary JUCE virtual ports |
+| coremidi | Passed | CC output, NRPN reception and exact C017 bank and program bytes, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
 
 ### Patch selection and names
 
+The startup smoke check inspects all 1,024 Single and Multi program entries without a user cache, network request or MIDI input. It also checks simulator labels and fallback from a malformed cache.
+
 These are transport and display checks. The per-parameter coverage table remains at 33 MIDI editors. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
+
+### Automatic reads
+
+The core tests simulated connection, Program Change with and without a bank, app selection, rapid changes, retired replies, newer CC observations, input loss, cancellation, timeout, manual retry and disabled or unsupported routes. The desktop check used a fake sender and private Single and Multi replies without slot links. It checked titles, 55 readouts per part, the A/B selector, file preview and the retry indicator. The optional Multi check uses `SUMMIT_TEST_MULTI`. It compares both filter values, all envelope sliders and the shared LFO 3/4 positions with the corresponding file bytes. No patch write or physical hardware test was performed.
 
 ### Single backups and menus
 
 The offline viewer read a private 527-byte export and a separate Summit Init template. Each provided 55 of the 56 editor values. Master volume stayed unknown. Both modulation envelope sets are available separately as read-only values. The optional local validation uses `SUMMIT_TEST_SINGLE`. Neither file is redistributed. The desktop test opened the export as a preview, linked a slot and simulated a bank and program event to check recall. It checked A008 offline and navigation across 314 rows, search, menu button hit testing and five views at three window sizes.
 
-Synthetic checks cover duplicate or truncated input, other device types, malformed names, all 256 paired values, disarming preview, current and stored precedence, reference preservation, routing resets, modulation labels and read-only MIDI observations. These checks do not verify a physical bank transfer or any Multi dump.
+Synthetic checks cover duplicate or truncated input, other device types, malformed names, all 256 paired values, disarming preview, current and stored precedence, reference preservation, routing resets, modulation labels and read-only MIDI observations. These checks do not verify a physical instrument or bank transfer.
 
 ## Windows 11 x64 development preview
 
@@ -35,4 +41,4 @@ The Windows ZIP passed archive integrity checks. LLVM inspection showed AMD64 PE
 
 ## Hardware gate
 
-No physical Summit acceptance test was performed. Zero of 250 rows have physical evidence. The Single reader maps 162 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.
+No physical Summit acceptance test was performed. Zero of 250 rows have physical evidence. The Single and Multi readers share a mapping for 162 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.

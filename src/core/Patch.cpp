@@ -6,6 +6,25 @@ namespace summit {
 namespace {
 constexpr std::array<Byte,8> header{0xf0,0,0x20,0x29,1,0x11,1,0x33};
 constexpr size_t payloadStart = 14;
+
+std::string patchName(std::span<const Byte> bytes, size_t start) {
+    std::string name;
+    for (auto c : bytes.subspan(start,16)) {
+        if (c<32 || c>126) return {};
+        name.push_back(char(c));
+    }
+    name.erase(name.find_last_not_of(' ')+1);
+    return name;
+}
+
+std::optional<int> readField(std::span<const Byte> block, int payload, bool pair) {
+    if (payload<0 || payload>=512-int(pair)) return {};
+    const size_t i=payloadStart+size_t(payload);
+    if (!pair) return block[i];
+    // Dump packing only. Live paired CCs have a different representation.
+    if (block[i+1]!=0 && block[i+1]!=64) return {};
+    return 2*block[i]+(block[i+1]>>6);
+}
 }
 
 // Common main-matrix codes in two independent Summit implementations.
@@ -37,22 +56,33 @@ std::optional<SinglePatch> SinglePatch::parse(std::span<const Byte> bytes) {
         patch.slot=PatchSlot{bytes[12],bytes[13]};
         if (!patch.slot->valid()) return {};
     } else if (bytes[8] || bytes[13]) return {};
-    for (auto c : bytes.subspan(16,16)) {
-        if (c<32 || c>126) return {};
-        patch.name.push_back(char(c));
-    }
-    patch.name.erase(patch.name.find_last_not_of(' ')+1);
+    patch.name=patchName(bytes,16);
     if (patch.name.empty()) return {};
     patch.original.assign(bytes.begin(),bytes.end());
     return patch;
 }
 
 std::optional<int> SinglePatch::read(int payload, bool pair) const {
-    if (original.size()!=size || payload<0 || payload>=512-int(pair)) return {};
-    const size_t i=payloadStart+size_t(payload);
-    if (!pair) return original[i];
-    // This applies to the dump only. Live paired CCs have a separate wire representation.
-    if (original[i+1]!=0 && original[i+1]!=64) return {};
-    return 2*original[i]+(original[i+1]>>6);
+    if (original.size()!=size) return {};
+    return readField(original,payload,pair);
+}
+
+std::optional<MultiPatch> MultiPatch::parse(std::span<const Byte> bytes) {
+    // Mcurrent contains two independent 512-byte part payloads. Preserve the
+    // entire frame and use the Multi title from the first block only.
+    if (bytes.size()!=size || !Capture::valid(bytes) ||
+        !std::equal(header.begin(),header.end(),bytes.begin()) || bytes[8]!=2 ||
+        !std::all_of(bytes.begin()+9,bytes.begin()+16,[](Byte b){return b==0;})) return {};
+    MultiPatch patch;
+    patch.name=patchName(bytes,411);
+    patch.partNames={patchName(bytes,16),patchName(bytes,528)};
+    if (patch.name.empty() || patch.partNames[0].empty() || patch.partNames[1].empty()) return {};
+    patch.original.assign(bytes.begin(),bytes.end());
+    return patch;
+}
+
+std::optional<int> MultiPatch::read(bool partB, int payload, bool pair) const {
+    if (original.size()!=size) return {};
+    return readField(std::span<const Byte>(original).subspan(partB ? 512 : 0),payload,pair);
 }
 } // namespace summit

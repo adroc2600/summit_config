@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 · Automatic patch values
+
+- Read the current Single or Multi on USB connection, on routed Program Change and after Load or Patch −/+. The read uses a fixed SysEx request for the selected mode and leaves parameter output and patch switching locked unless enabled separately.
+- Update the title, knobs, faders and linked menu rows from a valid reply. Keep a reference for the sound and preserve newer MIDI observations. Mark Master Volume as HW.
+- Add Auto-read in Settings, a Read patch button and a timeout with a retry. Move Refresh names to Settings. Support read-only Mcurrent files with independent A and B controls. Leave Multi banks and unsupported layouts capture-only.
+
+## 0.3.1 · Automatic patch names
+
+- Show names in the program list from startup, including generated names in the simulator. USB mode uses the built-in factory list offline. Refresh names is optional.
+- Ignore damaged cache entries and verify all eight banks on a clean start.
+
 ## 0.3.0 · Single backups and menu browser
 
 - Include the 1,024 factory titles for offline lookup. Recognize Summit Single backups and remember addressed slots in the session. Support a local link for exports without an address.

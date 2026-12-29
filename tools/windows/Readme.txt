@@ -1,11 +1,11 @@
-Summit Studio 0.3.0 | Windows 11 x64 development preview
+Summit Studio 0.4.0 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
 
 The initial Simulator session opens no MIDI ports. Try a cyan-marked knob,
 Panel only, and Escape. For a real instrument, select Settings > USB MIDI.
-Check input in MIDI Monitor with output off. See HARDWARE_TESTING.md before
+Turn off Auto-read before connecting for passive monitoring. See HARDWARE_TESTING.md before
 sending anything. 33 controls support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
@@ -15,8 +15,12 @@ Load. Use Patch -/+ to step and Lock patches when finished. Factory names work
 offline. Click the title to override a name locally.
 Sent is an unconfirmed request. Check the display on the instrument.
 
-In USB MIDI / Single mode, click Import .syx for a Single patch or bank.
-To see current settings send PCurrent from Summit Backup to USBport with Go.
+In USB MIDI select both Summit ports. Match Single or Multi and the channels.
+Auto-read requests the current sound on connection and patch changes. It
+works with parameter output off. Enable it manually for other port names.
+Master Volume is hardware only. If needed, click Retry read, send PCurrent
+or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
+select Part A or Part B to inspect each sound.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Optional check: Close the app and run Check.cmd in this folder. This runs

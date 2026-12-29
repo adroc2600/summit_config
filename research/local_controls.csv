@@ -20,5 +20,5 @@ local_lfo_2_rate,LFO 2,LFO 2 Rate,0,255,0,Paired CC packing needs hardware verif
 local_arp_tempo,Arp,Arp Tempo,40,240,0,Local tempo in BPM.
 local_arp_octave,Arp,Arp Octave,0,5,0,Numeric setting only. Option order is unverified.
 local_arp_type,Arp,Arp Type,0,6,0,Numeric setting only. Option order is unverified.
-local_master,Master,Master volume,0,100,0,Local position in percent. Does not change audio volume.
+local_master,Master,Master volume,0,100,0,Hardware only. The patch carries no Master Volume. Local marker in percent.
 local_global_rate,LFO 3 and 4,LFO 3/4 rate,0,127,0,Free rate for the LFO chosen with Select. Local edits only.

@@ -1,16 +1,23 @@
 # Summit acceptance record
 
-**Status for 0.3.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.4.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## Controlled test
 
 1. Read [the capture procedure](docs/TRANSFER_CAPTURE.md). Record OS version and architecture, app version, Summit firmware, port names, channel assignments, PatchCue, mode, Multi type and original MIDI settings. Use a test patch you can share, back up important sounds independently, lower monitoring volume and remove DAW echo routes. Do not press Save or Initialise.
-2. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable parameter output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
+2. For passive checks clear **Auto-read patches on USB** before connecting. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable parameter output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
 3. In Single record Attack, Sustain, Resonance and signed Amp Env depth one at a time. Verify the active envelope source on the hardware. Record displayed and transmitted values. For Glide check both states. For FM select manual amount, verify firmware and capture the complete selector, data sequence and channel for each path.
    Repeat for the added rows in the [parameter table](PARAMETER_REFERENCE.md). Use Manual for oscillator shape and turn delay Sync off. Record the three messages for VCA gain and arp rhythm separately. Verify that CC 38 moves only oscillator 2 Mod Env 2 pitch after a prior NRPN. Confirm that purple knobs and patch labels generate no output.
 4. Use **Set reference** on observed values. Change one physically. The pointer should follow the new observation while Ref remains fixed. Check numeric difference. Keep absolute physical position marked unknown. Enable output only after confirming the destination. Move one known value a small amount in the app, observe OUT and verify the result independently on the instrument or by a before/after dump. Check **Restore selected** against that original observation. Neither an OUT row nor a matching echo proves success. Disable output.
 5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and parameter output disarms. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
 6. Collect the raw examples below. Restore the original MIDI settings when done. Do not send any capture back to the instrument.
+
+## Automatic current sound
+
+1. Record firmware, Global and mode. Turn off PatchCue or confirm the queued sound before comparing. Keep parameter output disabled and patch switching locked. Choose Single, enable Auto-read and connect the Summit input and output. Check the independent monitor for exactly the [fixed read request](MIDI_PROTOCOL.md) and a complete 527-byte response.
+2. Verify the title and blue values against the Summit and an independent PCurrent backup. Check signed values, zero, both LFO rates, both Mod envelopes, the four Amp faders and the filter. Check Master Volume stays HW and physical positions remain unknown.
+3. Repeat in Multi and verify a 1,039-byte reply. Compare both parts separately, including the shared rate and the two Mod envelopes. Change sounds on the instrument and with Load. Step quickly, then check that the final selection wins. Turn an observed knob while waiting for a reply. Compare the new value and the first reference. Inspect the read log separately from the bank and program messages.
+4. Test missing replies and Retry read, mode change, disconnect, opt-out and a manual backup. Confirm no patch data is sent and no repeated requests occur without a new trigger. Disable Auto-read for the passive tests below.
 
 ## Patch selection check
 
@@ -32,18 +39,18 @@ Protect unsaved edits and keep parameter output disabled. Use an independent mon
 | # | Check | Required evidence | Status |
 |---|---|---|---|
 | 1 | USB connection | Correct selected ports, receive, disconnect, disarmed recovery | Not run |
-| 2 | Current sound | PCurrent and Mcurrent exports with unsaved edits | Manual capture untested. Host query gated |
-| 3 | Patch values populate controls | Independent display and decoded dump agree across sections | Single file tested. Hardware and Multi pending |
+| 2 | Current sound | PCurrent and Mcurrent exports with unsaved edits | Manual and automatic hardware tests pending |
+| 3 | Patch values populate controls | Independent display and decoded dump agree across sections | Single and Multi files tested. Hardware pending |
 | 4 | Panel to app | Values, channels, ranges and no echo | Not run |
 | 5 | App to instrument | Outgoing bytes and independent observed result | Not run |
 | 6 | Reference stability | Reference remains fixed during both edit directions | Not run |
 | 7 | Parameter restore | Correct address, channel and original value | Not run |
-| 8 | Physical patch change | Bank/PC sequence, state invalidation, then retrieval | Invalidation untested. Retrieval gated |
+| 8 | Physical patch change | Bank/PC sequence, state invalidation, then retrieval | Software tested. Physical verification pending |
 | 8a | Application patch selection | Bank and program timing, confirmation, lock, mode and independent hardware display | Not run |
 | 9 | Matrices | All 16 main and four FX slots checked independently | Gated on addresses and enums |
 | 10 | Part isolation | A/B before and after in all three Multi layouts | Not run |
 | 11 | Save and export | Raw export byte identity, unknown regions preserved after codec changes | Raw untested. Modified export gated |
-| 12 | Read safety | Independent monitor sees no outbound data on connect, Backup and export | Not run |
+| 12 | Read safety | Independent monitor sees only the fixed read when enabled and silence on passive connect, Backup and export | Not run |
 
 ## Files to provide for Phase 3
 

@@ -12,10 +12,19 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. No mode switch or part-specific program is sent. |
 | Single/Multi channel assignment | Officially documented | Explicit Global in Single and either A or B in Multi. Require distinct channels in Multi. No Both or Global edits in Multi. |
 | Absolute physical position or instantaneous modulation | Unsupported or unavailable | A CC is a parameter observation only. |
-| Backup menu to USB | Officially documented | Preserve all frames. Apply only supported Single layouts to the read-only snapshot layer. |
-| Identity, firmware/mode detection, host read requests, Multi and settings interpretation | Hardware verification required | Endpoint names are hints. No probing or automatic read requests. |
+| Backup menu to USB | Officially documented | Preserve all frames. Apply only supported Single and current Multi layouts to the read-only snapshot layer. |
+| Current Single or Multi request | Two independent Summit references. Hardware check pending | One allowlisted read on connection, selection or retry. See below. |
+| Identity, firmware/mode detection, stored requests, Multi banks and settings interpretation | Hardware verification required | Endpoint names are hints. No probing. |
 | Unknown dump fields, category codes, checksums and other layouts | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
-| Global configuration writes, wavetable transfers, patch/bank writes, SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
+| Global configuration writes, wavetable transfers, patch/bank writes, all other SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
+
+## Current buffer read
+
+The [Summit Settings → Backup menu](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) documents PCurrent and Mcurrent. The request bytes are community evidence from the [Electra One Summit request table, post 35](https://forum.electra.one/t/preset-novation-summit/1424/35) and [Summit Exchange](https://github.com/digbys202/summit_exchange). See the [transfer notes](docs/TRANSFER_RESEARCH.md). These sources give no firmware guarantee. Test on the 2.1 reference and record actual firmware.
+
+The fixed Single request is `F0 00 20 29 01 11 01 33 40 00 00 00 00 00 F7`. The fixed Multi request is `F0 00 20 29 01 11 01 33 42 00 00 00 00 00 F7`. No channel, bank, patch, user bytes or captured data are substituted. Expect the matching unaddressed 527-byte Single or 1,039-byte Multi. A stored patch, request echo or malformed frame cannot satisfy the request.
+
+Auto-read is independent of the parameter and patch switch permissions. The timer waits 180 ms after connection, a relevant program event or the sent Program Change and combines rapid changes. Only one request can be outstanding. A context change retires an outstanding reply. Its arrival or the 1,800 ms timeout releases the next request. These times are application choices. There is no automatic retry loop. Replies have no transaction ID, so arbitrarily delayed duplicates or simultaneous dumps cannot be uniquely matched. Confirm queued changes on the hardware and use Read patch if necessary.
 
 ## Read-only Single backups
 
@@ -23,7 +32,11 @@ The [Summit guide, Settings → Backup](https://userguides.novationmusic.com/hc/
 
 Accept a 527-byte frame starting with `F0 00 20 29 01 11 01 33` and ending with `F7`. Require 7-bit data, command 0 or 1 at byte 8 and zero reserved fields at 9–11 and 14–15. The unaddressed variant uses command 0 and zero at 12–13. For addressed frames interpret 12 as bank 1–4 and 13 as the zero-based slot. The 16 printable name bytes begin at index 16. Reject empty names and other models, lengths and commands. This describes the supported subset.
 
-The [Single mapping](research/single_fields.csv) and [menu links](research/menu_links.csv) use payload numbering from the Summit composition reference. Add 14 for the frame offset including F0. For a mapped pair, take twice the first byte plus bit 6 of the second, accepting only 0 or 64 for the latter. Unknown encodings and out-of-range results remain unavailable. This rule applies exclusively to backups. A paired MIDI CC is still diagnostic. Never transmit a SysEx message.
+The [Single mapping](research/single_fields.csv) and [menu links](research/menu_links.csv) use payload numbering from the Summit composition reference. Add 14 for the frame offset including F0. For a mapped pair, take twice the first byte plus bit 6 of the second, accepting only 0 or 64 for the latter. Unknown encodings and out-of-range results remain unavailable. This rule applies only to patch payloads. A paired MIDI CC is still diagnostic. No patch payload can be sent.
+
+## Current Multi
+
+Require 1,039 bytes and the same eight-byte Summit header and seven-bit framing check. Accept only command 2 at byte 8 with zero bytes 9–15. Read the 16-character Multi title at absolute index 411 and the two part names at 16 and 528, using the same name validation as for Single. Read fields relative to byte 14 for Part A and byte 526 for Part B. No slot or part source address is inferred. Preserve the entire original message. Other Multi commands and banks remain unsupported.
 
 ## Whole-patch selection
 
@@ -37,7 +50,7 @@ On reception, consume a fresh bank LSB once, on the same channel within 500 ms. 
 
 - Resonance 42 gives `B0 4F 2A`. A signed AmpEnv to filter value of −10 gives `B0 4D 36`. Raw 1, 64 and 127 correspond to −63, 0 and +63. Glide On is a 0/1 field. Do not send 127 for On.
 - OSC3 to OSC1 manual FM amount 42 uses `B0 63 19`, `B0 62 0D`, `B0 06 2A`. CC 99 selects the high address, CC 98 the low address, CC 6 the data MSB. Always transmit the whole selection with each edit. Do not send a Data Entry LSB. Summit also lists CC 38 for oscillator 2 modulation. Treat CC 38 as the documented Oscillator 2 ModEnv2 to pitch value, never as an NRPN extension. Avoid external Data Entry LSB traffic on the Summit channel. A newly selected RPN cancels NRPN interpretation. Receiver tracking is per channel and expires after inactivity.
-- A received command can be a looped-back message. Even a matching observation does not prove a write succeeded. Outbound edits remain distinct from observed live values. No handshake, state readback or stored-patch confirmation is claimed.
+- A received command can be a looped-back message. Even a matching observation does not prove a write succeeded. Outbound edits remain distinct from observed live values. A read can supply the current buffer without confirming the selected slot, an edit or stored contents.
 - MIDI realtime can be interleaved at the byte-stream layer. JUCE handles transport assembly. The core accepts complete messages, validates lengths and seven-bit data, and never reconstructs missing bytes. Log partial progress separately. Unknown manufacturer and unsupported messages are diagnostic only.
 
 More evidence and unresolved questions are in [transfer research](docs/TRANSFER_RESEARCH.md). The [hardware protocol](HARDWARE_TESTING.md) specifies the required captures.

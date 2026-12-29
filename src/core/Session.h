@@ -8,6 +8,7 @@
 
 namespace summit {
 enum class Part { single, a, b };
+enum class PatchRead { idle, settling, waiting, timedOut, failed };
 
 struct Routing {
     bool multi = false;
@@ -38,6 +39,7 @@ struct Record {
 
 class Session {
 public:
+    using ReadCurrent = std::function<bool(BufferMode)>;
     using SendProgram = std::function<bool(const ProgramChange&)>;
     using Send = std::function<bool(const CC&)>;
     Routing routing;
@@ -49,11 +51,19 @@ public:
     bool patchOutput() const { return allowPatches; }
     bool patchPending() const { return selection.has_value(); }
     void enablePatches(bool);
+    void enableAutoRead(bool on, TimeMs now);
+    bool autoReading() const { return autoRead; }
+    PatchRead readStatus() const { return readState; }
+    bool readPending() const { return readState==PatchRead::settling || readState==PatchRead::waiting; }
+    bool requestCurrent(TimeMs now);
     bool requestPatch(PatchSlot, TimeMs);
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
     unsigned contextId = 0, backupRevision = 0;
     int importSingles(std::span<const Byte> bytes);
+    bool importMulti(std::span<const Byte> bytes);
+    const MultiPatch* activeMulti() const { return multi ? &*multi : nullptr; }
+    bool hasCurrent() const { return !preview && (current || multi); }
     bool previewing() const { return preview; }
     bool linkPreview(PatchSlot);
     const SinglePatch* activeSingle() const;
@@ -76,7 +86,8 @@ public:
     void receive(std::span<const Byte>, TimeMs);
     void partial(int count, TimeMs);
     void loss(unsigned count, TimeMs);
-    void tick(TimeMs, const Send& send, const SendProgram& = {});
+    void tick(TimeMs, const Send& send, const SendProgram& = {}, const ReadCurrent& = {});
+    static std::string simulatedName(PatchSlot);
     void simulatePatch(int number, TimeMs, int bank = 1);
     void simulateMove(Part, int id, int raw, TimeMs);
     void clearLog();
@@ -84,14 +95,23 @@ public:
 private:
     std::map<int,SinglePatch> singles;
     std::optional<SinglePatch> current;
+    std::optional<MultiPatch> multi;
+    std::optional<int> patchValue(Part, int payload, bool pair=false) const;
     bool preview = false;
     bool fourth = false;
     std::array<State,3> otherRate{};
-    void useSnapshot(bool refreshed);
-    void acceptSingle(SinglePatch);
+    void useSnapshot(TimeMs replaceBefore = -1);
+    void acceptSingle(SinglePatch, TimeMs replaceBefore = -1);
     struct Selection { PatchSlot slot; int channel; TimeMs started; TimeMs bankSent = -1; };
     std::optional<Selection> selection;
     bool allowPatches = false;
+    bool autoRead = false;
+    PatchRead readState = PatchRead::idle;
+    TimeMs readDue = 0;
+    struct ReadInFlight { TimeMs sent; BufferMode mode; };
+    std::optional<ReadInFlight> inFlight;
+    void tickRead(TimeMs, const ReadCurrent&);
+    void receiveDump(std::span<const Byte>, TimeMs, Decoded&);
     TimeMs sentAt = -1;
     void dispatchPatch(TimeMs, const Send&, const SendProgram&);
     struct Intent { Part part; int id, raw; TimeMs time; };

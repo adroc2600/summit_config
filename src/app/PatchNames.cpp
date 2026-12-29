@@ -57,7 +57,7 @@ void PatchNames::read(const File& file, Names& names, bool allowEmpty) {
     auto* values=json.getArray();
     if (!values || values->size()!=int(names.size())) return;
     for (const auto& v:*values)
-        if (!v.isString() || !validName(v.toString()) || (!allowEmpty && v.toString().isEmpty())) return;
+        if (!v.isString() || !validName(v.toString()) || (!allowEmpty && v.toString().trim().isEmpty())) return;
     for (int i=0;i<values->size();++i) names[i]=(*values)[i].toString();
 }
 
@@ -141,6 +141,11 @@ bool PatchNames::test(const File& scratch) {
         || !cached.label(false,{3,17},{}) || cached.lookup(false,{3,17})!="Fixture 273"
         || cached.lookup(true,{3,17})!="Test Multi" || cached.lookup(true,{4,127})!="Fixture 1023"
         || !cached.lookup(false,{0,1}).isEmpty() || cached.label(false,{2,128},"Invalid")) return false;
+    // A damaged download must leave the complete built-in list usable on startup.
+    synthetic.back()="   ";
+    if (!write(scratch.getChildFile(factoryFile),synthetic)) return false;
+    PatchNames fallback(scratch);
+    if (fallback.lookup(false,{1,8})!="Little Grey Bass" || fallback.lookup(true,{3,17})!="Test Multi") return false;
     // Optional local API response for development. Never contact the network in tests.
     const auto path=SystemStats::getEnvironmentVariable("SUMMIT_TEST_APPENDIX",{});
     if (path.isNotEmpty()) {

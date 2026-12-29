@@ -426,6 +426,10 @@ Bytes singleFixture(int bank, int program, std::string name) {
     std::copy(prefix.begin(),prefix.end(),frame.begin());
     name.resize(16,' ');
     std::copy(name.begin(),name.end(),frame.begin()+16);
+    // Exercise the biased and nonzero-minimum controls as well as valid zeroes.
+    for (int i:{63,65,68,84,86,89,105,107,110,147}) frame[i]=64;
+    for (int i:{67,73,88,94,109,115,151}) frame[i]=63;
+    frame[251]=60; // Tempo 120
     frame[144]=39; // Resonance
     frame[145]=77;
     frame[146]=64;
@@ -441,6 +445,30 @@ Bytes singleFixture(int bank, int program, std::string name) {
     frame[363]=23; frame[366]=46;
     frame[526]=0xf7;
     return frame;
+}
+
+void checkPanel(const Session& session, std::span<const Byte> frame, Part part=Part::single) {
+    if (part==Part::b) frame=frame.subspan(512);
+    int count=0;
+    for (const auto id:controlIds) {
+        const auto& state=session.get(part,id);
+        CHECK(!state.physical && !state.pending);
+        if (registry[id].id=="local_master") {
+            CHECK(!state.value());
+            continue;
+        }
+        CHECK(state.fromPatch() && registry[id].accepts(*state.value()));
+        ++count;
+    }
+    CHECK(count==55);
+    CHECK(session.get(part,parameter("local_filter_frequency")).value()==2*frame[145]+(frame[146]>>6));
+    CHECK(session.get(part,parameter("local_global_rate")).value()==frame[363]);
+    CHECK(session.get(part,resonance).value()==frame[144]);
+    for (const auto& [base,group]:{std::pair{160,"amp_envelope_"}, {169,"mod_envelope_1_"}, {177,"mod_envelope_2_"}}) {
+        auto i=base;
+        for (auto name:{"attack","decay","sustain","release"})
+            CHECK(session.get(part,parameter(std::string(group)+name)).value()==frame[i++]);
+    }
 }
 
 void testSnapshots() {
@@ -491,6 +519,7 @@ void testSnapshots() {
     };
     request(1,8);
     CHECK(!s.previewing() && s.activeSingle()->name=="Synthetic one");
+    checkPanel(s,file);
     CHECK(s.get(single,attack).stored==22 && s.get(single,parameter("mod_envelope_1_attack")).value()==21);
     CHECK(s.get(single,parameter("mod_envelope_2_attack")).value()==87);
     CHECK(!s.get(single,parameter("local_master")).value());
@@ -528,6 +557,14 @@ void testSnapshots() {
     s.tick(18,noOutput);
     request(2,8);
     CHECK(!s.activeSingle() && !s.get(single,attack).value());
+    s.receive(file,13);
+    CHECK(s.hasCurrent() && s.get(single,attack).reference==77);
+    s.receive(CC{0xb0,86,0},14);
+    CHECK(s.get(single,attack).modified() && s.get(single,attack).value()==0);
+    s.receive(file,15);
+    CHECK(s.get(single,attack).reference==77 && !s.get(single,attack).modified());
+    request(2,8);
+    CHECK(!s.get(single,attack).reference);
     auto a=singleFixture(2,8,"Synthetic two");
     auto b=singleFixture(2,9,"Synthetic three");
     Bytes bank=a;
@@ -560,13 +597,230 @@ void testSnapshots() {
         CHECK(backup && backup->original==original);
         if (backup->slot) request(backup->slot->bank,backup->slot->number);
         CHECK(s.activeSingle() && s.activeSingle()->name==backup->name);
-        int populated=0;
-        for (int id:controlIds) populated+=int(s.get(single,id).fromPatch());
-        CHECK(populated==55);
-        CHECK(s.get(single,attack).value()==original[160]);
-        CHECK(s.get(single,cutoff).value()==original[145]*2+(original[146]>>6));
-        s.tick(25,noOutput);
+        checkPanel(s,original);
+        if (!backup->slot) {
+            s.configure({},false,true,true,20);
+            s.enableAutoRead(true,20);
+            s.receive(ProgramChange{0xc0,8},21);
+            int reads=0;
+            s.tick(220,noOutput,{},[&](BufferMode mode){ CHECK(mode==BufferMode::single); ++reads; return true; });
+            CHECK(reads==1 && !s.activeSingle());
+            s.receive(original,225);
+            CHECK(s.hasCurrent() && s.activeSingle()->name==backup->name);
+            checkPanel(s,original);
+        }
+        s.tick(250,noOutput);
         std::cout<<"Private Single import passed for 55 controls.\n";
+    }
+}
+
+// Two deliberately different synthetic parts. No private patch bytes in this fixture.
+Bytes multiFixture() {
+    auto a=singleFixture(0,0,"Left");
+    auto b=singleFixture(0,0,"Right");
+    a[8]=2;
+    a[160]=0;
+    b[160]=127;
+    b[144]=67;
+    b[145]=25;
+    b[146]=0;
+    b[169]=114;
+    b[363]=49;
+    b[366]=21;
+    b[268]=62;
+    constexpr std::string_view title="Virtual Multi   ";
+    std::copy(title.begin(),title.end(),a.begin()+411);
+    a.pop_back();
+    a.insert(a.end(),b.begin()+14,b.end());
+    return a;
+}
+
+void testMulti() {
+    const Routing route{true,1,2,3};
+    auto frame=multiFixture();
+    auto patch=MultiPatch::parse(frame);
+    CHECK(patch && patch->original==frame && patch->name=="Virtual Multi");
+    CHECK(patch->partNames[0]=="Left" && patch->partNames[1]=="Right");
+    CHECK(!patch->read(true,-1) && !patch->read(false,512) && !patch->read(true,511,true));
+    CHECK(!SinglePatch::parse(frame));
+    for (int offset:{0,5,8,12,16,411,528,1038}) {
+        auto bad=frame;
+        bad[offset]=1;
+        CHECK(!MultiPatch::parse(bad));
+    }
+    for (size_t n=0;n<frame.size();++n)
+        CHECK(!MultiPatch::parse(std::span<const Byte>(frame).first(n)));
+    Session s;
+    s.configure({},false,true,true,0);
+    CHECK(!s.importMulti(frame));
+    s.receive(frame,1);
+    CHECK(!s.hasCurrent() && s.capture.latest()==frame);
+    s.configure(route,false,true,true,2);
+    int reads=0;
+    auto read=[&](BufferMode mode){ CHECK(mode==BufferMode::multi); ++reads; return true; };
+    s.enableAutoRead(true,3);
+    s.tick(210,noOutput,{},read);
+    CHECK(reads==1 && s.log.back().bytes==Bytes{0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7});
+    s.receive(singleFixture(0,0,"Wrong mode"),211);
+    CHECK(s.readPending() && !s.hasCurrent());
+    s.receive(frame,212);
+    CHECK(s.hasCurrent() && s.activeMulti() && !s.activeSingle());
+    checkPanel(s,frame,Part::a);
+    checkPanel(s,frame,Part::b);
+    CHECK(s.get(Part::a,attack).value()==0 && s.get(Part::b,attack).value()==127);
+    CHECK(!s.get(Part::single,attack).value());
+    for (auto& field:menuFields) if (field.menu=="Mod" && field.group=="Slot 1" && field.field=="Depth") {
+        CHECK(s.menuValue(Part::a,field)==68 && s.menuValue(Part::b,field)==62);
+    }
+    s.switchLfo();
+    CHECK(s.get(Part::a,parameter("local_global_rate")).value()==46);
+    CHECK(s.get(Part::b,parameter("local_global_rate")).value()==21);
+    s.receive(CC{0xb2,86,44},220);
+    CHECK(s.get(Part::a,attack).value()==0 && s.get(Part::b,attack).value()==44);
+    CHECK(s.get(Part::b,attack).reference==127);
+    s.receive(ProgramChange{0xc1,9},221);
+    CHECK(!s.activeMulti() && s.readPending() && !s.get(Part::b,attack).value());
+    s.tick(430,noOutput,{},read);
+    CHECK(reads==2);
+    s.receive(frame,431);
+    CHECK(s.importMulti(frame) && s.previewing() && !s.hasCurrent() && !s.canEdit(Part::a,attack));
+    s.receive(ProgramChange{0xc0,18},500);
+    s.tick(710,noOutput,{},read);
+    CHECK(reads==3 && !s.previewing() && !s.activeMulti());
+    s.receive(frame,711);
+    CHECK(s.hasCurrent());
+    if (const char* path=std::getenv("SUMMIT_TEST_MULTI"); path && *path) {
+        std::ifstream in(path,std::ios::binary);
+        Bytes original((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        s.configure(route,false,true,true,800);
+        s.enableAutoRead(true,801);
+        s.tick(1000,noOutput,{},read);
+        s.receive(original,1010);
+        CHECK(reads==4 && s.activeMulti() && s.activeMulti()->original==original);
+        CHECK(s.activeMulti()->name==std::string(original.begin()+411,original.begin()+427).substr(0,s.activeMulti()->name.size()));
+        checkPanel(s,original,Part::a);
+        checkPanel(s,original,Part::b);
+        s.switchLfo();
+        CHECK(s.get(Part::a,parameter("local_global_rate")).value()==original[366]);
+        CHECK(s.get(Part::b,parameter("local_global_rate")).value()==original[878]);
+        std::cout<<"Private Multi read passed for 55 controls per part.\n";
+    }
+}
+
+void testCurrentReads() {
+    const auto single=Part::single;
+    auto old=singleFixture(0,0,"Old sound");
+    auto fresh=singleFixture(0,0,"New sound");
+    fresh[144]=90;
+    fresh[160]=0;
+    Session s;
+    int count=0;
+    auto read=[&](BufferMode mode){ CHECK(mode==BufferMode::single); ++count; return true; };
+    auto tick=[&](TimeMs now){ s.tick(now,noOutput,{},read); };
+    s.configure({},false,true,true,0);
+    tick(1);
+    CHECK(!count);
+    s.enableAutoRead(true,2);
+    CHECK(s.readPending() && !s.patchOutput() && !s.armed);
+    tick(110);
+    CHECK(!count);
+    tick(200);
+    CHECK(count==1 && s.readStatus()==PatchRead::waiting && !s.requestCurrent(201));
+    CHECK(s.log.back().direction=="OUT" && s.log.back().bytes==
+          Bytes{0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7});
+    s.receive(old,205);
+    CHECK(s.hasCurrent() && s.capture.latest().empty() && !s.readPending());
+    checkPanel(s,old);
+    s.receive(CC{0xb0,86,50},210);
+    s.receive(ProgramChange{0xc1,8},220); // Unrelated channel
+    tick(450);
+    CHECK(s.get(single,attack).value()==50 && count==1);
+    // The instrument may omit the bank. The sound can still be read.
+    s.receive(ProgramChange{0xc0,8},500);
+    CHECK(!s.activeSingle() && !s.get(single,attack).value() && s.readPending());
+    s.receive(ProgramChange{0xc0,9},600);
+    tick(710);
+    CHECK(count==1);
+    tick(800);
+    CHECK(count==2 && !s.observedSlot);
+    s.receive(CC{0xb0,32,2},810);
+    s.receive(ProgramChange{0xc0,10},811);
+    tick(1050);
+    CHECK(count==2); // Do not overlap untagged requests.
+    s.receive(old,1060);
+    CHECK(!s.activeSingle() && !s.get(single,attack).value());
+    tick(1080);
+    CHECK(count==3);
+    s.receive(CC{0xb0,86,103},1081);
+    s.receive(fresh,1082);
+    CHECK(s.observedSlot==PatchSlot{2,10} && s.activeSingle()->name=="New sound");
+    CHECK(s.get(single,attack).live==103 && s.get(single,attack).reference==0);
+    CHECK(s.get(single,resonance).value()==90 && !s.get(single,resonance).stored);
+    CHECK(!s.armed && !s.patchOutput() && !s.readPending());
+    // Explicit application selection clears the old sound before reading the next one.
+    s.enablePatches(true);
+    CHECK(s.requestPatch({3,17},1100));
+    auto bank=[](const CC&) { return true; };
+    auto pc=[](const ProgramChange& p){ CHECK(p==ProgramChange{0xc0,17}); return true; };
+    s.tick(1101,bank,pc,read);
+    s.tick(1106,bank,pc,read);
+    CHECK(count==3 && s.sentSlot==PatchSlot{3,17} && !s.get(single,resonance).value());
+    tick(1300);
+    CHECK(count==4);
+    s.receive(fresh,1310);
+    CHECK(!s.observedSlot && s.sentSlot==PatchSlot{3,17});
+    checkPanel(s,fresh);
+    // A bank entry, truncated reply, or request echo cannot complete a read.
+    s.receive(ProgramChange{0xc0,23},1400);
+    tick(1600);
+    s.receive(singleFixture(2,9,"Stored"),1610);
+    s.receive(currentRequest(BufferMode::single),1620);
+    auto truncated=fresh;
+    truncated.erase(truncated.begin()+120);
+    s.receive(truncated,1630);
+    CHECK(!s.activeSingle() && s.readPending());
+    tick(3600);
+    tick(6000);
+    CHECK(count==5 && s.readStatus()==PatchRead::timedOut && !s.get(single,attack).value());
+    CHECK(s.requestCurrent(6001));
+    tick(6200);
+    s.receive(fresh,6201);
+    CHECK(count==6 && s.hasCurrent() && !s.readPending());
+    checkPanel(s,fresh);
+    CHECK(s.requestCurrent(6210));
+    s.tick(6500,noOutput,{},[](BufferMode){return false;});
+    CHECK(s.readStatus()==PatchRead::failed);
+    s.enableAutoRead(false,6501);
+    s.receive(ProgramChange{0xc0,12},6502);
+    tick(6900);
+    CHECK(count==6 && !s.readPending());
+    s.enableAutoRead(true,6901);
+    tick(7100);
+    CHECK(count==7 && s.importSingles(old)==1 && s.previewing());
+    s.receive(fresh,7101);
+    CHECK(s.previewing() && s.activeSingle()->name=="Old sound" && !s.requestCurrent(7110));
+    s.receive(ProgramChange{0xc0,19},7200);
+    tick(7400);
+    CHECK(count==8);
+    s.loss(1,7410);
+    s.receive(old,7420);
+    tick(7600);
+    CHECK(!s.activeSingle() && !s.readPending() && count==8);
+    s.receive(ProgramChange{0xc0,7},7650);
+    tick(7900);
+    s.configure({},false,true,true,7901);
+    s.enableAutoRead(true,7902);
+    s.receive(old,7903);
+    CHECK(!s.activeSingle());
+    tick(8100);
+    s.receive(fresh,8110);
+    CHECK(count==10 && s.activeSingle()->name=="New sound");
+    for (int i=0;i<4;++i) {
+        s.configure({i==0,i==1 ? 17 : 1,2,i==0 ? 2 : 3},i==2,i!=3,true,8200);
+        s.enableAutoRead(true,8201);
+        CHECK(!s.autoReading() && !s.requestCurrent(8202));
+        tick(8800);
+        CHECK(count==10);
     }
 }
 
@@ -731,6 +985,8 @@ int main(int argc, char** argv) {
         testLocalControls();
         testHardwareQueue();
         testRouting();
+        testCurrentReads();
+        testMulti();
         testPatchSelection();
         testSnapshots();
         testTransfersAndLoss();

@@ -6,7 +6,7 @@ import json
 def generate(root, indices, output, bindings):
     directory = root / 'research'
     catalog = json.loads((directory / 'factory_names.json').read_text(encoding='utf-8'))
-    if len(catalog) != 1024 or not all(isinstance(v, str) and 0 < len(v) <= 64 for v in catalog):
+    if len(catalog) != 1024 or not all(isinstance(v, str) and 0 < len(v.strip()) and len(v) <= 64 for v in catalog):
         raise ValueError("Incomplete Summit factory title index")
     quote = lambda s: json.dumps(s, ensure_ascii=False)
     output.with_name('Factory.inc').write_text(',\n'.join(map(quote, catalog)) + '\n', encoding='utf-8')

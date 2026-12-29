@@ -1,5 +1,6 @@
 #include "Devices.h"
 #include "Capture.h"
+#include "Patch.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -141,6 +142,22 @@ void Devices::close() {
     input.reset();
     output.reset();
     queue->clear();
+}
+
+bool Devices::summitPair() const {
+    const auto named=[](const Endpoints& endpoints,const juce::String& id) {
+        return std::any_of(endpoints.begin(),endpoints.end(),[&](const auto& port) {
+            return port.identifier==id && port.name.containsWholeWordIgnoreCase("Summit");
+        });
+    };
+    return named(inputs,inputId) && named(outputs,outputId);
+}
+
+bool Devices::readCurrent(BufferMode mode) {
+    if (!input || !output || portsChanged || queue->dropped.load()) return false;
+    const auto request=currentRequest(mode);
+    output->sendMessageNow(juce::MidiMessage(request.data(),int(request.size()),0.0));
+    return true;
 }
 
 bool Devices::send(const std::array<std::uint8_t, 3>& cc) {

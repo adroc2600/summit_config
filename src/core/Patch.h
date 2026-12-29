@@ -18,6 +18,13 @@ struct MenuField {
 
 std::string_view matrixLabel(const MenuField&, int code);
 
+// The only SysEx operations the adapter can send. See MIDI_PROTOCOL.md.
+enum class BufferMode { single, multi };
+constexpr std::array<Byte,15> currentRequest(BufferMode mode) {
+    return {0xf0,0x00,0x20,0x29,0x01,0x11,0x01,0x33,
+            Byte(mode==BufferMode::multi ? 0x42 : 0x40),0,0,0,0,0,0xf7};
+}
+
 struct SinglePatch {
     static constexpr size_t size = 527;
     std::optional<PatchSlot> slot;
@@ -25,5 +32,14 @@ struct SinglePatch {
     Bytes original;
     static std::optional<SinglePatch> parse(std::span<const Byte>);
     std::optional<int> read(int payload, bool pair = false) const;
+};
+
+struct MultiPatch {
+    static constexpr size_t size = 1039;
+    std::string name;
+    std::array<std::string,2> partNames;
+    Bytes original;
+    static std::optional<MultiPatch> parse(std::span<const Byte>);
+    std::optional<int> read(bool partB, int payload, bool pair = false) const;
 };
 } // namespace summit

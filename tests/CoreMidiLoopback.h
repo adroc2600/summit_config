@@ -3,6 +3,7 @@
 #include "Session.h"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <iostream>
 
 namespace summit {
@@ -12,7 +13,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     const juce::String tag = "SSCheck" + juce::Uuid().toString().substring(0,10);
     std::atomic<bool> arrived{false};
     std::atomic<int> patchBytes{0};
-    bool switching = false;
+    bool switching = false, sentFixture = false;
     std::unique_ptr<juce::MidiInput> receiver;
     std::unique_ptr<juce::MidiOutput> sender;
     Devices devices;
@@ -23,9 +24,11 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         if (msg.isController() && msg.getChannel() == 1 && msg.getControllerNumber() == 79
             && msg.getControllerValue() == 42) { arrived = true; return; }
         const int count=patchBytes.load();
-        static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17};
+        static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7};
         const auto size=msg.getRawDataSize();
-        if (count<0 || count+size>8 || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
+        if (count<0 || count+size>int(std::size(expected)) || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
             patchBytes=-1;
         else patchBytes=count+size;
     }
@@ -58,18 +61,59 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 sender->sendMessageNow(juce::MidiMessage(cc.data(),int(cc.size())));
             started = true;
         }
-        while (auto event=devices.pop()) session.receive(event->bytes,event->time);
+        while (auto event=devices.pop()) {
+            if (event->partial) session.partial(event->partial,event->time);
+            else session.receive(event->bytes,event->time);
+        }
+        using namespace std::chrono;
+        const auto now=duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
         if (!switching && arrived && session.get(Part::single,findParameter("fm_osc3_1_manual_amount")).live == 33) {
+            session.enableAutoRead(true,now);
             session.enablePatches(true);
-            switching=session.requestPatch({3,17},attempts*40);
+            switching=session.requestPatch({3,17},now);
             if (!switching) return finish(false,"Could not queue patch");
         }
         if (!switching) return;
-        session.tick(attempts*40,[this](const CC& cc){return devices.send(cc);},
-                     [this](const ProgramChange& pc){return devices.sendProgram(pc);});
-        if (patchBytes<0) return finish(false,"Unexpected bank or program data");
-        if (patchBytes==8 && session.sentSlot==PatchSlot{3,17})
-            finish(true,"CoreMIDI loopback passed for parameters and patch C017 on temporary virtual ports");
+        session.tick(now,[this](const CC& cc){return devices.send(cc);},
+                     [this](const ProgramChange& pc){return devices.sendProgram(pc);},
+                     [this](BufferMode mode){return devices.readCurrent(mode);});
+        if (patchBytes<0) return finish(false,"Unexpected bank, program or read request data");
+        const bool multi=session.routing.multi;
+        if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
+                             (multi && patchBytes==38))) {
+            // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
+            Bytes response(multi ? 1039 : 527);
+            constexpr Byte header[]{0xf0,0,0x20,0x29,1,0x11,1,0x33};
+            std::copy(std::begin(header),std::end(header),response.begin());
+            constexpr std::string_view name="Virtual sound   ";
+            std::copy(name.begin(),name.end(),response.begin()+16);
+            response[144]=82;
+            response[160]=61;
+            if (multi) {
+                response[8]=2;
+                std::copy(name.begin(),name.end(),response.begin()+411);
+                std::copy(name.begin(),name.end(),response.begin()+528);
+                response[672]=33;
+            }
+            response.back()=0xf7;
+            sender->sendMessageNow(juce::MidiMessage(response.data(),int(response.size())));
+            sentFixture=true;
+        }
+        if (!sentFixture || !session.hasCurrent()) return;
+        const int attack=findParameter("amp_envelope_attack");
+        if (!multi) {
+            if (!session.activeSingle() || session.activeSingle()->name!="Virtual sound" ||
+                session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
+                session.get(Part::single,attack).value()!=61)
+                return finish(false,"Invalid Single readback");
+            session.configure({true,1,2,3},false,true,true,now);
+            sentFixture=false;
+            session.enableAutoRead(true,now);
+        } else {
+            finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
+                   session.get(Part::b,attack).value()==33,
+                   "CoreMIDI loopback checked parameters, C017 and both current patch requests and responses");
+        }
     }
 public:
     CoreMidiLoopback() {

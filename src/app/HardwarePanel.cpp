@@ -128,7 +128,7 @@ void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focu
             auto a=angle(*current);
             line(a,1.4f,metal,1.85f,black);
             line(a,metal,radius,2.4f,ink);
-        } else print(g,x,y,"?",12,11,Justification::centred,black);
+        } else if (c.shape==Shape::volume) print(g,x,y,"HW",9,18,Justification::centred,black);
         if (state->modified()) {
             Path arc;
             arc.addCentredArc(x,y,tick-2,tick-2,0,angle(*state->reference),angle(*current),true);
@@ -449,7 +449,7 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
     std::array<String,4> next {
         title,
         program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
-        str(p.label), String(s.fromPatch()?"Backup ":p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
+        str(p.label), String(s.fromPatch()?"Patch ":p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
             + (s.pending ? "  Edit "+value : "  Ref "+valueText(p,s.reference))
     };
     static const int ids[2][4]{

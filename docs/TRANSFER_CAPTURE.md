@@ -1,6 +1,6 @@
 # Capture a Summit patch without writing to memory
 
-Use a patch you own and can freely share. Protect any unsaved work before changing sounds. Avoid Save, Initialise, preview, bank restore, firmware updates and sending files back to the instrument. Keep Summit Studio MIDI output disabled during capture.
+Use a patch you own and can freely share. Protect any unsaved work before changing sounds. Avoid Save, Initialise, preview, bank restore, firmware updates and sending files back to the instrument. Clear **Auto-read patches on USB** in Settings before switching to USB MIDI. Keep parameter output and patch switching disabled during capture.
 
 ## Prepare one session
 

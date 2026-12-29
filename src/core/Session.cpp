@@ -61,7 +61,10 @@ void Session::invalidate() {
     selection.reset();
     allowPatches = false;
     sentAt = -1;
+    // Retain only the in-flight deadline so a late untagged reply is discarded.
+    readState=PatchRead::idle;
     current.reset();
+    multi.reset();
     preview=false;
     patchName.clear();
     ++contextId;
@@ -72,6 +75,7 @@ void Session::invalidate() {
 
 void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
     invalidate();
+    autoRead=false;
     capture.reset();
     singles.clear();
     ++backupRevision;
@@ -161,36 +165,50 @@ const SinglePatch* Session::activeSingle() const {
     return slot ? savedSingle(*slot) : nullptr;
 }
 
-void Session::useSnapshot(bool refreshed) {
-    const auto* patch=activeSingle();
-    if (!patch) return;
-    // LFO 3 and 4 have separate free rates but share one panel control.
-    for (const auto& field:menuFields) {
-        if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
-        auto& rate=(field.field=="L4Rate")==fourth ? states[int(Part::single)][findParameter("local_global_rate")]
-                                                  : otherRate[int(Part::single)];
-        rate.snapshot=patch->read(field.payload);
-        if (patch->slot) rate.stored=rate.snapshot;
-    }
-    for (const auto& field:snapshotFields) {
-        auto& s=states[int(Part::single)][field.parameter];
-        auto value=patch->read(field.payload,field.pair);
-        if (value && !registry[field.parameter].accepts(*value)) value.reset();
+std::optional<int> Session::patchValue(Part part, int payload, bool pair) const {
+    if (part==Part::single) {
+        if (auto* patch=activeSingle()) return patch->read(payload,pair);
+    } else if (multi) return multi->read(part==Part::b,payload,pair);
+    return {};
+}
+
+void Session::useSnapshot(TimeMs replaceBefore) {
+    const auto* single=activeSingle();
+    if (!single && !multi) return;
+    const bool stored=single && single->slot;
+    auto merge=[&](State& s,std::optional<int> value) {
         s.snapshot=value;
-        if (patch->slot) s.stored=value;
-        // Preserve explicit baselines, in-flight edits and local overrides.
-        if (refreshed && !s.pending) s.live.reset();
+        if (stored) s.stored=value;
+        // Keep explicit references, newer MIDI, in-flight edits and local overrides.
+        if (hasCurrent() && !s.reference) s.reference=value;
+        if (s.lastObservation<replaceBefore && !s.pending) s.live.reset();
+    };
+    for (const auto part:{Part::single,Part::a,Part::b}) {
+        if (!routing.channel(part)) continue;
+        auto& controls=states[int(part)];
+        // Each part has two free rates sharing one panel control.
+        for (const auto& field:menuFields) {
+            if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
+            auto& rate=(field.field=="L4Rate")==fourth ? controls[findParameter("local_global_rate")]
+                                                      : otherRate[int(part)];
+            merge(rate,patchValue(part,field.payload));
+        }
+        for (const auto& field:snapshotFields) {
+            auto value=patchValue(part,field.payload,field.pair);
+            if (value && !registry[field.parameter].accepts(*value)) value.reset();
+            merge(controls[field.parameter],value);
+        }
     }
 }
 
-void Session::acceptSingle(SinglePatch patch) {
+void Session::acceptSingle(SinglePatch patch, TimeMs replaceBefore) {
     if (patch.slot) {
         const auto slot=*patch.slot;
         singles.insert_or_assign((slot.bank-1)*128+slot.number,std::move(patch));
-        if (slot==displayedSlot() && !current) useSnapshot(false);
+        if (slot==displayedSlot() && !current) useSnapshot();
     } else {
         current=std::move(patch);
-        useSnapshot(true);
+        useSnapshot(replaceBefore);
     }
     ++backupRevision;
 }
@@ -222,6 +240,18 @@ int Session::importSingles(std::span<const Byte> bytes) {
     return int(decoded.size());
 }
 
+bool Session::importMulti(std::span<const Byte> bytes) {
+    if (simulated || !routing.multi || !routing.valid() || selection) return false;
+    auto patch=MultiPatch::parse(bytes);
+    if (!patch) return false;
+    invalidate();
+    preview=true;
+    multi=std::move(patch);
+    useSnapshot();
+    ++backupRevision;
+    return true;
+}
+
 bool Session::linkPreview(PatchSlot slot) {
     if (!preview || !current || !slot.valid() || selection || simulated || routing.multi) return false;
     auto copy=*current;
@@ -248,8 +278,7 @@ const State* Session::menuState(Part part, const MenuField& field) const {
 std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
     if (!routing.channel(part)) return {};
     if (auto s=menuState(part,field)) return s->value();
-    const auto* patch=activeSingle();
-    return patch ? patch->read(field.payload) : std::nullopt;
+    return patchValue(part,field.payload);
 }
 
 void Session::partial(int count, TimeMs now) {
@@ -274,17 +303,8 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     auto decoded = decoder.decode(bytes, now);
     if (!bytes.empty() && bytes[0] == 0xf0) {
         lastPartial = -1;
-        if (decoded.type == Event::sysex) {
-            capture.receive(bytes);
-            if (!simulated && !routing.multi && routing.valid() && !selection) {
-                if (auto backup=SinglePatch::parse(bytes)) {
-                    if (!backup->slot && preview) invalidate();
-                    const bool stored=backup->slot.has_value();
-                    acceptSingle(std::move(*backup));
-                    decoded.text=stored ? "Summit Single / bank backup" : "Summit Single / current buffer";
-                }
-            }
-        } else capture.invalidateLatest();
+        if (decoded.type==Event::sysex) receiveDump(bytes,now,decoded);
+        else capture.invalidateLatest();
     }
     // An intervening selection on Global could retarget the pending Program Change.
     if (selection && decoded.type == Event::bank && decoded.channel == selection->channel
@@ -303,8 +323,9 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             if (decoded.channel == routing.global && routing.valid()) {
                 allowPatches = browsing;
                 if (decoded.bank) observedSlot = PatchSlot{decoded.bank,decoded.value};
-                useSnapshot(false);
+                useSnapshot();
             }
+            if (autoRead) requestCurrent(now);
         }
         decoded.text += " / context cleared";
     } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn) && decoded.index>=0) {
@@ -327,6 +348,85 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         }
     }
     record({now, "IN", decoded.channel, Bytes(bytes.begin(), bytes.end()), decoded.text});
+}
+
+// Current replies carry no request ID or slot. Coalesce rapid program changes,
+// then wait for the previous reply to drain or expire before sending another read.
+static constexpr TimeMs settleMs=180, readTimeoutMs=1800;
+
+void Session::enableAutoRead(bool on, TimeMs now) {
+    autoRead=on && !simulated && connected && routing.valid();
+    if (!autoRead) readState=PatchRead::idle;
+    else if (!hasCurrent()) requestCurrent(now);
+}
+
+bool Session::requestCurrent(TimeMs now) {
+    if (simulated || !connected || !routing.valid() || preview || selection || readPending())
+        return false;
+    readState=PatchRead::settling;
+    readDue=now+settleMs;
+    return true;
+}
+
+void Session::tickRead(TimeMs now, const ReadCurrent& read) {
+    if (inFlight) {
+        if (now-inFlight->sent<readTimeoutMs) return;
+        inFlight.reset();
+        if (readState==PatchRead::waiting) {
+            readState=PatchRead::timedOut;
+            record({now,"WARN",0,{},"No valid current patch received / check USB ports and mode"});
+        }
+    }
+    if (readState!=PatchRead::settling || now<readDue || lastPartial>=0 || !outgoing.empty()) return;
+    const auto mode=routing.multi ? BufferMode::multi : BufferMode::single;
+    if (simulated || !connected || !routing.valid() || preview || selection || !read || !read(mode)) {
+        readState=PatchRead::failed;
+        record({now,"WARN",0,{},"Current patch read unavailable"});
+        return;
+    }
+    inFlight=ReadInFlight{now,mode};
+    readState=PatchRead::waiting;
+    const auto request=currentRequest(mode);
+    record({now,"OUT",0,Bytes(request.begin(),request.end()),
+            routing.multi ? "Read current Summit Multi" : "Read current Summit Single"});
+}
+
+void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& decoded) {
+    auto single=SinglePatch::parse(bytes);
+    auto both=MultiPatch::parse(bytes);
+    const bool stored=single && single->slot;
+    TimeMs replaceBefore=now;
+    if (inFlight && (inFlight->mode==BufferMode::multi ? bool(both) : single && !stored)) {
+        if (now<inFlight->sent) {
+            decoded.text="Current patch predates request / ignored";
+            return;
+        }
+        replaceBefore=inFlight->sent;
+        inFlight.reset();
+        if (readState!=PatchRead::waiting || selection || preview || now-replaceBefore>=readTimeoutMs) {
+            if (readState==PatchRead::waiting) readState=PatchRead::timedOut;
+            decoded.text="Retired patch reply / ignored";
+            return;
+        }
+        // Requested responses stay separate from manual comparison frames.
+        readState=PatchRead::idle;
+    } else {
+        capture.receive(bytes);
+    }
+    if (simulated || !routing.valid() || selection || (routing.multi ? !both : !single)) return;
+    if (!stored) {
+        if (preview) invalidate();
+        readState=PatchRead::idle;
+    }
+    if (both) {
+        multi=std::move(both);
+        useSnapshot(replaceBefore);
+        ++backupRevision;
+        decoded.text="Summit Multi / current buffer";
+    } else {
+        acceptSingle(std::move(*single),replaceBefore);
+        decoded.text=stored ? "Summit Single / bank backup" : "Summit Single / current buffer";
+    }
 }
 
 void Session::enablePatches(bool on) {
@@ -372,18 +472,20 @@ void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sen
     if (!sendProgram(pc)) return abort();
     invalidate();
     sentSlot = job.slot;
-    useSnapshot(false);
+    useSnapshot();
+    if (autoRead) requestCurrent(now);
     sentAt = now;
     allowPatches = true;
     record({now, "OUT", ch, Bytes(pc.begin(),pc.end()), "Program " + job.slot.code() + " / unconfirmed"});
 }
 
-void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram) {
+void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram, const ReadCurrent& read) {
     if (selection) return dispatchPatch(now,send,sendProgram);
     if (lastPartial >= 0 && now - lastPartial > 2000) {
         lastPartial = -1;
         record({now, "WARN", 0, {}, "Incomplete SysEx / timeout"});
     }
+    tickRead(now,read);
     if (!armed || !connected) return;
     while (!replies.empty() && replies.front().time <= now) {
         const auto reply = replies.front();
@@ -431,17 +533,24 @@ void Session::simulateMove(Part part, int id, int raw, TimeMs now) {
     applySimulation({part, id, raw, now}, true, now);
 }
 
+std::string Session::simulatedName(PatchSlot slot) {
+    if (!slot.valid()) return {};
+    const auto [bank,number]=slot;
+    static constexpr const char* colours[] = {"Amber", "Silver", "Indigo", "Copper", "Glass", "Neon", "Velvet", "Polar"};
+    static constexpr const char* sounds[] = {"Horizon", "Drift", "Mist", "Cloud", "Rain", "Tide", "Sky", "Light",
+                                             "Echo", "Bloom", "Dawn", "Waves", "Glow", "Frost", "Dust", "Haze"};
+    auto name = std::string(colours[number % 8]) + " " + sounds[number / 8];
+    if (bank > 1) name += " " + std::string(1, "ABCD"[bank-1]);
+    return name;
+}
+
 void Session::simulatePatch(int number, TimeMs now, int bank) {
     if (!simulated || !connected || !routing.valid() || !PatchSlot{bank,number}.valid()) return;
     receive(CC{Byte(0xb0 + routing.global - 1), 0, 0},now);
     receive(CC{Byte(0xb0 + routing.global - 1), 32, Byte(bank)},now);
     receive(ProgramChange{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
     enable(true);
-    static constexpr const char* colours[] = {"Amber", "Silver", "Indigo", "Copper", "Glass", "Neon", "Velvet", "Polar"};
-    static constexpr const char* sounds[] = {"Horizon", "Drift", "Mist", "Cloud", "Rain", "Tide", "Sky", "Light",
-                                             "Echo", "Bloom", "Dawn", "Waves", "Glow", "Frost", "Dust", "Haze"};
-    patchName = std::string(colours[number % 8]) + " " + sounds[number / 8];
-    if (bank > 1) patchName += " " + std::string(1, "ABCD"[bank-1]);
+    patchName = simulatedName({bank,number});
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
         int seed = (number + 128 * (bank - 1)) * 13 + (part == Part::b ? 31 : 0);

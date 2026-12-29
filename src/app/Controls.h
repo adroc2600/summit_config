@@ -150,7 +150,7 @@ public:
             base += str("     Δ ") + (d > 0 ? "+" : "") + String(d);
         }
         label(g, ref, base, 13, s.modified() ? orange : soft, false, Justification::centred);
-        String v = (s.fromPatch() ? "Backup  " : "") + valueText(p, s.value());
+        String v = (s.fromPatch() ? "Patch  " : "") + valueText(p, s.value());
         if (s.pending) v += str(" → ") + valueText(p, s.pending);
         label(g, value, v, 21, s.pending ? orange : s.restored ? mint : textColour, true, Justification::centred);
         if (p.control == Control::fader) drawFader(g, r);
@@ -188,7 +188,7 @@ private:
         g.fillRoundedRectangle(track, 15);
         g.setColour(s.value() ? color : edge);
         if (s.value()) g.fillEllipse(track.getX() + (*s.value() ? 37.f : 3.f), track.getY()+3.f, 24.f, 24.f);
-        else label(g, r, "?", 16, soft, false, Justification::centred);
+        else label(g, r, str("—"), 16, soft, false, Justification::centred);
     }
     void drawKnob(Graphics& g, Rect r) {
         const auto centre = r.toFloat().getCentre();
@@ -222,7 +222,7 @@ private:
         g.setColour(Colour(0xff525a66));
         g.drawEllipse(knob, 1);
         if (s.value()) mark(theta(*s.value()), 0.26f, 0.64f, textColour, 3);
-        else label(g, r, "?", 17, soft, false, Justification::centred);
+        else label(g, r, p.id=="local_master" ? "HW" : str("—"), 17, soft, false, Justification::centred);
     }
     void drawFader(Graphics& g, Rect r) {
         const int cx = r.getCentreX();
@@ -244,7 +244,7 @@ private:
             g.fillRoundedRectangle(float(cx-19), float(y-8), 38, 16, 3);
             g.setColour(textColour);
             g.fillRect(cx-16, y-1, 32, 2);
-        } else label(g, r, "?", 16, soft, false, Justification::centred);
+        } else label(g, r, str("—"), 16, soft, false, Justification::centred);
         if (s.reference) { g.setColour(purple); g.fillRect(cx-31, pos(*s.reference)-1, 15, 3); }
         if (s.physical) { g.setColour(blue); g.fillRect(cx+19, pos(*s.physical)-1, 12, 3); }
         if (s.pending) { g.setColour(orange); g.fillRect(cx-18, pos(*s.pending)-1, 36, 2); }

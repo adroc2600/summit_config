@@ -59,11 +59,14 @@ class MenuBrowser final : public Component, private ListBoxModel {
                 if (f.field=="Number") return {String(slot->number).paddedLeft('0',3),origin};
             }
         }
+        if (const auto* patch=session.activeMulti(); patch && f.menu=="Multi" && f.field=="Name"
+            && (f.group=="Part A selection" || f.group=="Part B selection"))
+            return {str(patch->partNames[f.group=="Part B selection"]),origin};
         const auto value=session.menuValue(part,f);
         if (!value) return {str("—"),f.kind=="manual" || f.kind=="action" ? "Hardware" : "No data"};
         const auto* state=session.menuState(part,f);
         String source=session.simulated ? "Sim" : state && state->live ? "MIDI" :
-                      state && state->local ? "Local" : "Backup";
+                      state && state->local ? "Local" : session.hasCurrent() ? "Summit" : "Backup";
         auto text=String(*value-f.bias);
         if ((f.menu=="Mod" || f.menu=="FX Mod") && f.field!="Depth") {
             const auto name=matrixLabel(f,*value);
@@ -83,7 +86,7 @@ class MenuBrowser final : public Component, private ListBoxModel {
         col(w*21/100,group,soft);
         col(w*18/100,item?str(item->field):"FIELD",textColour,true);
         col(w*16/100,text,item ? mint : soft,true);
-        col(w*13/100,source,source=="Backup" ? blue : soft);
+        col(w*13/100,source,(source=="Backup" || source=="Summit") ? blue : soft);
         col(w*13/100,item?(item->initial.empty()?str("—"):str(item->initial)):"GUIDE INIT",purple);
         col(r.getWidth(),item?str(item->options):"RANGE / OPTIONS",soft);
     }
