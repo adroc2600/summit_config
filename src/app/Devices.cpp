@@ -137,6 +137,10 @@ void Devices::updateConnections() {
 void Devices::close() {
     if (playing) sendNote({playing->channel,playing->number,0});
     playing.reset();
+    for (auto& item:gestures) if (item) {
+        perform({item->kind,item->channel,item->neutral()});
+        item.reset();
+    }
     notifications.reset();
     portsChanged = false;
     if (input)
@@ -168,6 +172,20 @@ bool Devices::send(const std::array<std::uint8_t, 3>& cc) {
         return false;
     output->sendMessageNow(juce::MidiMessage(cc.data(), 3, 0.0));
     return true; // JUCE submission only. No delivery acknowledgement.
+}
+
+bool Devices::perform(Performance event) {
+    if (!output || !event.valid()) return false;
+    auto& active=gestures[int(event.kind)];
+    if (active && active->channel!=event.channel) return false;
+    const bool reset=event.value==event.neutral();
+    if ((!reset || !active) && (!input || portsChanged || queue->dropped.load())) return false;
+    const auto data=event.bytes();
+    if (data[0]<0x80) return false;
+    output->sendMessageNow(juce::MidiMessage(data.data(),3,0.0));
+    if (reset) active.reset();
+    else active=event;
+    return true;
 }
 
 bool Devices::sendNote(Note note) {

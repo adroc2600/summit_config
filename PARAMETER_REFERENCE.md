@@ -32,6 +32,30 @@ These are part sound parameters, routed via Global in Single and directly via A 
 
 The CC and non-FM NRPN ranges are from the MIDI implementation table in the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The [firmware addendum, p. 15](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) documents the FM fix. The app conservatively requires confirmation of 2.1 or later for those three sends. This threshold is a software guard. The app cannot discover the installed version.
 
+## Additional panel mappings
+
+The [Summit appendix MIDI table](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) is the address reference for these 35 mappings. Numbers in the address column are decimal. Each NRPN uses a fresh CC 99, 98 and 6 sequence.
+
+| Control | Address | Raw range |
+|---|---|---|
+| Voice mode and keyboard octave | NRPN 0/2 and 0/6 | 0–4 and 61–67 |
+| Oscillator 1, 2 and 3 range | CC 3, 37, 65 | 63–66 |
+| Oscillator 1, 2 and 3 wave | NRPN 0/14, 0/23, 0/32 | 0–4 |
+| Oscillator 1, 2 and 3 Shape source | NRPN 0/16, 0/25, 0/34 | 0–2 |
+| Filter slope, shape and envelope | NRPN 0/45, 0/46, 0/47 | 0–1, 0–2 and 0–1. Dual stays read-only |
+| Mod Envelope Select | NRPN 0/59 | 0–1 |
+| Mod 1 ADSR | CC 90, 91, 92, 93 | 0–127 |
+| Mod 2 ADSR | CC 94, 95, 117, 103 | 0–127 |
+| LFO 1 and 2 range | NRPN 0/68 and CC 83 | 0–2 |
+| LFO 1 and 2 wave | NRPN 0/69 and 0/78 | 0–3 |
+| FX bypass and Delay sync | NRPN 0/88 and 0/93 | 0–1 |
+| Reverb type | NRPN 0/101 | 0–2 |
+| Arp On and Key Latch | NRPN 0/121 and 0/122 | 0–1 |
+| Mod matrix selection | NRPN 0/125 | 0–15 displayed as 1–16 |
+| Animate 1 and 2 Hold | CC 114 and 115 | 0–1 |
+
+The wheel and key messages are separate [performance gestures](MIDI_PROTOCOL.md). Their ranges are independent of the 68 registered sound and panel controls.
+
 ## Local controls
 
 The 23 [local positions](research/local_controls.csv) store session edits per part. They have no MIDI addresses. Oscillator coarse, fine and LFO 2 depth, mixer input levels, filter frequency and LFO 1 depth, and LFO 1/2 rates await verified paired-CC packing. Tempo uses BPM. Arp octave and type show numeric positions only. Master volume and the shared LFO 3/4 rate use local percentages. They cannot affect audio. The menu Value encoder edits the selected control.

@@ -13,6 +13,15 @@ using CC = std::array<Byte, 3>;
 using ProgramChange = std::array<Byte, 2>;
 using TimeMs = std::int64_t;
 
+enum class Gesture { pitch, modulation, animate1, animate2 };
+struct Performance {
+    Gesture kind;
+    int channel, value;
+    int neutral() const { return kind==Gesture::pitch ? 8192 : 0; }
+    bool valid() const;
+    CC bytes() const;
+};
+
 struct Note {
     int channel, number, velocity; // velocity zero releases the key
     bool valid() const { return channel>=1 && channel<=16 && number>=0 && number<128 && velocity>=0 && velocity<128; }
@@ -30,7 +39,7 @@ struct PatchSlot {
 };
 
 enum class Kind { none, cc, pair, nrpn };
-enum class Control { none, knob, fader, toggle };
+enum class Control { none, knob, fader, toggle, panel };
 
 struct Parameter {
     std::string_view id, section, name, range, publishedDefault, verification, source, caveat;
@@ -52,7 +61,7 @@ bool writable(int index);
 std::vector<CC> encode(int index, int channel, int raw);
 std::string hex(std::span<const Byte> bytes);
 
-enum class Event { invalid, other, note, cc, selector, nrpn, pair, bank, program, sysex, reset };
+enum class Event { invalid, other, note, pitch, modulation, cc, selector, nrpn, pair, bank, program, sysex, reset };
 
 struct Decoded {
     Event type = Event::invalid;

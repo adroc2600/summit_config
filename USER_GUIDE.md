@@ -1,4 +1,4 @@
-# Using Summit Studio 0.5
+# Using Summit Studio 0.6
 
 ## Front panel
 
@@ -10,9 +10,25 @@ Click the patch title or the on-screen OLED to enter a local name of up to 20 ch
 
 Drag any knob vertically, or drag the Value encoder beside the OLED to adjust the selection. Cyan numbers identify MIDI-capable knobs. Purple numbers show local settings that cannot transmit. Orange numbers show pending edits while the inspector retains the last observation. A dash means unknown. In USB mode, blue numbers come from the current Single or Multi reply or a matching backup. New MIDI observations and local edits take priority. Enable output only after checking your route. See the [control list](PARAMETER_REFERENCE.md).
 
-Hover over a button for its setting or click it to inspect the four-line display. Orange lamps show choices such as Voice Mode, oscillator range, waveform, LFO type and range, filter shape, effects and envelope loops. In Multi the A and B pads choose the editor target. The source lamps follow the patch where available. The app’s Shape and FM knobs still edit Manual depth and the filter depth knob edits Amp Env. Click Source to check the assignment. The wheels and active voice lights are visual references.
+Hover to inspect a button. In Simulator, or when **Settings → Enable parameter output** is checked on USB, clicking a supported button changes its setting. Check the port and selected part first. Parameter output switches off after a patch change. Hold **Compare** to view the reference positions on the panel. Release it to return. This is a visual comparison. Orange lamps show choices such as Voice Mode, oscillator range, waveform, LFO type and range, filter shape, effects and envelope loops. In Multi the A and B pads choose the editor target. The source lamps follow the patch where available. The app’s Shape and FM knobs still edit Manual depth and the filter depth knob edits Amp Env. Click Source to check the assignment. Active voice allocation is unavailable.
 
-**Animate** pads turn cyan if a nonzero modulation route uses them. An observed Hold of 1 lights the pad orange. Click a pad to inspect its assignment count, Hold, attack and release. A dash means that reading has not arrived. To see each destination, open **Mod Map** and search for **Animate 1** or **Animate 2**.
+## Shapes
+
+Open **Shapes** to keep the top panel above the graphs. Use **Front Panel** to return to the keyboard. In Multi, select A or B to inspect the two sounds separately.
+
+- **Filter response** follows Frequency, Resonance, Shape and Slope. Drag horizontally in the graph for local cutoff or Shift-drag vertically to adjust resonance. The orange marker tracks cutoff or band centre on a relative 0–255 scale. The blue region shows the portion of that range above −3 dB. For band-pass the threshold is 3 dB below the model peak. The graph models the filter from the settings. It cannot measure audio, predict self-oscillation or report calibrated Hz.
+- **Amp Env, Mod Env 1 and Mod Env 2** show attack, decay, sustain and release, with delay and hold when available. Drag the sliders above the graphs. Select 1 or 2 below Mod Envelopes to change the active slider bank. The horizontal axis illustrates relative times.
+- **LFO 1–4** show the waveform and rate or sync code. Shape and cycle density are previews. The sample-and-hold pattern is a fixed example. Unknown settings show a dash. There is no stream of instantaneous LFO or envelope values.
+
+The app Frequency knob remains a local preview. Complete incoming frequency pairs on the expected grid can move the knob and graph. If your firmware sends a different encoding, use **Read patch** after changing the sound and reload the patch to clear local overrides.
+
+## Animate and wheels
+
+**Animate 1** and **Animate 2** turn cyan when a nonzero modulation route uses the pad. Press a pad to send its Hold value of 1. Release to send 0. For one-handed playing, turn **Hold** on first, then click either pad to latch it. Click again to release it or switch Hold off to release both. Orange indicates an active command or a received Hold value. A sent command is unconfirmed. To check whether the patch uses the pad, open **Mod Map** and search **Animate**.
+
+Drag **Pitch** up or down. It springs back to centre on release. The **Modulation** wheel retains its position. Double-click it to return to zero. Changing parts or leaving the panel releases app-owned gestures. In USB mode the wheels and pads work independently of parameter output, like the keys. Avoid touching them during passive monitoring. The optional reference tone uses a simple two-semitone bend and vibrato. Listen to the Summit to hear its actual assignments.
+
+**Local limits** — Loop, FM Source, LFO 3/4 Type and Sync, and Chorus Type offer local previews. Shape, FM and filter depth knobs retain their fixed assignments. Use the instrument for Initialise, Save, Single/Multi and Layer/Split/Dual changes. Simulator can switch its own mode and layout.
 
 ## Play the keyboard
 
@@ -78,11 +94,11 @@ Other ways to load values are available from Front Panel.
 - **Several patches.** Click **Import .syx** and open a Single bank exported from Components, or send a Single bank from the instrument's Backup page. Select a patch in that bank. The app recalls the matching backup as you switch between slots. The index lasts until the connection, routing or mode changes, or the app closes. Each entry reflects the file or backup at the time it was loaded. Reload it after saving new sounds.
 - **One file without a slot.** Click **Import .syx** and open the file. **File preview** displays the name and controls with edits disabled. To associate it with a location, choose the bank and program in the menus, then click **Link A000** or the corresponding slot. Linking stays local for the session. It sends nothing and leaves the file intact. Select the linked slot on the Summit or click **Load** to exit preview. Loading a sound can discard unsaved hardware edits.
 
-**HW** on Master Volume means it has no supported patch value. A local marker there affects only the display. The global LFO **Select** button switches the free Rate display between LFO 3 and 4. The Mod Envelopes **Select** button switches the lower four read-only sliders between envelopes 1 and 2. These selections affect only the editor. The displayed positions reflect patch settings or later observations. The app cannot read the physical position of a stationary knob or slider.
+**HW** on Master Volume means it has no supported patch value. A local marker there affects only the display. The global LFO **Select** button switches the free Rate display between LFO 3 and 4. The Mod Envelopes **Select** button switches the lower four sliders between envelopes 1 and 2. The LFO selector is local. Mod Envelope Select also sends its selection when parameter output is enabled. The displayed positions reflect patch settings or later observations. The app cannot read the physical position of a stationary knob or slider.
 
 ## Browse Summit menus
 
-Press an on-screen menu button such as **Osc**, **Env**, **LFO**, **Mod** or **FX Mod** to change the small display in place. The same four lines appear enlarged below the instrument in the normal panel view. Use **Page** to step through the pages and the three buttons at the left of the display to select a row. Mod Envelopes **Select** opens the corresponding envelope page. Press the same menu button again, click the display or press Escape to return. These read-only pages use available patch and MIDI data. The app cannot see which screen is open on the physical instrument.
+Press an on-screen menu button such as **Osc**, **Env**, **LFO**, **Mod** or **FX Mod** to change the small display in place. The same four lines appear enlarged below the instrument in the normal panel view. Use **Page** to step through the pages and the three buttons at the left of the display to select a row. Mod Envelopes **Select** opens the corresponding envelope page. Press the same menu button again, click the display or press Escape to return. Menu values use available patch and MIDI data. The **Mod** page follows observed main slot selection. With parameter output enabled, stepping through Mod slots sends the selection only. The Summit MIDI chart has no documented command for switching its OLED menu, and the app receives no live LCD image. Select the corresponding menu on the instrument to compare the two displays.
 
 For the full list click the **Menus** tab. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. Press Escape in the search box to return to the selected menu.
 

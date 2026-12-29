@@ -58,6 +58,9 @@ std::string Session::exportLog() const {
 void Session::invalidate() {
     decoder.clear();
     incomingNotes={};
+    wheels={};
+    simulatedLayout=-1;
+    localFields={};
     enable(false);
     states = {};
     otherRate={};
@@ -86,6 +89,7 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
     invalidate();
     autoRead=false;
     playing.reset();
+    gestures={};
     capture.reset();
     singles.clear();
     ++backupRevision;
@@ -166,6 +170,7 @@ bool Session::edit(Part part, int id, int raw, TimeMs now) {
         if (state.local == raw) return false;
         state.restored = state.modified() && state.reference == raw;
         state.local = raw;
+        state.lastEdit=now;
         return true;
     }
     if (state.pending == raw || (!state.pending && state.live == raw)) return false;
@@ -188,7 +193,8 @@ bool Session::restore(Part part, int id, TimeMs now) {
 
 void Session::baseline(Part part) {
     if (!connected || !routing.channel(part)) return;
-    for (int id : controlIds) {
+    for (int id=0;id<int(registry.size());++id) {
+        if (!registry[id].editable()) continue;
         auto& state = states[int(part)][id];
         if (state.value() && !state.pending) {
             state.reference = state.value();
@@ -341,6 +347,14 @@ std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
         if (fx && field.group=="Slot 1") slot={8,0,95,8};
         return slot[field.field=="sA" ? 0 : field.field=="sB" ? 1 : field.field=="Depth" ? 2 : 3];
     }
+    if (simulated && connected && field.menu=="LFO" &&
+        (field.field=="L3RateSync" || field.field=="L4RateSync"))
+        return (program.value_or(0)+int(part)+field.payload)%35;
+    if (field.menu=="LFO" && (field.field=="L3Waveform" || field.field=="L4Waveform")) {
+        const int v=panelField(part,field.payload,3);
+        if (v>=0) return v;
+        return {};
+    }
     if (auto s=menuState(part,field)) return s->value();
     if (field.menu=="Mod" && field.group=="Slot 1") {
         const auto id=findParameter(field.field=="sA" ? "mod_matrix_1_source1" :
@@ -385,6 +399,26 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     if (routing.valid() && (target || decoded.channel==routing.global)) {
         if (decoded.type==Event::note) incomingNotes[decoded.channel-1][decoded.index]=Byte(decoded.value);
         if (decoded.type==Event::cc && (bytes[1]==120 || bytes[1]==123)) incomingNotes[decoded.channel-1]={};
+    }
+    if (target && !preview) {
+        if (decoded.type==Event::pitch || decoded.type==Event::modulation)
+            observePerformance(*target,decoded.type==Event::pitch ? Gesture::pitch : Gesture::modulation,decoded.value,now,false);
+        // Display a normalized 8-bit position only on exact 14-bit grid points.
+        // Do not send these pairs or infer a missing half.
+        if (decoded.type==Event::pair && decoded.value>=0 && decoded.value%64==0) {
+            const auto key=registry[decoded.index].id;
+            const auto local=key=="filter_frequency" ? "local_filter_frequency" :
+                key=="lfo_1_rate" ? "local_lfo_1_rate" : key=="lfo_2_rate" ? "local_lfo_2_rate" : nullptr;
+            if (local) {
+                auto& state=states[int(*target)][findParameter(local)];
+                if (now>=state.lastEdit && now>=state.lastObservation) {
+                    state.local.reset();
+                    state.live=decoded.value/64;
+                    state.lastObservation=now;
+                    decoded.text+=" / normalized "+to_string(*state.live);
+                }
+            }
+        }
     }
     if (decoded.type == Event::reset || (decoded.type == Event::program &&
         (target || decoded.channel == routing.global))) {
@@ -632,12 +666,16 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
         for (int id=0;id<int(registry.size());++id) {
             const auto& p = registry[id];
             if (!p.editable()) {
-                if (p.id=="animate_1_hold" || p.id=="animate_2_hold") {
-                    states[int(part)][id].live=0;
-                    continue;
-                }
                 if (p.low>=0 && p.high>=p.low)
                     states[int(part)][id].live=p.low+(seed+id*17)%(p.high-p.low+1);
+                continue;
+            }
+            if (p.control==Control::panel) {
+                auto& state=states[int(part)][id];
+                const int value=p.id=="mod_matrix_selection" || p.id=="animate_1_hold" || p.id=="animate_2_hold" ? 0 :
+                    p.low+(seed+id*17)%(p.high-p.low+1);
+                state.live=state.stored=state.reference=value;
+                state.lastObservation=now;
                 continue;
             }
             seed = (seed * 7 + 23) % 65521;

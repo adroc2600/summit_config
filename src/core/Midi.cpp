@@ -56,6 +56,25 @@ std::string hex(std::span<const Byte> bytes) {
     return result;
 }
 
+bool Performance::valid() const {
+    if (channel<1 || channel>16 || value<0) return false;
+    switch (kind) {
+        case Gesture::pitch: return value<=16383;
+        case Gesture::modulation: return value<=127;
+        case Gesture::animate1: case Gesture::animate2: return value<=1;
+    }
+    return false;
+}
+
+CC Performance::bytes() const {
+    if (!valid()) return {};
+    if (kind==Gesture::pitch) return {Byte(0xe0+channel-1),Byte(value&127),Byte(value>>7)};
+    if (kind==Gesture::modulation) return {Byte(0xb0+channel-1),1,Byte(value)};
+    const auto id=findParameter(kind==Gesture::animate1 ? "animate_1_hold" : "animate_2_hold");
+    auto messages=encode(id,channel,value);
+    return messages.size()==1 ? messages.front() : CC{};
+}
+
 void Decoder::clear() { channels = {}; }
 
 Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
@@ -88,12 +107,17 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
         return {Event::program, ch, -1, bytes[1],
                 "Program " + (bank ? PatchSlot{bank,bytes[1]}.code() : to_string(bytes[1])), bank};
     }
+    if (kind==14) {
+        const int bend=bytes[1]+128*bytes[2];
+        return {Event::pitch,ch,-1,bend,"Pitch bend "+to_string(bend-8192)};
+    }
     if (kind != 11) {
         const char* names[] = {"Note off", "Note on", "Poly pressure", "", "", "Channel pressure", "Pitch bend"};
         return {Event::other, ch, -1, -1, names[kind - 8]};
     }
     const int cc = bytes[1], value = bytes[2];
     const auto description = "CC " + to_string(cc) + " = " + to_string(value);
+    if (cc==1) return {Event::modulation,ch,-1,value,description+" / modulation wheel"};
     if (cc == 0 || cc == 32) {
         auto& selection = context.bank;
         if (cc == 0) selection = {value, -1, now};

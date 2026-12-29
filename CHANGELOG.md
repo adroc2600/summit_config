@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · Shapes and performance controls
+
+- Add a Shapes view with the instrument above a draggable filter graph, all three envelopes and all four LFOs. Display normalized positions for compatible incoming cutoff and rate pairs.
+- Support both wheels, momentary and latched Animate pads, eight Mod envelope stages, main matrix slot selection and additional switches. Expand the allowlist to 68 MIDI mappings. The performance gestures operate independently of parameter output.
+- Add local previews for unsupported switches and a visual Compare function. Keep memory operations on the instrument. The app’s four-line display uses known readings. Remote OLED menu switching is unavailable.
+- Add curve, panel gesture and virtual port tests. Physical hardware and Windows runtime acceptance remain pending.
+
 ## 0.5.0 · Panel display, keyboard and modulation
 
 - Show button selections and source lamps from Single and Multi data. Inspect Voice Mode, LFO types, Animate assignments, envelope loops, filter and effects settings on the panel.

@@ -10,6 +10,8 @@ namespace summit {
 class NoteMonitor final : private juce::AudioIODeviceCallback {
     std::unique_ptr<juce::AudioDeviceManager> device;
     std::array<std::atomic<int>,128> levels{};
+    std::atomic<int> bend{8192}, modulation{0};
+    double lfoPhase=0,lfoStep=0;
     struct Voice { double phase=0,step=0; float gain=0; };
     std::array<Voice,128> voices{};
     float ramp=.005f;
@@ -17,6 +19,8 @@ class NoteMonitor final : private juce::AudioIODeviceCallback {
         prepare(d->getCurrentSampleRate());
     }
     void prepare(double rate) {
+        lfoPhase=0;
+        lfoStep=juce::MathConstants<double>::twoPi*5.0/rate;
         ramp=float(1.0-std::exp(-1.0/(.005*rate)));
         for (int n=0;n<128;++n)
             voices[n]={0,juce::MathConstants<double>::twoPi*440.0*std::exp2((n-69)/12.0)/rate,0};
@@ -24,6 +28,8 @@ class NoteMonitor final : private juce::AudioIODeviceCallback {
     void audioDeviceStopped() override {}
     void audioDeviceIOCallbackWithContext(const float* const*,int,float* const* out,int channels,
                                            int frames,const juce::AudioIODeviceCallbackContext&) override {
+        const auto ratio=std::exp2((bend.load(std::memory_order_relaxed)-8192)/(8192.*6.));
+        const auto depth=.015*modulation.load(std::memory_order_relaxed)/127.;
         for (int c=0;c<channels;++c) if (out[c]) std::fill_n(out[c],frames,0.f);
         for (int n=0;n<128;++n) {
             auto& v=voices[n];
@@ -32,11 +38,12 @@ class NoteMonitor final : private juce::AudioIODeviceCallback {
             for (int i=0;i<frames;++i) {
                 v.gain+=ramp*(target-v.gain);
                 const auto sample=float(std::sin(v.phase))*v.gain;
-                v.phase+=v.step;
+                v.phase+=v.step*ratio*(1.+depth*std::sin(lfoPhase+i*lfoStep));
                 if (v.phase>juce::MathConstants<double>::twoPi) v.phase-=juce::MathConstants<double>::twoPi;
                 for (int c=0;c<channels;++c) if (out[c]) out[c][i]+=sample;
             }
         }
+        lfoPhase=std::fmod(lfoPhase+frames*lfoStep,juce::MathConstants<double>::twoPi);
         for (int c=0;c<channels;++c) if (out[c])
             for (int i=0;i<frames;++i) out[c][i]=juce::jlimit(-.4f,.4f,out[c][i]);
     }
@@ -63,7 +70,9 @@ public:
         device.reset();
         for (auto& level:levels) level=0;
     }
-    juce::String update(const Session::Keys& notes) {
+    juce::String update(const Session::Keys& notes,PerformanceState wheels) {
+        bend.store(wheels.pitch,std::memory_order_relaxed);
+        modulation.store(wheels.modulation,std::memory_order_relaxed);
         if (!device) {
             if (std::none_of(notes.begin(),notes.end(),[](Byte b){return b!=0;})) return {};
             device=std::make_unique<juce::AudioDeviceManager>();

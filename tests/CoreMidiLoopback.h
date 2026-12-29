@@ -12,7 +12,7 @@ namespace summit {
 class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallback {
     const juce::String tag = "SSCheck" + juce::Uuid().toString().substring(0,10);
     std::atomic<bool> arrived{false};
-    std::atomic<int> patchBytes{0}, noteStage{0};
+    std::atomic<int> patchBytes{0}, noteStage{0}, performanceStage{0};
     bool switching = false, sentFixture = false;
     std::unique_ptr<juce::MidiInput> receiver;
     std::unique_ptr<juce::MidiOutput> sender;
@@ -23,6 +23,16 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& msg) override {
         if (msg.isController() && msg.getChannel() == 1 && msg.getControllerNumber() == 79
             && msg.getControllerValue() == 42) { arrived = true; return; }
+        if (msg.isPitchWheel() || (msg.isController() && (msg.getControllerNumber()==1 ||
+            msg.getControllerNumber()==114 || msg.getControllerNumber()==115))) {
+            constexpr Byte gestures[][3]{{0xe0,127,127},{0xb0,1,99},{0xb0,114,1},{0xb0,115,1},
+                                        {0xe0,0,64},{0xb0,1,0},{0xb0,114,0},{0xb0,115,0}};
+            const int i=performanceStage.load();
+            if (i<0 || i>=8 || msg.getRawDataSize()!=3 ||
+                !std::equal(msg.getRawData(),msg.getRawData()+3,gestures[i])) performanceStage=-1;
+            else performanceStage=i+1;
+            return;
+        }
         if (msg.isNoteOnOrOff()) {
             static constexpr Byte notes[][3]{{0x90,60,96},{0x80,60,0}};
             const int stage=noteStage.load();
@@ -66,6 +76,13 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             if (!session.playKey(Part::single,60,96,0,play)) return finish(false,"Could not play a key");
             session.releaseKey(1,play);
             sender->sendMessageNow(juce::MidiMessage::noteOn(1,67,juce::uint8(87)));
+            auto perform=[this](Performance p){return devices.perform(p);};
+            for (auto [kind,value]:{std::pair{Gesture::pitch,16383},{Gesture::modulation,99},
+                                    {Gesture::animate1,1},{Gesture::animate2,1}})
+                if (!session.perform(Part::single,kind,value,1,perform)) return finish(false,"Performance send failed");
+            session.releasePerformance(2,perform);
+            sender->sendMessageNow(juce::MidiMessage::pitchWheel(1,10450));
+            sender->sendMessageNow(juce::MidiMessage::controllerEvent(1,1,73));
             session.enable(true);
             session.edit(Part::single,findParameter("filter_resonance"),42,1);
             session.tick(1,[this](const CC& cc) { return devices.send(cc); });
@@ -80,7 +97,10 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         using namespace std::chrono;
         const auto now=duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
         if (noteStage<0) return finish(false,"Wrong note bytes or input echoed");
-        if (!switching && arrived && noteStage==2 && session.keys()[67]==87 &&
+        if (performanceStage<0) return finish(false,"Wrong performance bytes or input echoed");
+        const auto wheels=session.indicators(Part::single).wheels;
+        if (!switching && arrived && noteStage==2 && performanceStage==8 &&
+            wheels.pitch==10450 && wheels.modulation==73 && session.keys()[67]==87 &&
             session.get(Part::single,findParameter("fm_osc3_1_manual_amount")).live == 33) {
             session.enableAutoRead(true,now);
             session.enablePatches(true);
@@ -126,7 +146,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         } else {
             finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
                    session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked notes, parameters, C017 and both current patch requests and responses");
+                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, parameters, C017 and both current patch requests and responses");
         }
     }
 public:

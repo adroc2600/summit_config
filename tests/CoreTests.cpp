@@ -1,4 +1,5 @@
 #include "Session.h"
+#include "Curves.h"
 
 #include <array>
 #include <algorithm>
@@ -38,6 +39,41 @@ void testWireFixtures() {
         std::vector<CC> messages;
     };
     const Fixture examples[] = {
+        {"mod_matrix_selection", 0, 15, {{0xB0, 99, 0}, {0xB0, 98, 125}, {0xB0, 6, 15}}},
+        {"voice_mode", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 2}, {0xB0, 6, 4}}},
+        {"voice_keyboard_octave", 61, 67, {{0xB0, 99, 0}, {0xB0, 98, 6}, {0xB0, 6, 67}}},
+        {"oscillator_1_range", 63, 66, {{0xB0, 3, 66}}},
+        {"oscillator_2_range", 63, 66, {{0xB0, 37, 66}}},
+        {"oscillator_3_range", 63, 66, {{0xB0, 65, 66}}},
+        {"oscillator_1_wave", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 14}, {0xB0, 6, 4}}},
+        {"oscillator_2_wave", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 23}, {0xB0, 6, 4}}},
+        {"oscillator_3_wave", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 32}, {0xB0, 6, 4}}},
+        {"oscillator_1_shape_source", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 16}, {0xB0, 6, 2}}},
+        {"oscillator_2_shape_source", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 25}, {0xB0, 6, 2}}},
+        {"oscillator_3_shape_source", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 34}, {0xB0, 6, 2}}},
+        {"filter_slope", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 45}, {0xB0, 6, 1}}},
+        {"filter_shape", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 46}, {0xB0, 6, 2}}},
+        {"filter_env_select", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 47}, {0xB0, 6, 1}}},
+        {"mod_envelope_select", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 59}, {0xB0, 6, 1}}},
+        {"lfo_1_range", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 68}, {0xB0, 6, 2}}},
+        {"lfo_2_range", 0, 2, {{0xB0, 83, 2}}},
+        {"lfo_1_wave", 0, 3, {{0xB0, 99, 0}, {0xB0, 98, 69}, {0xB0, 6, 3}}},
+        {"lfo_2_wave", 0, 3, {{0xB0, 99, 0}, {0xB0, 98, 78}, {0xB0, 6, 3}}},
+        {"effects_master_bypass", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 88}, {0xB0, 6, 1}}},
+        {"delay_sync", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 93}, {0xB0, 6, 1}}},
+        {"reverb_type", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 101}, {0xB0, 6, 2}}},
+        {"arp_clock_on", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 121}, {0xB0, 6, 1}}},
+        {"arp_clock_key_latch", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 122}, {0xB0, 6, 1}}},
+        {"animate_1_hold", 0, 1, {{0xB0, 114, 1}}},
+        {"animate_2_hold", 0, 1, {{0xB0, 115, 1}}},
+        {"mod_envelope_1_attack", 0, 127, {{0xB0, 90, 127}}},
+        {"mod_envelope_1_decay", 0, 127, {{0xB0, 91, 127}}},
+        {"mod_envelope_1_sustain", 0, 127, {{0xB0, 92, 127}}},
+        {"mod_envelope_1_release", 0, 127, {{0xB0, 93, 127}}},
+        {"mod_envelope_2_attack", 0, 127, {{0xB0, 94, 127}}},
+        {"mod_envelope_2_decay", 0, 127, {{0xB0, 95, 127}}},
+        {"mod_envelope_2_sustain", 0, 127, {{0xB0, 117, 127}}},
+        {"mod_envelope_2_release", 0, 127, {{0xB0, 103, 127}}},
         {"filter_resonance", 0, 127, {{0xB0, 79, 42}}},
         {"filter_overdrive", 0, 127, {{0xB0, 80, 43}}},
         {"filter_key_tracking", 0, 127, {{0xB0, 75, 44}}},
@@ -77,12 +113,12 @@ void testWireFixtures() {
         const int id = parameter(f.id);
         const auto& p = registry[id];
         CHECK(writable(id) && p.low == f.low && p.high == f.high);
-        CHECK(p.verification == "officially_documented");
+        CHECK(p.verification == "officially_documented" || f.id=="filter_shape");
         CHECK(encode(id, 1, f.messages.back()[2]) == f.messages);
-        const bool signedDepth = f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
+        const bool signedDepth = f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
             || f.id.ends_with("_manual_shape");
         for (int raw=f.low; raw<=f.high; ++raw)
-            CHECK(p.display(raw)==raw-(signedDepth ? 64 : 0));
+            CHECK(p.display(raw)==raw-(signedDepth ? 64 : f.id=="mod_matrix_selection" ? -1 : 0));
         Session route;
         route.configure({true,1,2,3},false,true,true,0);
         route.enable(true);
@@ -721,6 +757,87 @@ void testMulti() {
     }
 }
 
+void testPerformanceAndCurves() {
+    constexpr auto p=Part::b;
+    Session s;
+    std::vector<CC> wire;
+    auto send=[&](Performance g) { wire.push_back(g.bytes()); return true; };
+    s.configure({true,1,2,3},false,true,true,1);
+    CHECK(!s.perform(Part::single,Gesture::pitch,10,2,send));
+    CHECK(!s.perform(p,Gesture::pitch,16384,2,send));
+    CHECK(!s.perform(p,Gesture::animate1,2,2,send));
+    CHECK(!s.perform(p,Gesture::modulation,-1,2,send));
+    CHECK(wire.empty());
+    CHECK(s.perform(p,Gesture::pitch,16383,2,send));
+    CHECK(s.perform(p,Gesture::modulation,99,3,send));
+    CHECK(s.perform(p,Gesture::animate1,1,4,send));
+    CHECK(s.perform(p,Gesture::animate2,1,5,send));
+    auto active=s.indicators(p);
+    CHECK(active.wheels.pitch==16383 && active.wheels.modulation==99);
+    CHECK(active.animate==std::array<int,2>{1,1});
+    CHECK(!s.get(p,parameter("animate_1_hold")).live);
+    s.releasePerformance(6,send);
+    s.releasePerformance(7,send);
+    CHECK(wire==std::vector<CC>{{0xe2,127,127},{0xb2,1,99},{0xb2,114,1},{0xb2,115,1},
+        {0xe2,0,64},{0xb2,1,0},{0xb2,114,0},{0xb2,115,0}});
+    CHECK(s.indicators(p).wheels==PerformanceState{});
+    for (int ch=1;ch<=16;++ch) {
+        for (int value=0;value<=16383;++value) {
+            const Performance wheel{Gesture::pitch,ch,value};
+            CHECK(wheel.valid());
+            auto packet=wheel.bytes();
+            CHECK(packet[0]==0xe0+ch-1 && packet[1]==value%128 && packet[2]==value/128);
+            if (value<128) CHECK(Performance{Gesture::modulation,ch,value}.bytes()==CC{Byte(0xb0+ch-1),1,Byte(value)});
+        }
+    }
+    s.receive(CC{0xe2,1,32},8);
+    s.receive(CC{0xb1,1,123},9);
+    s.receive(CC{0xb2,114,1},10);
+    CHECK(s.indicators(p).wheels.pitch==4097 && s.indicators(Part::a).wheels.modulation==123);
+    CHECK(s.indicators(p).animate[0]==1 && !s.get(p,parameter("animate_1_hold")).pending);
+    s.tick(11,noOutput);
+    CHECK(wire.size()==8);
+    const int cutoff=parameter("local_filter_frequency");
+    for (int i=0;i<256;++i) {
+        s.receive(CC{0xb2,29,Byte(i/2)},12+i);
+        s.receive(CC{0xb2,61,Byte((i%2)*64)},12+i);
+        CHECK(s.get(p,cutoff).value()==i && !s.get(Part::a,cutoff).value());
+    }
+    s.receive(CC{0xb2,29,12},300);
+    s.receive(CC{0xb2,61,20},301);
+    CHECK(s.get(p,cutoff).value()==255 && !s.get(p,cutoff).physical);
+    s.configure({},true,true,true,302);
+    CHECK(s.perform(Part::single,Gesture::animate2,1,303,send));
+    CHECK(s.indicators(Part::single).animate[1]==1);
+    s.releasePerformance(304,send);
+    CHECK(wire.size()==8 && s.indicators(Part::single).animate[1]==0);
+    CHECK(s.cycleLocal(Part::single,LocalPanel::wave3));
+    CHECK(s.localIndicator(Part::single,LocalPanel::wave3));
+    s.simulatePatch(1,305);
+    CHECK(!s.localIndicator(Part::single,LocalPanel::wave3));
+
+    using namespace curves;
+    Filter f{0,0,128,0};
+    CHECK(f.response(0)>-1 && f.response(255)<-50);
+    const auto db=f.response(255);
+    f.slope=1;
+    CHECK(std::abs(f.response(255)-2*db)<.001);
+    f.shape=2;
+    CHECK(f.response(255)>-1 && f.response(0)<-50);
+    f.shape=1;
+    CHECK(f.response(128)>f.response(0) && f.response(128)>f.response(255));
+    const auto peak=f.response(128);
+    f.resonance=127;
+    CHECK(f.response(128)>peak+10);
+    f.cutoff=33;
+    CHECK(f.response(33)>f.response(128));
+    f.shape=3;
+    CHECK(!f.ready());
+    for (int i=0;i<9;++i) { f.dual=i; CHECK(f.ready() && std::isfinite(f.response(32))); }
+    CHECK(lfo(0,.5)==1 && lfo(0,0)==-1 && lfo(1,.25)==.5 && lfo(2,.75)==-1);
+    CHECK(lfo(3,.1)==lfo(3,.8) && lfo(3,.8)!=lfo(3,1.25));
+}
+
 void testKeyboardAndIndicators() {
     Session s;
     s.configure({},false,true,true,0);
@@ -1090,6 +1207,7 @@ int main(int argc, char** argv) {
         testLocalControls();
         testHardwareQueue();
         testRouting();
+        testPerformanceAndCurves();
         testKeyboardAndIndicators();
         testCurrentReads();
         testMulti();

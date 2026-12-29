@@ -26,7 +26,8 @@ inline const Focus views[] {
     {"Mixer & filter", {1278,895,276,278}},
     {"Envelopes", {1554,895,216,278}},
     {"LFOs & effects", {1769,882,419,291}},
-    {"Performance", {205,1070,154,357}}
+    {"Performance", {205,1070,154,357}},
+    {"Panel with shapes", {172,872,2056,356}}
 };
 
 class Panel final : public Component, public SettableTooltipClient {
@@ -48,6 +49,15 @@ public:
     bool showingMenu() const {return oled.active() || inspected;}
     const Screen& lines() const {return display;}
     std::function<void(int,int)> onKey;
+    std::function<void(int,int)> onEdit;
+    std::function<void(LocalPanel)> onLocal;
+    std::function<void(Gesture,int)> onGesture;
+    std::function<void(bool)> onCompare;
+    std::function<void(bool,int)> onSimMode;
+    std::function<void(int)> onStep;
+    void releaseControls();
+    void cancelHold();
+    void setCompare(bool active) { comparing=active; repaint(); }
     std::function<void(const MouseEvent&,bool)> onValue;
     std::function<void()> onName;
     std::function<void(String)> onMenu;
@@ -71,7 +81,14 @@ private:
     Session::Keys keys{};
     unsigned context=0;
     int held=-1;
-    bool keyGesture=false;
+    bool keyGesture=false, latch=false, comparing=false;
+    const PanelItem* dragging=nullptr;
+    std::array<bool,2> latched{};
+    int alternateId=-1, slot=-1;
+    void stepPage(int delta);
+    void dragController(const MouseEvent&);
+    int parameterId(const PanelItem&) const;
+    LocalPanel localChoice(const PanelItem&) const;
     int keyAt(Point<int>) const;
     void dragKey(const MouseEvent&);
     String setting(const PanelItem&) const;

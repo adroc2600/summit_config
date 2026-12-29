@@ -182,7 +182,7 @@ void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=fal
     if (s) readout(g,x,handle+(handle<y-18 ? 19 : -19),value ? String(*value) : str("—"),s->pending ? orange : s->fromPatch() ? blue : cyan,scale);
     print(g,x,y+59,str(c.caption),8.8f,37);
 }
-void wheel(Graphics& g,const PanelItem& c) {
+void wheel(Graphics& g,const PanelItem& c,const PerformanceState& state) {
     const float x=c.x, y=c.y;
     g.setColour(black);
     g.fillRoundedRectangle(box(x,y,35,122),3);
@@ -200,7 +200,14 @@ void wheel(Graphics& g,const PanelItem& c) {
         g.setColour(amber);
         g.strokePath(stripe,PathStrokeType(5));
     }
+    const bool bend=c.name=="Pitch";
+    const float position=bend ? state.pitch/16383.f : state.modulation/127.f;
+    const float top=y+48-96*position;
+    shade(g,box(x-1,top,31,13),Colour(0xff4d5058),black,3);
+    g.setColour(bend ? amber : cyan);
+    g.fillRoundedRectangle(box(x-1,top,28,3),1);
     print(g,x,y+69,str(c.caption));
+    print(g,x,y+81,bend ? String(state.pitch-8192) : String(state.modulation),10,42);
 }
 constexpr float keyWidth=1734.f/36;
 constexpr int naturals[]{0,2,4,5,7,9,11};
@@ -458,6 +465,7 @@ void Panel::resized() {
 String Panel::setting(const PanelItem& c) const {
     auto flag=[](int v){return choice(v,{"Off","On"});};
     auto id=c.name, section=c.section;
+    if (c.shape==Shape::wheel) return id=="Pitch" ? signedText(lights.wheels.pitch-8192) : String(lights.wheels.modulation);
     if (id=="Voice Mode") return choice(lights.voice,{"Mono","Mono LG","Mono 2","Poly","Poly 2"});
     if (section=="Multimode") return choice(lights.multiMode,{"Layer","Split","Dual"});
     if (section.starts_with("Oscillator ")) {
@@ -524,17 +532,90 @@ void Panel::releaseKey() {
     held=-1;
     if (onKey) onKey(-1,0);
 }
-void Panel::focusLost(FocusChangeType) { releaseKey(); }
-void Panel::visibilityChanged() { if (!isShowing()) releaseKey(); }
-void Panel::mouseUp(const MouseEvent&) {releaseKey(); draggingValue=false;}
+int Panel::parameterId(const PanelItem& c) const {
+    const auto name=c.name, section=c.section;
+    if (name=="Voice Mode") return findParameter("voice_mode");
+    if (section=="Performance" && name.starts_with("Octave")) return findParameter("voice_keyboard_octave");
+    if (section.starts_with("Oscillator ") && c.shape==Shape::button) {
+        const auto prefix=std::string("oscillator_")+section.back()+"_";
+        return findParameter(prefix+(name=="Range" ? "range" : name=="Wave" ? "wave" : "shape_source"));
+    }
+    if (section=="LFO 1" || section=="LFO 2")
+        return findParameter(std::string("lfo_")+section.back()+(name=="Type" ? "_wave" : "_range"));
+    if (section=="Filter" && c.shape==Shape::button)
+        return findParameter(name=="Source" ? "filter_env_select" : name=="Slope" ? "filter_slope" : "filter_shape");
+    if (name=="Key Latch") return findParameter("arp_clock_key_latch");
+    if (name=="Arp On") return findParameter("arp_clock_on");
+    if (name=="Bypass") return findParameter("effects_master_bypass");
+    if (name=="Sync" && section=="Delay") return findParameter("delay_sync");
+    if (name=="Size") return findParameter("reverb_type");
+    if (section=="Mod Envelopes") {
+        if (name=="Select") return findParameter("mod_envelope_select");
+        if (c.shape==Shape::slider) return findParameter(std::string(secondEnvelope?"mod_envelope_2_":"mod_envelope_1_")+
+            str(name).toLowerCase().toStdString());
+    }
+    return -1;
+}
 
+LocalPanel Panel::localChoice(const PanelItem& c) const {
+    if (c.section=="Chorus" && c.name=="Type") return LocalPanel::chorus;
+    if (c.section=="FM" && c.name.ends_with("Source"))
+        return c.name.starts_with("Osc 3") ? LocalPanel::fm1 : c.name.starts_with("Osc 1") ? LocalPanel::fm2 : LocalPanel::fm3;
+    if (c.name=="Loop") return c.section=="Amp Envelope" ? LocalPanel::ampLoop :
+        secondEnvelope ? LocalPanel::mod2Loop : LocalPanel::mod1Loop;
+    if (c.section=="LFO 3 and 4") {
+        if (c.name=="Type") return fourthLfo ? LocalPanel::wave4 : LocalPanel::wave3;
+        if (c.name=="Sync") return fourthLfo ? LocalPanel::sync4 : LocalPanel::sync3;
+    }
+    return LocalPanel::none;
+}
+
+void Panel::dragController(const MouseEvent& e) {
+    if (!dragging) return;
+    const float y=e.position.transformedBy(transform.inverted()).y;
+    if (dragging->shape==Shape::wheel) {
+        const bool bend=dragging->name=="Pitch";
+        const float pos=jlimit(0.f,1.f,.5f+(dragging->y-y)/96.f);
+        onGesture(bend?Gesture::pitch:Gesture::modulation,roundToInt(pos*(bend?16383.f:127.f)));
+    } else if (dragging->shape==Shape::slider && alternateId>=0) {
+        const int raw=jlimit(0,127,roundToInt((dragging->y+46-y)*127.f/92.f));
+        onEdit(alternateId,raw);
+    }
+}
+
+void Panel::releaseControls() {
+    releaseKey();
+    draggingValue=false;
+    auto* item=dragging;
+    dragging=nullptr;
+    alternateId=-1;
+    if (!item) return;
+    if (item->shape==Shape::wheel && item->name=="Pitch") onGesture(Gesture::pitch,8192);
+    if (item->section=="Animate") onGesture(item->name=="Animate 1"?Gesture::animate1:Gesture::animate2,0);
+    if (item->name=="Compare") onCompare(false);
+}
+void Panel::cancelHold() {
+    if (!latch && !latched[0] && !latched[1]) return;
+    latch=false;
+    latched={};
+    repaint();
+}
+void Panel::focusLost(FocusChangeType) { releaseControls(); }
+void Panel::visibilityChanged() { if (!isShowing()) releaseControls(); }
+void Panel::mouseUp(const MouseEvent&) { releaseControls(); }
 void Panel::setDisplay(const Session& session, Part target, int selected, const String& title, const String& program) {
     const bool changed=context!=session.contextId || target!=part;
     if (context!=session.contextId) {
+        latch=false;
+        latched={};
         context=session.contextId;
         closeDisplay();
         secondEnvelope=false;
     }
+    const int newSlot=session.displayValue(target,"mod_matrix_selection").value_or(-1);
+    if (newSlot!=slot && newSlot>=0 && oled.name()=="Mod" && oled.index()!=newSlot)
+        oled.open("Mod",newSlot);
+    slot=newSlot;
     auto indications=session.indicators(target);
     if (changed || indications.modEnvelope!=lights.modEnvelope)
         secondEnvelope=indications.modEnvelope==1;
@@ -556,9 +637,14 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
     if (oled.active()) next=oled.render(session,target,title);
     else if (inspected) {
         next={str(inspected->section).toUpperCase(),str(inspected->name),setting(*inspected),title};
+        if (session.localIndicator(target,localChoice(*inspected))) next[3]="Local preview";
+        const int id=parameterId(*inspected);
+        if (id>=0 && session.get(target,id).pending) next[3]=session.simulated ? "Simulator" : "Edit / unconfirmed";
         if (inspected->name.ends_with("Source")) {
-            next[3]=inspected->section=="Filter" ? "App knob: Amp Env" : "App knob: Manual";
+            next[3]=inspected->section=="Filter" ? "App knob  Amp Env" :
+                inspected->section=="FM" ? "Local  Knob manual" : "App knob  Manual";
         }
+        if (inspected->section=="Animate" && inspected->name=="Hold") next[1]=latch ? "Latch on" : "Latch off";
         if (inspected->section=="Animate" && inspected->name!="Hold") {
             int i=inspected->name=="Animate 2";
             auto num=[](int v){return v<0 ? str("—"):String(v);};
@@ -573,7 +659,13 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
          findParameter("mod_envelope_2_sustain"),findParameter("mod_envelope_2_release")}
     };
     std::array<State,4> mod;
-    for (int n=0;n<4;++n) mod[n]=session.get(target,ids[secondEnvelope][n]);
+    for (int n=0;n<4;++n) {
+        mod[n]=session.get(target,ids[secondEnvelope][n]);
+        if (comparing && mod[n].reference) {
+            mod[n].local=mod[n].reference;
+            mod[n].pending.reset();
+        }
+    }
     if (!redraw && next==display && target==part && colour==encoderColour && session.simulated==simulated && mod==modulation) return;
     modulation=mod;
     encoderValue=value;
@@ -587,7 +679,7 @@ void Panel::paint(Graphics& g) {
     g.addTransform(transform);
     g.reduceClipRegion(views[view].area);
     chassis(g);
-    printing(g,view,lights,fourthLfo,secondEnvelope);
+    printing(g,view==8?0:view,lights,fourthLfo,secondEnvelope);
     for (const auto& item : panelItems) {
         if (item.id>=0 || !views[view].area.contains(item.x,item.y)) continue;
         if (view==2 && item.section=="Menu") continue;
@@ -604,7 +696,7 @@ void Panel::paint(Graphics& g) {
                 break;
             }
             case Shape::key: keybed(g,keys); break;
-            case Shape::wheel: wheel(g,item); break;
+            case Shape::wheel: wheel(g,item,lights.wheels); break;
             case Shape::display: screen(g,display); break;
             case Shape::led:
                 for(int i=0;i<16;++i) {
@@ -622,7 +714,7 @@ void Panel::paint(Graphics& g) {
                 if (item.section=="Menu") on=oled.name()==str(item.name);
                 if (item.section=="Multimode") on=setting(item)==str(item.name);
                 if (item.section=="Animate") {
-                    if (item.name=="Hold") on=lights.animate[0]==1 || lights.animate[1]==1;
+                    if (item.name=="Hold") on=latch || lights.animate[0]==1 || lights.animate[1]==1;
                     else {
                         int i=item.name=="Animate 2";
                         on=lights.assignments[i]>0 || lights.animate[i]==1;
@@ -633,6 +725,7 @@ void Panel::paint(Graphics& g) {
                     on=item.name=="Octave -" ? lights.octave<64 : lights.octave>64;
                 if (item.name=="Loop" || item.name=="Bypass" || item.name=="Sync" || item.section=="Arp")
                     on=setting(item)=="On";
+                if (item.name=="Compare") on=comparing;
                 button(g,item,on,tint);
                 if (item.section=="LFO 3 and 4" && item.name=="Select")
                     print(g,item.x,item.y,fourthLfo?"4":"3",10,22);
@@ -703,17 +796,19 @@ String Panel::describe(const PanelItem& c) const {
     if (c.section=="Multipart Control" && part!=Part::single)
         return title+"   Select the editor part. No mode message is sent.";
     if (opensMenu(c)) return "Show "+str(c.name)+" on the panel display. Use Page to browse.";
+    if (c.name=="Compare") return "Hold to see the reference values, then release to see the current controls.";
     if (c.shape==Shape::key) return "Play with a click or drag. Release to stop.";
     if (c.section=="Menu" && c.context=="Navigation") return title+" / Browse the on-panel display.";
-    if (auto value=setting(c); value.isNotEmpty()) return title+"   /   "+value+"   /   Inspect on the display";
+    if (c.shape==Shape::wheel) return title+"   /   Drag vertically. Double-click to reset.";
+    if (c.section=="Animate") return c.name=="Hold" ? "Toggle latching. Turn Hold off to release both pads." : "Press to animate. Use Hold to latch.";
+    if (auto value=setting(c); value.isNotEmpty()) return title+"   /   "+value+
+        (parameterId(c)>=0 ? "   /   Click to change" : localChoice(c)!=LocalPanel::none ? "   /   Local preview" : "   /   Inspect");
     if (isLfoSelect(c)) return "Choose LFO 3 or 4 for the editor Rate knob.";
     if (isModSelect(c)) return "Show modulation envelope 1 or 2 in the editor.";
-    if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Read only";
+    if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Drag the selected envelope slider";
     if (isPatchButton(c)) return title+"   /   Step to the adjacent patch across banks A to D.";
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
-    if (c.section=="FM" || (c.section=="Filter" && c.name=="Source"))
-        return title+"   /   Fixed editor assignment. Source switching is hardware only.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";
     if (c.shape==Shape::encoder) return "Drag to change the selected control.";
     if (c.shape==Shape::led) return "Active voice indicators are unavailable over this connection.";
@@ -727,6 +822,12 @@ void Panel::mouseMove(const MouseEvent& e) {
                     (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
+void Panel::stepPage(int delta) {
+    if (!oled.active()) { onInfo("Choose a menu first to browse its pages."); return; }
+    oled.step(delta);
+    onMenu(oled.name());
+    if (oled.name()=="Mod") onEdit(findParameter("mod_matrix_selection"),oled.index());
+}
 void Panel::mouseDown(const MouseEvent& e) {
     draggingValue=false;
     if (keyAt(e.getPosition())>=0) {
@@ -736,23 +837,59 @@ void Panel::mouseDown(const MouseEvent& e) {
         return;
     }
     if (auto* c=itemAt(e.getPosition())) {
-        if (opensMenu(*c)) {
+        if (c->shape==Shape::wheel || c->shape==Shape::slider) {
+            grabKeyboardFocus();
+            closeDisplay();
+            dragging=c;
+            if (c->shape==Shape::wheel) inspected=c;
+            else alternateId=parameterId(*c);
+            onMenu({});
+            dragController(e);
+        }
+        else if (c->section=="Animate") {
+            grabKeyboardFocus();
+            oled.close();
+            inspected=c;
+            if (c->name=="Hold") {
+                latch=!latch;
+                if (!latch) {
+                    for (int i=0;i<2;++i) if (latched[i]) onGesture(i?Gesture::animate2:Gesture::animate1,0);
+                    latched={};
+                }
+                onMenu({});
+            } else {
+                const int i=c->name=="Animate 2";
+                if (latch) latched[i]=!latched[i];
+                else dragging=c;
+                onMenu({});
+                onGesture(i?Gesture::animate2:Gesture::animate1,!latch || latched[i] ? 1 : 0);
+            }
+        }
+        else if (c->name=="Compare") {
+            grabKeyboardFocus();
+            dragging=c;
+            closeDisplay();
+            onCompare(true);
+        }
+        else if (c->name=="Initialise") onInfo("Initialise requires the instrument. It would replace the current sound.");
+        else if (opensMenu(*c)) {
+            if (simulated && (c->name=="Single" || c->name=="Multi") &&
+                (c->name=="Single")!=(part==Part::single)) onSimMode(c->name=="Multi",-1);
             if (oled.name()==str(c->name)) closeDisplay();
-            else openMenu(str(c->name));
+            else openMenu(str(c->name),c->name=="Mod"?jmax(0,slot):0);
             onMenu(oled.name());
         }
         else if (c->section=="Menu" && c->name.starts_with("Page ")) {
-            oled.step(c->name=="Page Next"?1:-1);
-            onMenu(oled.name());
+            stepPage(c->name=="Page Next"?1:-1);
         }
         else if (c->section=="Menu" && c->name.starts_with("Row ")) {
             oled.rowSelect(c->name.back()-'1');
             onMenu(oled.name());
         }
         else if (oled.active() && (c->name=="Value +" || c->name=="Value -")) {
-            oled.step(c->name=="Value +"?1:-1);
-            onMenu(oled.name());
+            stepPage(c->name=="Value +"?1:-1);
         }
+        else if (c->name=="Value +" || c->name=="Value -") onStep(c->name=="Value +"?1:-1);
         else if (isLfoSelect(*c)) {
             onLfo();
             openMenu("LFO",fourthLfo?8:6);
@@ -762,13 +899,21 @@ void Panel::mouseDown(const MouseEvent& e) {
             secondEnvelope=!secondEnvelope;
             openMenu("Env",secondEnvelope?4:2);
             onMenu(oled.name());
+            onEdit(parameterId(*c),int(secondEnvelope));
             repaint();
         }
         else if (isPatchButton(*c)) onPatch(c->name=="Patch -" ? -1 : 1);
         else if (c->shape==Shape::button && setting(*c).isNotEmpty()) {
-            if (inspected==c) closeDisplay();
-            else { oled.close(); inspected=c; }
+            oled.close();
+            inspected=c;
             onMenu({});
+            if (const int id=parameterId(*c); id>=0) onEdit(id,c->name=="Octave -"?-2:-1);
+            else if (auto key=localChoice(*c); key!=LocalPanel::none) onLocal(key);
+            else if (c->section=="Multimode") {
+                if (simulated) onSimMode(true,c->name=="Layer"?0:c->name=="Split"?1:2);
+                else onInfo("Layer, Split and Dual must be set on the Summit.");
+            }
+
         }
         else if (c->shape==Shape::encoder && showingMenu()) onInfo("Use Page to browse. Click the display to return to the selected control.");
         else if (c->shape==Shape::encoder) {
@@ -785,13 +930,20 @@ void Panel::mouseDown(const MouseEvent& e) {
 }
 void Panel::mouseDrag(const MouseEvent& e) {
     if (keyGesture) dragKey(e);
+    else if (dragging) dragController(e);
     else if (draggingValue) onValue(e,true);
 }
 void Panel::mouseDoubleClick(const MouseEvent& e) {
-    if (auto* c=itemAt(e.getPosition()); c && (c->shape==Shape::key || c->section=="Menu" || isPatchButton(*c) || opensMenu(*c) || isModSelect(*c) || isLfoSelect(*c) || c->shape==Shape::encoder || c->shape==Shape::display)) return;
+    if (auto* c=itemAt(e.getPosition()); c && c->shape==Shape::wheel) {
+        const bool bend=c->name=="Pitch";
+        onGesture(bend?Gesture::pitch:Gesture::modulation,bend?8192:0);
+        return;
+    }
+    if (auto* c=itemAt(e.getPosition()); c && (c->shape==Shape::button || c->shape==Shape::slider ||
+        c->shape==Shape::key || c->shape==Shape::encoder || c->shape==Shape::display)) return;
     if (view) { onZoom(0); return; }
     auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
-    for (int i=int(std::size(views))-1;i>0;--i)
+    for (int i=int(std::size(views))-2;i>0;--i)
         if (views[i].area.toFloat().contains(p)) {onZoom(i);return;}
 }
 } // namespace summit::hardware

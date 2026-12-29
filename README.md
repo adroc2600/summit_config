@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.5.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app starts in the simulator and never writes patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.6.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app starts in the simulator and never writes patch memory.
 
 ## Try the development build
 
@@ -20,7 +20,11 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Play notes** — Click or drag on the keyboard. Simulator plays a simple tone. In USB mode the keys play the connected instrument on Global or the chosen Multi part even when parameter output is disabled. Use the Summit’s audio outputs to hear the patch. Physical keys light the display. **Settings → Computer note tone** adds an optional pitch reference. See the [user guide](USER_GUIDE.md).
 
-Every knob has a readout. The 33 MIDI controls include 28 knobs, four amp faders and Glide On. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
+**Shapes** keeps the panel above interactive filter response, three envelope plots and four LFO previews. Drag the graph to preview cutoff and Shift-drag for resonance. These are relative models. The app cannot read a live audio spectrum or remotely switch the Summit OLED menu.
+
+**Performance controls** — Drag either wheel. Pitch returns to centre. Press and release an Animate pad, or click Hold first to latch it. These gestures send to the selected part even when parameter output is off. Look for Animate assignments in Mod Map.
+
+Every knob has a readout. The 68 MIDI editor mappings include the original 28 knobs, four amp faders and Glide On, plus 35 panel functions including both Mod envelopes. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
 
 ## Build on Windows 11 x64
 

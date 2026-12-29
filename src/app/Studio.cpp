@@ -3,6 +3,7 @@
 #include "PatchNames.h"
 #include "MenuBrowser.h"
 #include "ModMap.h"
+#include "Shapes.h"
 #include "NoteMonitor.h"
 #include <chrono>
 #include <future>
@@ -162,7 +163,10 @@ class Studio final : public Component, private Timer {
     }
     bool detailed() const { return zoom.getSelectedId() == 99; }
     bool selectionVisible() const { return detailed() || !instrument.controlBounds(selected).isEmpty(); }
-    std::array<TextButton,6> tabs;
+    bool showingShapes() const { return page==0 && !panelOnly && zoom.getSelectedId()==9; }
+    bool comparing=false;
+    Shapes shapes;
+    std::array<TextButton,7> tabs;
     std::array<std::unique_ptr<ParameterView>, controlIds.size()> controls;
     Rect body, toolbar;
     int page = 0, selected = editorIds[0], frameCounter = 0;
@@ -179,7 +183,7 @@ class Studio final : public Component, private Timer {
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"};
     std::unique_ptr<FileChooser> chooser;
     std::future<String> result;
-    std::array<std::vector<Component*>,6> groups;
+    std::array<std::vector<Component*>,7> groups;
 public:
     explicit Studio(bool testing=false)
         : names(testing ? File{} : File::getSpecialLocation(File::userApplicationDataDirectory)
@@ -189,11 +193,12 @@ public:
         setOpaque(true);
         for (int i=0; i<int(tabs.size()); ++i) {
             addAndMakeVisible(tabs[i]);
-            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings","Menus","Mod Map"}[i]);
+            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings","Menus","Mod Map","Shapes"}[i]);
             tabs[i].onClick = [this,i] { show(i); };
         }
         groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next,
                      &bank, &programs, &loadPatch, &backPatch, &readPatch, &lockPatches, &importFile, &linkFile};
+        addChildComponent(shapes);
         groups[4]={&menus};
         groups[5]={&modMap};
         modMap.inspect=[this](int index) {
@@ -270,11 +275,72 @@ public:
         zoom.addItem("Large controls",99);
         zoom.setSelectedId(1,dontSendNotification);
         zoom.onChange=[this] {
-            instrument.releaseKey();
+            releasePerformance();
             if (detailed()) largePage=int(std::find(largeOrder.begin(),largeOrder.end(),selected)-largeOrder.begin())/perPage;
             noticeUntil=0;
             resized();
             sync();
+        };
+        instrument.onEdit=[this](int id,int raw) {
+            if (id<0) return;
+            if (id==findParameter("mod_matrix_selection") && !session.armed) return;
+            auto& param=registry[id];
+            if (!session.canEdit(part,id)) {
+                message(session.previewing() ? "File preview is read only." :
+                    "To change this setting, enable parameter output in Settings. Check the selected MIDI ports.");
+                return;
+            }
+            const auto current=session.displayValue(part,param.id);
+            if (raw<0) {
+                if (param.id=="voice_keyboard_octave")
+                    raw=jlimit(param.low,param.high,current.value_or(64)+(raw==-2?-1:1));
+                else raw=current && *current<param.high ? *current+1 : param.low;
+            }
+            if (session.edit(part,id,raw,nowMs())) {
+                if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
+                    instrument.openMenu("Osc",2+2*(param.id[11]-'1'));
+                if (!simulated) message(str(param.label)+"   /   "+valueText(param,raw)+"   /   Unconfirmed MIDI edit");
+                else noticeUntil=0;
+            }
+            sync();
+        };
+        instrument.onLocal=[this](LocalPanel key) {
+            if (session.cycleLocal(part,key)) message("Local preview only. The Summit MIDI chart has no verified control for this setting.");
+            else message("This setting is unavailable in the current session.");
+            sync();
+        };
+        instrument.onGesture=[this](Gesture kind,int value) {
+            if (!session.perform(part,kind,value,nowMs(),[this](Performance p){return devices.perform(p);}))
+                message("Performance control unavailable. Leave preview and check the selected Summit input and output.");
+            else if (value && (kind==Gesture::animate1 || kind==Gesture::animate2)) {
+                const auto lamps=session.indicators(part);
+                if (lamps.assignmentsKnown && !lamps.assignments[kind==Gesture::animate2])
+                    message("This patch has no active route for this pad. Check Animate in Mod Map.");
+            }
+            updateTone();
+            sync();
+        };
+        instrument.onStep=[this](int step) {
+            const auto& p=registry[selected];
+            auto v=session.displayValue(part,p.id);
+            instrument.onEdit(selected,jlimit(p.low,p.high,v.value_or(p.low)+step));
+        };
+        instrument.onSimMode=[this](bool multi,int layout) {
+            if (!simulated) return;
+            mode.setSelectedId(multi?2:1,sendNotificationSync);
+            if (multi && layout>=0) session.simulatedLayout=layout;
+            sync();
+        };
+        instrument.onCompare=[this](bool down) {
+            comparing=down;
+            instrument.setCompare(down);
+            if (down) message("Comparing the panel with your reference. Release Compare to return.");
+            else noticeUntil=0;
+            sync();
+        };
+        shapes.onEdit=[this](int id,int value) {
+            if (id==findParameter("local_filter_frequency") || id==findParameter("filter_resonance")) selected=id;
+            instrument.onEdit(id,value);
         };
         instrument.onLfo=[this] {
             session.switchLfo(part);
@@ -315,6 +381,7 @@ public:
         target.addItemList({"Part A","Part B"},1);
         target.setSelectedId(1, dontSendNotification);
         target.onChange = [this] {
+            releasePerformance();
             if (session.routing.multi) part = target.getSelectedId() == 1 ? Part::a : Part::b;
             sync();
         };
@@ -337,14 +404,23 @@ public:
     }
     ~Studio() override {
         stopTimer();
-        instrument.releaseKey();
+        releasePerformance();
         instrument.onKey={};
         noteMonitor.close();
         devices.close();
         setLookAndFeel(nullptr);
     }
+    void releasePerformance() {
+        instrument.releaseControls();
+        instrument.cancelHold();
+        session.releasePerformance(nowMs(),[this](Performance p){return devices.perform(p);});
+    }
     void show(int index) {
-        if (index!=page) instrument.releaseKey();
+        if (index!=page || showingShapes()) releasePerformance();
+        if (index==6) {
+            zoom.setSelectedId(9,dontSendNotification);
+            index=0;
+        } else if (index==0 && zoom.getSelectedId()==9) zoom.setSelectedId(1,dontSendNotification);
         page = index;
         for (int i=0; i<int(tabs.size()); ++i) {
             tabs[i].setToggleState(i == page, dontSendNotification);
@@ -365,7 +441,7 @@ private:
     }
     void updateTone() {
         if (testingOnly || (!simulated && !monitorTone.getToggleState())) return;
-        auto error=noteMonitor.update(session.keys());
+        auto error=noteMonitor.update(session.keys(),session.wheelPositions(part));
         if (error.isNotEmpty()) message("Computer audio unavailable. "+error);
     }
     void preparePatches();
@@ -421,6 +497,7 @@ void Studio::preparePatches() {
 }
 
 void Studio::chooseBackup() {
+    releasePerformance();
     chooser=std::make_unique<FileChooser>("Open a Summit patch or Single bank backup",File{},"*.syx;*.sysex");
     chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
         [safe=Component::SafePointer<Studio>(this),context=session.contextId](const FileChooser& dialog) {
@@ -514,7 +591,8 @@ void Studio::choosePatch(PatchSlot slot) {
     if (simulated) return sendPatch(slot);
     bool edits=false;
     for (auto p : {Part::single,Part::a,Part::b})
-        for (int id:controlIds) {
+        for (int id=0;id<int(registry.size());++id) {
+            if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
             const auto& state=session.get(p,id);
             edits |= state.modified() || state.pending || state.local || state.lastEdit>=0;
         }
@@ -533,7 +611,7 @@ void Studio::choosePatch(PatchSlot slot) {
 }
 
 void Studio::sendPatch(PatchSlot slot) {
-    instrument.releaseKey();
+    releasePerformance();
     const bool enabled=session.patchOutput();
     if (!simulated) session.enablePatches(true);
     if (!session.requestPatch(slot,nowMs())) {
@@ -586,7 +664,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.5.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.6.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -637,7 +715,7 @@ void Studio::prepareSettings() {
         sync();
     };
     endpoint.onChange = [this] {
-        instrument.releaseKey();
+        releasePerformance();
         simulated = endpoint.getSelectedId() == 1;
         fm.setToggleState(false, dontSendNotification);
         if (simulated) { devices.close(); configure(); }
@@ -648,7 +726,7 @@ void Studio::prepareSettings() {
         const auto id = [](const auto& array, int i) -> String {
             return i >= 0 && i < array.size() ? array[i].identifier : String{};
         };
-        instrument.releaseKey();
+        releasePerformance();
         customReadPort=false;
         devices.select(id(devices.inputs,inputs.getSelectedId()-2), id(devices.outputs,outputs.getSelectedId()-2));
         fm.setToggleState(false, dontSendNotification);
@@ -689,7 +767,7 @@ void Studio::refreshDevices(bool force) {
 }
 
 void Studio::configure() {
-    instrument.releaseKey();
+    releasePerformance();
     noteMonitor.close();
     if (!simulated) devices.discardQueued();
     Routing routing{mode.getSelectedId()==2, global.getSelectedId(), chA.getSelectedId(), chB.getSelectedId()};
@@ -722,6 +800,10 @@ void Studio::sync() {
         programs.setSelectedId(number+1,dontSendNotification);
     }
     const bool browser=page==0 && !panelOnly;
+    tabs[0].setToggleState(page==0 && !showingShapes(),dontSendNotification);
+    tabs[6].setToggleState(showingShapes(),dontSendNotification);
+    shapes.setVisible(showingShapes());
+    if (showingShapes()) shapes.update(session,part);
     for (auto* c : std::initializer_list<Component*>{&bank,&programs,&loadPatch,&backPatch,&patch}) {
         c->setVisible(browser);
         c->setEnabled(!session.patchPending());
@@ -746,14 +828,21 @@ void Studio::sync() {
     previous.setVisible(page==0 && detailed());
     next.setVisible(page==0 && detailed());
     target.setVisible(page==0 && !panelOnly && session.routing.multi);
-    move.setVisible(page==0 && !panelOnly && simulated);
+    move.setVisible(page==0 && !panelOnly && !showingShapes() && simulated);
     move.setEnabled(online && valid && selectionVisible());
     baseline.setEnabled(online && valid);
     const auto& s = session.get(part,selected);
     restore.setEnabled(selectionVisible() && session.canEdit(part,selected) && s.reference && (s.modified() || s.pending));
     if (page == 0) {
         if (!detailed()) instrument.setDisplay(session,part,selected,patchText(),patchPosition());
-        for (auto& c : controls) c->update(session.get(part,c->id), session.canEdit(part,c->id), selected==c->id);
+        for (auto& c : controls) {
+            auto state=session.get(part,c->id);
+            if (comparing && state.reference) {
+                state.local=state.reference;
+                state.pending.reset();
+            }
+            c->update(state,!comparing && session.canEdit(part,c->id),selected==c->id);
+        }
     }
     if (page==5) modMap.update(session,part,patchText());
     if (page==4) menus.update(patchText(),simulated ? "Sim" : session.hasCurrent() ? "Summit" : session.previewing() || session.activeSingle() ? "Backup" :
@@ -782,6 +871,7 @@ void Studio::timerCallback() {
     if (!simulated) {
         const bool pending=session.patchPending();
         if (now - lastScan > 1250) refreshDevices(false);
+        const auto contextBeforeInput=session.contextId;
         const auto dropped = devices.takeDropped();
         if (dropped > 0) session.loss(dropped,now);
         bool backlog = true;
@@ -792,6 +882,8 @@ void Studio::timerCallback() {
             if (packet->partial) session.partial(packet->partial,packet->time);
             else session.receive(packet->bytes, packet->time);
         }
+        // Only neutralize gestures the app actually started on the old sound.
+        if (contextBeforeInput!=session.contextId) releasePerformance();
         if (!backlog) {
             session.tick(now,[this](const CC& cc){ return devices.send(cc); },
                             [this](const ProgramChange& pc){ return devices.sendProgram(pc); },
@@ -800,7 +892,7 @@ void Studio::timerCallback() {
         if (pending && !session.patchPending() && !session.patchOutput())
             message("Patch change interrupted. Check MIDI Monitor and the Summit display.");
     } else session.tick(now,{});
-    if (!testingOnly && !Process::isForegroundProcess()) instrument.releaseKey();
+    if (!testingOnly && !Process::isForegroundProcess()) releasePerformance();
     updateTone();
     if (auto status=names.poll(); status.isNotEmpty()) {
         message(status);
@@ -820,10 +912,10 @@ void Studio::timerCallback() {
 void Studio::resized() {
     auto r = getLocalBounds().reduced(24,0);
     auto top = r.removeFromTop(74);
-    top.removeFromLeft(205);
-    const int widths[]{90,101,72,74,62,79};
-    for (int index:{0,5,4,1,2,3}) {
-        const int w=widths[index]+jlimit(0,23,(getWidth()-980)/6);
+    top.removeFromLeft(getWidth()<1110?136:205);
+    const int widths[]{90,101,72,74,62,79,68};
+    for (int index:{0,6,5,4,1,2,3}) {
+        const int w=widths[index]+jlimit(0,23,(getWidth()-1110)/7);
         tabs[index].setBounds(top.removeFromLeft(w).reduced(3,19));
     }
     r.removeFromBottom(52);
@@ -861,6 +953,11 @@ void Studio::resized() {
     if (!detailed()) {
         auto frame=panelOnly ? getLocalBounds().reduced(17,0).withTrimmedBottom(48)
                                : r.withTrimmedBottom(86);
+        if (showingShapes()) {
+            const int h=jmin(roundToInt((r.getWidth()+14)*.174f)+10,r.getHeight()-246);
+            frame=r.withHeight(h);
+            shapes.setBounds(r.withTrimmedTop(h+5));
+        }
         instrument.setBounds(frame.expanded(12,0));
         instrument.setView(zoom.getSelectedId()-1);
         for (auto& c:controls) {
@@ -940,7 +1037,7 @@ void Studio::paint(Graphics& g) {
         summitMark.lineTo(65,46);
         g.setColour(mint);
         g.strokePath(summitMark, PathStrokeType(2.5f,PathStrokeType::curved,PathStrokeType::rounded));
-        label(g,{77,15,154,42},"Summit Studio",22,textColour,true);
+        label(g,{77,15,getWidth()<1110?80:154,42},getWidth()<1110?"Summit":"Summit Studio",22,textColour,true);
     }
     const auto& route = session.routing;
     const bool online = session.connected;
@@ -959,7 +1056,8 @@ void Studio::paint(Graphics& g) {
         + str("   ·   Ch ") + (route.channel(part) ? String(route.channel(part)) : str("—"));
     const auto program = patchPosition();
     int changes=0, pending=0;
-    for (auto id : controlIds) {
+    for (int id=0;id<int(registry.size());++id) {
+        if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
         changes += session.get(part,id).modified() ? 1 : 0;
         pending += session.get(part,id).pending ? 1 : 0;
     }
@@ -982,6 +1080,9 @@ void Studio::paint(Graphics& g) {
     if (noticeUntil > nowMs()) label(g,bottom,notice,15,orange,true);
     else if (readInfo.isNotEmpty() && (page==0 || page==3 || page==4))
         label(g,bottom,readInfo,15,session.readPending()?blue:orange,true);
+    else if (showingShapes()) {
+        label(g,bottom,"Drag the graph for local cutoff. Shift-drag for resonance. Curves illustrate relative timings and response.",15,soft);
+    }
     else if (page==0 && !selectionVisible()) {
         label(g,bottom,"Double-click the panel background to return to the full Summit.",14,soft);
     }
@@ -996,6 +1097,7 @@ void Studio::paint(Graphics& g) {
         auto infoArea=toolbar.withTrimmedLeft(364).withRight((target.isVisible()?target.getX():baseline.getX())-8);
         const auto compactContext=program+"  /  "+routeName;
         label(g,infoArea,infoArea.getWidth()<340 ? compactContext:context,15,textColour,true);
+        if (showingShapes()) return;
         if (!detailed()) {
             auto info=getLocalBounds().reduced(24,0).removeFromBottom(138).removeFromTop(86);
             g.setColour(edge);
@@ -1019,9 +1121,8 @@ void Studio::paint(Graphics& g) {
             if (!selectionVisible()) {
                 label(g,top,zoom.getText(),18,textColour,true);
                 label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
-                    part!=Part::single && (zoom.getSelectedId()==2 || zoom.getSelectedId()==8)
-                        ? "Select A or B to change the editor part. Other controls here are hardware only."
-                        : "Hardware only in this view. Select a control for details.",14,soft);
+                    zoom.getSelectedId()==8 ? "Drag the wheels. Pitch springs back. Use Hold to latch Animate pads."
+                        : "Select a control for details.",14,soft);
                 return;
             }
             label(g,top.removeFromLeft(244).withTrimmedRight(16),str(p.name),17,textColour,true);
@@ -1170,17 +1271,55 @@ bool Studio::smoke(const File& directory) {
             auto point=instrument.itemBounds(item).getCentre();
             if (getComponentAt(point)!=&instrument) return false;
             auto local=instrument.getLocalPoint(this,point).toFloat();
-            instrument.mouseDown(MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
-                ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false});
+            MouseEvent event{Desktop::getInstance().getMainMouseSource(),local,
+                ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false};
+            instrument.mouseDown(event);
+            instrument.mouseUp(event);
             return instrument.showingMenu();
         }
         return false;
     };
+    for (const auto& item:hardware::panelItems) if (item.shape==hardware::Shape::wheel) {
+        auto bounds=instrument.itemBounds(item);
+        auto local=instrument.getLocalPoint(this,bounds.getCentre().withY(bounds.getY()+2)).toFloat();
+        MouseEvent event{Desktop::getInstance().getMainMouseSource(),local,
+            ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false};
+        instrument.mouseDown(event);
+        const bool pitch=item.name=="Pitch";
+        const auto before=session.indicators(part).wheels;
+        if (pitch ? before.pitch!=16383 : before.modulation!=127) return false;
+        instrument.mouseUp(event);
+        const auto after=session.indicators(part).wheels;
+        if (pitch ? after.pitch!=8192 : after.modulation!=127) return false;
+        instrument.mouseDoubleClick(event);
+        if (session.indicators(part).wheels!=PerformanceState{}) return false;
+    }
+    if (!hit("Animate","Hold") || !hit("Animate","Animate 2") || session.indicators(part).animate[1]!=1 ||
+        !hit("Animate","Hold") || session.indicators(part).animate[1]!=0) return false;
+    if (!hit("Menu","Mod") || !hit("Menu","Page Next") || !instrument.lines()[0].contains("Slot 2")) return false;
+    if (!hit("Menu","Page Previous") || !instrument.lines()[0].contains("Slot 1")) return false;
+    show(6);
+    if (!shapes.isVisible() || !instrument.isVisible()) return false;
+    const auto cutoffId=findParameter("local_filter_frequency");
+    const auto initial=session.displayValue(part,"local_filter_frequency");
+    const auto pos=shapes.getLocalBounds().toFloat().getRelativePoint(.3f,.5f);
+    MouseEvent sweep{Desktop::getInstance().getMainMouseSource(),pos,ModifierKeys::leftButtonModifier,
+        1,0,0,0,0,&shapes,&shapes,{},pos,{},1,false};
+    shapes.mouseDown(sweep);
+    shapes.mouseUp(sweep);
+    if (!initial || session.get(part,cutoffId).value()==initial || !session.get(part,cutoffId).local) return false;
+    instrument.onEdit(cutoffId,*initial);
+    show(0);
+    if (shapes.isVisible()) return false;
     if (!hit("Menu","Osc") || !hit("Menu","Page Next") || !instrument.lines()[1].contains("KeySync")
         || !hit("Menu","Row 3") || !instrument.lines()[2].endsWith(">")) return false;
+    const auto before=session.indicators(part);
     if (!hit("Voice","Voice Mode") || !instrument.lines()[1].contains("Voice Mode")) return false;
     if (!hit("LFO 1","Type") || !instrument.lines()[1].contains("Type")) return false;
+    const auto after=session.indicators(part);
+    if (before.voice==after.voice || before.lfoType[0]==after.lfoType[0]) return false;
     if (!hit("Animate","Animate 1") || !instrument.lines()[1].contains("1 route")) return false;
+    if (session.indicators(part).animate[0]!=0) return false;
     if (!hit("Mod Envelopes","Select") || !instrument.lines()[0].contains("MOD ENVELOPE")) return false;
     if (!hit("Mod Envelopes","Select") || !keyPressed(KeyPress(KeyPress::escapeKey))) return false;
     show(5);
@@ -1252,6 +1391,9 @@ bool Studio::smoke(const File& directory) {
         if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() || !PNGImageFormat().writeImageToStream(image,out)) return false;
     }
     if (!keyPressed(KeyPress(KeyPress::escapeKey)) || !zoom.isVisible() || !tabs[0].isVisible()) return false;
+    if (!hit("Master","Multi") || !session.routing.multi) return false;
+    if (!hit("Multimode","Split") || session.indicators(part).multiMode!=1) return false;
+    if (!hit("Master","Single") || session.routing.multi) return false;
     mode.setSelectedId(2,sendNotificationSync);
     target.setSelectedId(2,sendNotificationSync);
     if (part != Part::b || !session.routing.multi) return false;
@@ -1393,6 +1535,9 @@ bool Studio::smoke(const File& directory) {
     setSize(1560,794);
     noticeUntil=0;
     if (!checkImage("private-panel")) return false;
+    show(6);
+    if (!showingShapes() || !checkImage("private-shapes")) return false;
+    show(0);
     instrument.openMenu("Osc");
     sync();
     if (!checkImage("private-oled")) return false;

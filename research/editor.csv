@@ -32,3 +32,38 @@ delay_level,Delay level,knob,0,guide,Delay level amount.
 delay_feedback,Delay feedback,knob,0,guide,Delay feedback amount.
 reverb_level,Reverb level,knob,0,guide,Reverb level amount.
 reverb_time,Reverb time,knob,0,guide,Reverb time amount.
+mod_matrix_selection,Mod slot,panel,-1,guide,Selected slot in the main modulation matrix.
+voice_mode,Voice mode,panel,0,guide,Voice mode on the selected Summit part.
+voice_keyboard_octave,Keyboard octave,panel,64,guide,Keyboard octave on the selected Summit part.
+oscillator_1_range,Osc 1 range,panel,0,guide,Osc 1 range on the selected Summit part.
+oscillator_2_range,Osc 2 range,panel,0,guide,Osc 2 range on the selected Summit part.
+oscillator_3_range,Osc 3 range,panel,0,guide,Osc 3 range on the selected Summit part.
+oscillator_1_wave,Osc 1 wave,panel,0,guide,Osc 1 wave on the selected Summit part.
+oscillator_2_wave,Osc 2 wave,panel,0,guide,Osc 2 wave on the selected Summit part.
+oscillator_3_wave,Osc 3 wave,panel,0,guide,Osc 3 wave on the selected Summit part.
+oscillator_1_shape_source,Osc 1 source,panel,0,guide,Osc 1 source on the selected Summit part.
+oscillator_2_shape_source,Osc 2 source,panel,0,guide,Osc 2 source on the selected Summit part.
+oscillator_3_shape_source,Osc 3 source,panel,0,guide,Osc 3 source on the selected Summit part.
+filter_slope,Filter slope,panel,0,guide,Filter slope on the selected Summit part.
+filter_shape,Filter shape,panel,0,guide,Filter shape on the selected Summit part.
+filter_env_select,Filter envelope,panel,0,guide,Filter envelope on the selected Summit part.
+mod_envelope_select,Mod envelope,panel,0,guide,Mod envelope on the selected Summit part.
+lfo_1_range,LFO 1 range,panel,0,guide,LFO 1 range on the selected Summit part.
+lfo_2_range,LFO 2 range,panel,0,guide,LFO 2 range on the selected Summit part.
+lfo_1_wave,LFO 1 wave,panel,0,guide,LFO 1 wave on the selected Summit part.
+lfo_2_wave,LFO 2 wave,panel,0,guide,LFO 2 wave on the selected Summit part.
+effects_master_bypass,Effects bypass,panel,0,guide,Effects bypass on the selected Summit part.
+delay_sync,Delay sync,panel,0,guide,Delay sync on the selected Summit part.
+reverb_type,Reverb size,panel,0,guide,Reverb size on the selected Summit part.
+arp_clock_on,Arp on,panel,0,guide,Arp on on the selected Summit part.
+arp_clock_key_latch,Key latch,panel,0,guide,Key latch on the selected Summit part.
+animate_1_hold,Animate 1,panel,0,guide,Animate 1 on the selected Summit part.
+animate_2_hold,Animate 2,panel,0,guide,Animate 2 on the selected Summit part.
+mod_envelope_1_attack,Mod 1 attack,panel,0,guide,Mod 1 attack on the selected Summit part.
+mod_envelope_1_decay,Mod 1 decay,panel,0,guide,Mod 1 decay on the selected Summit part.
+mod_envelope_1_sustain,Mod 1 sustain,panel,0,guide,Mod 1 sustain on the selected Summit part.
+mod_envelope_1_release,Mod 1 release,panel,0,guide,Mod 1 release on the selected Summit part.
+mod_envelope_2_attack,Mod 2 attack,panel,0,guide,Mod 2 attack on the selected Summit part.
+mod_envelope_2_decay,Mod 2 decay,panel,0,guide,Mod 2 decay on the selected Summit part.
+mod_envelope_2_sustain,Mod 2 sustain,panel,0,guide,Mod 2 sustain on the selected Summit part.
+mod_envelope_2_release,Mod 2 release,panel,0,guide,Mod 2 release on the selected Summit part.

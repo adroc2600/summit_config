@@ -35,6 +35,7 @@ public:
     bool summitPair() const;
     bool readCurrent(BufferMode);
     bool sendNote(Note);
+    bool perform(Performance);
     bool sendProgram(const std::array<std::uint8_t, 2>&);
     bool send(const std::array<std::uint8_t, 3>& cc);
 
@@ -51,6 +52,7 @@ private:
     bool portsChanged = false;
     bool selected = false;
     std::optional<Note> playing;
+    std::array<std::optional<Performance>,4> gestures{};
 
     void updateConnections();
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage&) override;

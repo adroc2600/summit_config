@@ -158,6 +158,7 @@ arp_clock_swing,244,byte
 arp_clock_on,245,byte
 arp_clock_key_latch,246,byte
 arp_clock_key_sync,247,byte
+mod_matrix_selection,251,byte
 mod_matrix_1_depth,254,byte
 mod_matrix_2_depth,258,byte
 mod_matrix_3_depth,262,byte

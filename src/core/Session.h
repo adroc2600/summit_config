@@ -38,7 +38,14 @@ struct Record {
 };
 
 // -1 denotes an unavailable indication. These readings have no send capability.
+struct PerformanceState {
+    int pitch=8192, modulation=0;
+    bool operator==(const PerformanceState&) const = default;
+};
+enum class LocalPanel { none, chorus, fm1, fm2, fm3, wave3, wave4, sync3, sync4, ampLoop, mod1Loop, mod2Loop };
 struct PanelReadings {
+    PerformanceState wheels;
+    bool pending=false;
     bool assignmentsKnown=false;
     int voice=-1, octave=-1, multiMode=-1;
     std::array<int,3> range{}, wave{}, loop{}, shapeSource{}, fmSource{};
@@ -64,6 +71,14 @@ public:
     bool playKey(Part, int number, int velocity, TimeMs, const SendNote&);
     void releaseKey(TimeMs, const SendNote&);
     Keys keys() const;
+    PerformanceState wheelPositions(Part part) const { return wheels[int(part)]; }
+    using SendPerformance=std::function<bool(Performance)>;
+    bool perform(Part, Gesture, int value, TimeMs, const SendPerformance&);
+    void releasePerformance(TimeMs, const SendPerformance&);
+    void clearGesture(Gesture, TimeMs, const SendPerformance&);
+    std::optional<int> displayValue(Part part, std::string_view key) const;
+    bool cycleLocal(Part,LocalPanel);
+    bool localIndicator(Part,LocalPanel) const;
     PanelReadings indicators(Part) const;
     Routes routes(Part) const;
     using ReadCurrent = std::function<bool(BufferMode)>;
@@ -99,6 +114,7 @@ public:
     std::optional<int> menuValue(Part, const MenuField&) const;
     bool showingLfo4(Part part) const { return fourth[int(part)]; }
     void switchLfo(Part);
+    int simulatedLayout=-1;
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;
     unsigned discarded = 0;
@@ -120,7 +136,12 @@ public:
     void clearLog();
     std::string exportLog() const;
 private:
+    int panelField(Part,int payload,int high) const;
     std::array<Keys,16> incomingNotes{};
+    std::array<PerformanceState,3> wheels{};
+    std::array<std::optional<Performance>,4> gestures{};
+    std::array<std::map<int,int>,3> localFields;
+    void observePerformance(Part,Gesture,int value,TimeMs,bool sent);
     std::optional<Note> playing;
     std::map<int,SinglePatch> singles;
     std::optional<SinglePatch> current;

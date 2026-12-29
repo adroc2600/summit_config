@@ -8,7 +8,8 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Single CC | Officially documented | Bn cc value, n = channel minus one. Only the editor registry subset is writable. See the [per-knob table](PARAMETER_REFERENCE.md) for the exact CCs and display ranges. Check each inclusive range. |
 | Mixer VCA gain and arp rhythm | Summit appendix MIDI implementation table, firmware 2.1 reference | Send complete NRPN 0:42 or 0:118 plus seven-bit Data Entry MSB. Rhythm is limited to 0–32. |
 | FM NRPN | Officially documented | Standard 7-bit Data Entry. Require explicit 2.1+ selection for hardware output. Confirm on actual firmware. |
-| Paired CC | Hardware verification required for packing | Official controller associations. Show raw halves and their generic 14-bit concatenation for diagnosis only. Never scale to a Summit value or send. |
+| Paired CC | Hardware verification required for packing | Display the halves and their generic 14-bit concatenation. For cutoff and LFO 1/2 rate, show the normalized position on exact 64-unit grid points. No paired CC transmission. |
+| Panel buttons and Mod envelope sliders | [Summit appendix, MIDI parameter table](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix), firmware 2.1 reference | Use only the [listed panel addresses](PARAMETER_REFERENCE.md) and the documented output ranges. Filter Shape stops at 2. |
 | Other NRPNs and enumerations | Per inventory | Decode complete selector sequences, display numeric data and documented names. No writes or implied option order. |
 | Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. No mode switch or part-specific program is sent. |
 | Single/Multi channel assignment | Officially documented | Explicit Global in Single and either A or B in Multi. Require distinct channels in Multi. No Both or Global edits in Multi. |
@@ -25,7 +26,13 @@ For firmware 2.1 the reference is the [Summit guide, Settings menu, MIDI channel
 
 Receive Note Off and velocity-zero Note On as releases. Merge active channel states for the keyboard. CC 120 and CC 123 clear received keys on their channel. Input never triggers a note transmission. Local On allows direct playing on the instrument. Computer monitoring is an independent audio option.
 
-The [Summit appendix, MIDI implementation chart](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) identifies Voice Mode (NRPN 0/2), Filter Env Select (0/47), Mod Envelope Select (0/59), LFO 1 Wave (0/69) and Animate Hold (CC 114 and 115). Hold is a live observation. A modulation assignment is inferred separately from nonzero depths on routes using an Animate source. Panel indications add no CC, NRPN or SysEx writes.
+The [Summit appendix, MIDI implementation chart](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) identifies Voice Mode (NRPN 0/2), Filter Env Select (0/47), Mod Envelope Select (0/59), LFO 1 Wave (0/69) and Animate Hold (CC 114 and 115). Incoming Hold is a live observation. A modulation assignment is inferred separately from nonzero depths on routes using an Animate source. A pointer press sends the documented value 1. Release sends 0 unless the app is latching that pad. This is a Hold operation. The chart gives no separate remote command for the physical button contact.
+
+The [MIDI Association voice messages](https://midi.org/summary-of-midi-1-0-messages) specify Pitch Bend as En, LSB, MSB. Send the full 14-bit range and return to 8192 on release. [CC 1](https://midi.org/midi-1-0-control-change-messages) is the modulation wheel MSB, 0–127. These gestures follow the note route immediately, including with parameter output disabled. Never coalesce away a release. Track the original channel for neutral messages on exit or reconfiguration. Device close attempts to release any still owned by that output. The simulator never calls a hardware sender.
+
+The Summit chart lists Filter Frequency CC 29 and 61 and the two LFO rate pairs. The display accepts both halves on one channel within 100 ms and uses the upper eight bits when all six trailing bits are zero. This normalized preview is provisional. Incomplete and off-grid pairs stay diagnostic. The app never sends these pairs.
+
+The [Summit hardware overview, Menu buttons](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes local menu toggles. No reviewed MIDI chart entry opens an arbitrary OLED page or streams the LCD. Mod Matrix Selection NRPN 0/125 selects a main slot 0–15. Browsing that slot on the panel can send the selection when armed. It does not edit a modulation route or prove that the hardware has opened Mod.
 
 ## Current buffer read
 
@@ -41,7 +48,7 @@ The [Summit guide, Settings → Backup](https://userguides.novationmusic.com/hc/
 
 Accept a 527-byte frame starting with `F0 00 20 29 01 11 01 33` and ending with `F7`. Require 7-bit data, command 0 or 1 at byte 8 and zero reserved fields at 9–11 and 14–15. The unaddressed variant uses command 0 and zero at 12–13. For addressed frames interpret 12 as bank 1–4 and 13 as the zero-based slot. The 16 printable name bytes begin at index 16. Reject empty names and other models, lengths and commands. This describes the supported subset.
 
-The [Single mapping](research/single_fields.csv) and [menu links](research/menu_links.csv) use payload numbering from the Summit composition reference. Add 14 for the frame offset including F0. For a mapped pair, take twice the first byte plus bit 6 of the second, accepting only 0 or 64 for the latter. Unknown encodings and out-of-range results remain unavailable. This rule applies only to patch payloads. A paired MIDI CC is still diagnostic. No patch payload can be sent.
+The [Single mapping](research/single_fields.csv) and [menu links](research/menu_links.csv) use payload numbering from the Summit composition reference. Add 14 for the frame offset including F0. For a mapped pair, take twice the first byte plus bit 6 of the second, accepting only 0 or 64 for the latter. Unknown encodings and out-of-range results remain unavailable. This rule applies only to patch payloads. Paired MIDI observations use the separate display rule above. No patch payload can be sent.
 
 ## Current Multi
 

@@ -1,6 +1,13 @@
 # Summit acceptance record
 
-**Status for 0.5.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.6.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+
+## Shapes and performance acceptance
+
+1. With low monitoring levels, check a Single and both Multi parts. Compare the three envelopes, LFO waveforms and free or sync codes. Turn the Summit cutoff knob slowly. Log both CC halves at minimum, adjacent steps, centre and maximum. Compare normalized positions and the next current dump. Check the moving marker, passband, slope and resonance separately. The plot is an illustrative model.
+2. Inspect all new [panel mappings](PARAMETER_REFERENCE.md) on a test patch. Arm after checking the route. Compare one switch or envelope stage at a time and record the hardware value, MIDI bytes and an independent read. Repeat in both directions. A main slot change can send NRPN 0/125 when armed. Ordinary menu keys send no menu-change commands.
+3. Select an expendable patch with a known nonzero Animate route. Test short presses and latch/release on each pad. Capture CC 114 and 115 with values 1 and 0, checking the audible result independently. Confirm a pad has no lingering effect after the app loses focus.
+4. Check pitch extremes, centre return, modulation retention and reset. Repeat on each part and ensure neutral values go to the original channel. Check no incoming performance events are echoed. Avoid the wheels, keyboard and Animate pads when passive monitoring is required.
 
 ## Panel and keyboard checks
 
