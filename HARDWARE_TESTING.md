@@ -1,16 +1,25 @@
 # Summit acceptance record
 
-**Status for 0.2.2 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.2.3 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## Controlled test
 
 1. Read [the capture procedure](docs/TRANSFER_CAPTURE.md). Record OS version and architecture, app version, Summit firmware, port names, channel assignments, PatchCue, mode, Multi type and original MIDI settings. Use a test patch you can share, back up important sounds independently, lower monitoring volume and remove DAW echo routes. Do not press Save or Initialise.
-2. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
+2. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable parameter output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
 3. In Single record Attack, Sustain, Resonance and signed Amp Env depth one at a time. Verify the active envelope source on the hardware. Record displayed and transmitted values. For Glide check both states. For FM select manual amount, verify firmware and capture the complete selector, data sequence and channel for each path.
    Repeat for the added rows in the [parameter table](PARAMETER_REFERENCE.md). Use Manual for oscillator shape and turn delay Sync off. Record the three messages for VCA gain and arp rhythm separately. Verify that CC 38 moves only oscillator 2 Mod Env 2 pitch after a prior NRPN. Confirm that purple knobs and patch labels generate no output.
 4. Use **Set reference** on observed values. Change one physically. The pointer should follow the new observation while Ref remains fixed. Check numeric difference. Keep absolute physical position marked unknown. Enable output only after confirming the destination. Move one known value a small amount in the app, observe OUT and verify the result independently on the instrument or by a before/after dump. Check **Restore selected** against that original observation. Neither an OUT row nor a matching echo proves success. Disable output.
-5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and output disarms. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
+5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and parameter output disarms. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
 6. Collect the raw examples below. Restore the original MIDI settings when done. Do not send any capture back to the instrument.
+
+## Patch selection check
+
+Protect unsaved edits and keep parameter output disabled. Use an independent monitor. Record firmware, Global channel, mode and the displayed bank and program throughout.
+
+1. With Bank/Patch on Rec+Tran, change a patch on the instrument. Check received bank and program on Global and the **IN** indicator. Verify no output. Confirm that a missing bank never displays a guessed factory title.
+2. In the app select C017. Choosing the menus and cancelling the first **Load** confirmation must send nothing. Confirm **Load** and check `B0 00 00`, `B0 20 03`, then `C0 11` on channel 1, adjusting status for the actual Global channel. Verify the display independently. Record any PatchCue behavior.
+3. Check **Patch −/+** on the toolbar and panel, including B127 to C000. Verify **Lock patches** restores confirmation. Repeat in Multi with the hardware mode matched. Ensure no program message goes to Part A or B.
+4. Compare a known factory slot against the optional list and test a local override. Changing the label must produce no MIDI. Return to the slot and check that the override persists. Clear it to restore the factory name.
 
 ## Acceptance matrix
 
@@ -24,6 +33,7 @@
 | 6 | Reference stability | Reference remains fixed during both edit directions | Not run |
 | 7 | Parameter restore | Correct address, channel and original value | Not run |
 | 8 | Physical patch change | Bank/PC sequence, state invalidation, then retrieval | Invalidation untested. Retrieval gated |
+| 8a | Application patch selection | Bank and program timing, confirmation, lock, mode and independent hardware display | Not run |
 | 9 | Matrices | All 16 main and four FX slots checked independently | Gated on addresses and enums |
 | 10 | Part isolation | A/B before and after in all three Multi layouts | Not run |
 | 11 | Save and export | Raw export byte identity, unknown regions preserved after codec changes | Raw untested. Modified export gated |

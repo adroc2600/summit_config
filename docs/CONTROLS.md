@@ -22,7 +22,7 @@ Treat the part and mode backlights, octave brightness, LFO, voice-mode, oscillat
 
 A knob can edit several values. Oscillator shape and FM each have three independent amounts. Filter envelope depth has two. Modulation envelope sliders and LFO 3/4 controls follow the selected target. Rate and delay controls change meaning under sync. Resolve the target, active part and clock mode before editing. A parameter message alone does not establish physical position or the currently selected button. The filter documentation disagrees about the modulation envelope number, so only the amplifier envelope mapping is selected for editing.
 
-The 56 populated `implemented_id` fields link the panel to 33 MIDI controls and 23 independent [local controls](../research/local_controls.csv). The Value encoder adjusts the selection. Local values have no MIDI address and never enter the output queue. `documented_mapping` means the corresponding selected parameter has protocol evidence. Hardware testing is still required. `hardware_verification_required` keeps unbound controls out of the editor, even where a related MIDI parameter is documented. `manual` reserves a workflow for the instrument. `indicator_only` denotes a display. `unsupported_or_unavailable` indicates there is no usable CC/NRPN mapping for that function in the current sources.
+The 56 populated `implemented_id` fields link the panel to 33 MIDI controls and 23 independent [local controls](../research/local_controls.csv). The Value encoder adjusts the selection. The two Master buttons marked `program_change` use the [separate patch selection path](../MIDI_PROTOCOL.md) and do not add parameter addresses. Local values have no MIDI address and never enter the output queue. `documented_mapping` means the corresponding selected parameter has protocol evidence. Hardware testing is still required. `hardware_verification_required` keeps unbound controls out of the editor, even where a related MIDI parameter is documented. `manual` reserves a workflow for the instrument. `indicator_only` denotes a display. `unsupported_or_unavailable` indicates there is no usable CC/NRPN mapping for that function in the current sources.
 
 ## Reading the display inventory
 
@@ -42,7 +42,7 @@ The guide's initial value is a reference for an Init sound or a system setting. 
 Consult [matrix options](../research/matrix.json), [clock divisions](../research/clock_divisions.json) and the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) for longer option lists. The list order does not establish MIDI values. Conflict notes flag inconsistent limits for arp chance, chorus feedback and FX depth, the pedal 2 mode list and a duplicated default MIDI channel. Check the firmware and actual settings before testing. The guide's Multi selection page can show a placeholder bank and number for embedded parts. Do not derive the source slot of a part or the contents of stored memory from that display.
 
 
-## Panel rendering in 0.2.2
+## Panel rendering in 0.2.3
 
 The [Summit overhead product view](https://novationmusic.com/products/summit) and [numbered guide](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) informed the layout. The product photo is a visual reference only. The app draws switches, markings, keys and the enclosure with JUCE.
 

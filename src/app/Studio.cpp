@@ -1,5 +1,6 @@
 #include "HardwarePanel.h"
 #include "Devices.h"
+#include "PatchNames.h"
 #include <chrono>
 #include <future>
 
@@ -123,6 +124,10 @@ class Studio final : public Component, private Timer {
     Part part = Part::single;
     hardware::Panel instrument;
     ComboBox zoom;
+    PatchNames names;
+    ComboBox bank, programs;
+    TextButton loadPatch{"Load"}, backPatch{"Patch -"}, patch{"Patch +"};
+    TextButton fetchNames{"Get factory names"}, lockPatches{"Lock patches"};
     Label patchTitle;
     unsigned labelContext = 0;
     TextButton previous{"<"}, next{">"};
@@ -149,18 +154,20 @@ class Studio final : public Component, private Timer {
     String notice;
     TimeMs noticeUntil = 0;
     bool simulated = true, simulationOnline = true;
-    TextButton baseline{"Set reference"}, restore{"Restore selected"}, move{"Move control"}, patch{"Next patch"};
+    TextButton baseline{"Set reference"}, restore{"Restore selected"}, move{"Move control"};
     ComboBox target;
     TextButton setA{"Set A"}, setB{"Set B"}, exportPair{"Export pair"}, sample{"Test frame"}, partial{"Partial frame"};
     TextEditor notes, differences;
     ComboBox mode, endpoint, inputs, outputs, global, chA, chB;
-    ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable output"};
+    ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable parameter output"};
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"};
     std::unique_ptr<FileChooser> chooser;
     std::future<String> result;
     std::array<std::vector<Component*>,4> groups;
 public:
-    Studio() {
+    explicit Studio(bool testing=false)
+        : names(testing ? File{} : File::getSpecialLocation(File::userApplicationDataDirectory)
+                                       .getChildFile("Summit Studio")) {
         setLookAndFeel(&theme);
         setOpaque(true);
         for (int i=0; i<4; ++i) {
@@ -168,22 +175,31 @@ public:
             tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings"}[i]);
             tabs[i].onClick = [this,i] { show(i); };
         }
-        groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next};
+        groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next,
+                     &bank, &programs, &loadPatch, &backPatch, &fetchNames, &lockPatches};
         patchTitle.setEditable(true,true);
         patchTitle.setFont(font(17,true));
         patchTitle.setColour(Label::textColourId,mint);
         patchTitle.setColour(Label::backgroundColourId,surface);
-        patchTitle.setTooltip("Click to label this session locally. No patch write.");
+        patchTitle.setTooltip("Click to edit a local label. Known USB slots retain labels by mode and bank. Clear to reset.");
         patchTitle.onEditorShow = [this] {
             if (auto* field=patchTitle.getCurrentTextEditor()) {
                 field->setInputRestrictions(20);
-                field->setText(str(session.patchName),false);
+                field->setText(currentName(),false);
                 field->selectAll();
             }
         };
         patchTitle.onTextChange = [this] {
-            if (session.contextId==labelContext)
-                session.patchName=patchTitle.getText().trim().substring(0,20).toStdString();
+            if (session.contextId!=labelContext) return;
+            auto label=patchTitle.getText().trim().substring(0,20);
+            if (auto slot=session.displayedSlot(); !simulated && slot) {
+                if (!names.label(session.routing.multi,*slot,label))
+                    message("Could not save the local label to disk.");
+                refreshPrograms();
+            } else {
+                session.patchName=label.toStdString();
+                if (!simulated) message("Bank unavailable. This label lasts until the next patch change.");
+            }
             sync();
         };
         instrument.onName=[this]{ if (patchTitle.isEnabled()) patchTitle.showEditor(); };
@@ -261,7 +277,7 @@ public:
             session.simulateMove(part, selected, p.low + (live - p.low + 17) % (p.high - p.low + 1), nowMs());
             sync();
         };
-        patch.onClick = [this] { session.simulatePatch((session.program.value_or(0)+1)%128,nowMs()); sync(); };
+        preparePatches();
         monitor.exportNow = [this] { chooseExport(false); };
         prepareCapture();
         prepareSettings();
@@ -296,6 +312,14 @@ private:
         if (!session.restore(part,selected,nowMs())) message("No restorable difference, or output is locked.");
         sync();
     }
+    void preparePatches();
+    void refreshPrograms();
+    PatchSlot destination() const { return {bank.getSelectedId(),programs.getSelectedId()-1}; }
+    void choosePatch(PatchSlot);
+    void sendPatch(PatchSlot);
+    String currentName() const;
+    String patchPosition() const;
+    String patchText() const;
     void prepareCapture();
     void prepareSettings();
     void chooseExport(bool pair);
@@ -304,6 +328,106 @@ private:
     void sync();
     void timerCallback() override;
 };
+
+void Studio::preparePatches() {
+    bank.addItemList({"Bank A","Bank B","Bank C","Bank D"},1);
+    bank.setSelectedId(1,dontSendNotification);
+    bank.onChange=[this]{refreshPrograms();};
+    programs.setTooltip("Choose a destination, then press Load. The title shows the current patch.");
+    loadPatch.onClick=[this]{choosePatch(destination());};
+    instrument.onPatch=[this](int direction) {
+        choosePatch(session.displayedSlot().value_or(destination()).step(direction));
+    };
+    backPatch.onClick=[this]{instrument.onPatch(-1);};
+    patch.onClick=[this]{instrument.onPatch(1);};
+    lockPatches.onClick=[this]{session.enablePatches(false); sync();};
+    fetchNames.setTooltip("Download Novation's published Single and Multi factory names. Custom patches may differ.");
+    fetchNames.onClick=[this] {
+        names.fetch();
+        sync();
+    };
+}
+
+void Studio::refreshPrograms() {
+    int selectedId=jmax(1,programs.getSelectedId());
+    programs.clear(dontSendNotification);
+    for (int i=0;i<128;++i) {
+        auto entry=String(i).paddedLeft('0',3);
+        if (!simulated) {
+            auto name=names.lookup(session.routing.multi,{bank.getSelectedId(),i});
+            if (name.isNotEmpty()) entry+="   "+name;
+        }
+        programs.addItem(entry,i+1);
+    }
+    programs.setSelectedId(selectedId,dontSendNotification);
+}
+
+String Studio::currentName() const {
+    if (auto slot=session.displayedSlot(); !simulated && slot)
+        return names.lookup(session.routing.multi,*slot);
+    return str(session.patchName);
+}
+
+String Studio::patchPosition() const {
+    if (auto slot=session.displayedSlot()) {
+        auto code=str(slot->code());
+        if (simulated) return "SIM "+code;
+        auto source=names.custom(session.routing.multi,*slot) ? " Local" : names.hasFactory() ? " Factory" : "";
+        return (session.sentSlot ? "Sent " : "IN ")+code+source;
+    }
+    if (session.program) {
+        const auto ch=session.programChannel;
+        return String(ch==session.routing.global ? "Program " : ch==session.routing.a ? "Part A " : "Part B ")
+            +String(*session.program).paddedLeft('0',3);
+    }
+    return "No program";
+}
+
+String Studio::patchText() const {
+    auto name=currentName();
+    if (name.isNotEmpty()) return name;
+    if (auto slot=session.displayedSlot())
+        return String(session.routing.multi ? "Multi " : "Single ")+str(slot->code());
+    return session.program ? patchPosition() : String("Choose a patch");
+}
+
+void Studio::choosePatch(PatchSlot slot) {
+    if (session.patchPending() || !slot.valid()) return;
+    if (!session.connected || (!simulated && (!devices.inputOpen() || !devices.outputOpen()))) {
+        message("Choose the Summit MIDI input and output in Settings.");
+        return;
+    }
+    if (!session.routing.valid()) { message("Check the MIDI channels in Settings."); return; }
+    if (simulated) return sendPatch(slot);
+    bool edits=false;
+    for (auto p : {Part::single,Part::a,Part::b})
+        for (int id:controlIds) {
+            const auto& state=session.get(p,id);
+            edits |= state.modified() || state.pending || state.local || state.lastEdit>=0;
+        }
+    if (session.patchOutput() && session.displayedSlot() && !edits) return sendPatch(slot);
+    const auto title=String("Load ")+(session.routing.multi ? "Multi " : "Single ")+str(slot.code())+"?";
+    AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,title,
+        "Output "+outputs.getText()+"   /   Global channel "+String(session.routing.global)
+        +"\n\nMatch the mode on Summit and set Bank/Patch to Rec+Tran. Switching patches can discard unsaved edits."
+         "\n\nLoad enables further patch changes until you lock patches or change the connection or routing.",
+        "Load", "Cancel", this, ModalCallbackFunction::create(
+            [safe=Component::SafePointer<Studio>(this),context=session.contextId,slot](int ok){
+                if (ok && safe && safe->session.contextId==context && !safe->simulated
+                    && safe->devices.inputOpen() && safe->devices.outputOpen())
+                    safe->sendPatch(slot);
+            }));
+}
+
+void Studio::sendPatch(PatchSlot slot) {
+    const bool enabled=session.patchOutput();
+    if (!simulated) session.enablePatches(true);
+    if (!session.requestPatch(slot,nowMs())) {
+        session.enablePatches(enabled);
+        message("Patch was not queued. Wait for MIDI to settle and try again.");
+    } else noticeUntil=0;
+    sync();
+}
 
 void Studio::prepareCapture() {
     differences.setMultiLine(true);
@@ -348,7 +472,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.2.2\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.2.3\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -449,23 +573,35 @@ void Studio::sync() {
     if (labelContext!=session.contextId) {
         patchTitle.hideEditor(true);
         labelContext=session.contextId;
+        const auto slot=session.displayedSlot();
+        bank.setSelectedId(slot ? slot->bank : 1,dontSendNotification);
+        refreshPrograms();
+        const auto number=slot ? slot->number : session.programChannel==session.routing.global ? session.program.value_or(0) : 0;
+        programs.setSelectedId(number+1,dontSendNotification);
     }
-    patchTitle.setEnabled(online && valid);
+    const bool browser=page==0 && !panelOnly;
+    for (auto* c : std::initializer_list<Component*>{&bank,&programs,&loadPatch,&backPatch,&patch}) {
+        c->setVisible(browser);
+        c->setEnabled(!session.patchPending());
+    }
+    lockPatches.setVisible(browser && !simulated && session.patchOutput());
+    fetchNames.setVisible(browser && !simulated);
+    fetchNames.setEnabled(!names.loading());
+    fetchNames.setButtonText(names.loading() ? "Downloading..." : names.hasFactory() ? "Refresh names" : "Get factory names");
+    patchTitle.setEnabled(online && valid && !session.patchPending());
     patchTitle.setColour(Label::textColourId,simulated ? mint : purple);
     if (!patchTitle.isBeingEdited())
-        patchTitle.setText(session.patchName.empty() ? String("Enter patch name") : str(session.patchName),dontSendNotification);
+        patchTitle.setText(patchText(),dontSendNotification);
     previous.setVisible(page==0 && detailed());
     next.setVisible(page==0 && detailed());
     target.setVisible(page==0 && !panelOnly && session.routing.multi);
     move.setVisible(page==0 && !panelOnly && simulated);
-    patch.setVisible(page==0 && !panelOnly && simulated);
     move.setEnabled(online && valid && selectionVisible());
-    patch.setEnabled(online && valid);
     baseline.setEnabled(online && valid);
     const auto& s = session.get(part,selected);
     restore.setEnabled(selectionVisible() && session.canEdit(part,selected) && s.reference && (s.modified() || s.pending));
     if (page == 0) {
-        if (!detailed()) instrument.setDisplay(session,part,selected);
+        if (!detailed()) instrument.setDisplay(session,part,selected,patchText(),patchPosition());
         for (auto& c : controls) c->update(session.get(part,c->id), session.canEdit(part,c->id), selected==c->id);
     }
     sample.setVisible(page==2 && simulated);
@@ -478,7 +614,7 @@ void Studio::sync() {
     inputs.setEnabled(!simulated);
     outputs.setEnabled(!simulated);
     fm.setEnabled(!simulated);
-    arm.setEnabled(!simulated && online && devices.outputOpen() && valid);
+    arm.setEnabled(!simulated && online && devices.outputOpen() && valid && !session.patchPending());
     arm.setToggleState(!simulated && session.armed,dontSendNotification);
     disconnect.setButtonText(simulationOnline ? "Disconnect" : "Reconnect");
     disconnect.setVisible(page==3 && simulated);
@@ -489,6 +625,7 @@ void Studio::sync() {
 void Studio::timerCallback() {
     const auto now = nowMs();
     if (!simulated) {
+        const bool pending=session.patchPending();
         if (now - lastScan > 1250) refreshDevices(false);
         const auto dropped = devices.takeDropped();
         if (dropped > 0) session.loss(dropped,now);
@@ -500,8 +637,17 @@ void Studio::timerCallback() {
             if (packet->partial) session.partial(packet->partial,packet->time);
             else session.receive(packet->bytes, packet->time);
         }
-        if (!backlog) session.tick(now,[this](const CC& cc){ return devices.send(cc); });
+        if (!backlog) {
+            session.tick(now,[this](const CC& cc){ return devices.send(cc); },
+                            [this](const ProgramChange& pc){ return devices.sendProgram(pc); });
+        }
+        if (pending && !session.patchPending() && !session.patchOutput())
+            message("Patch change interrupted. Check MIDI Monitor and the Summit display.");
     } else session.tick(now,{});
+    if (auto status=names.poll(); status.isNotEmpty()) {
+        message(status);
+        refreshPrograms();
+    }
     if (result.valid() && result.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         try { message(result.get()); }
         catch (const std::exception& e) { message(String("Export failed. ") + e.what()); }
@@ -535,6 +681,19 @@ void Studio::resized() {
     isolate.setBounds(getWidth()-125,panelOnly?getHeight()-42:19,101,panelOnly?30:36);
     zoom.setBounds(toolbar.withWidth(157));
     patchTitle.setBounds(panelOnly ? Rect(21,getHeight()-42,182,30) : toolbar.withTrimmedLeft(170).withWidth(182));
+    auto strip=r.removeFromTop(42).withHeight(32);
+    auto leftButton=[&](Component& c, int width) {
+        c.setBounds(strip.removeFromLeft(width));
+        strip.removeFromLeft(8);
+    };
+    leftButton(backPatch,82);
+    leftButton(bank,100);
+    leftButton(programs,jmin(295,getWidth()-755));
+    leftButton(loadPatch,72);
+    leftButton(patch,82);
+    fetchNames.setBounds(strip.removeFromRight(164));
+    strip.removeFromRight(8);
+    lockPatches.setBounds(strip.removeFromRight(124));
     instrument.setVisible(page==0 && !detailed());
     for (auto& c:controls) c->setCompact(!detailed());
     if (!detailed()) {
@@ -552,16 +711,12 @@ void Studio::resized() {
                 if (!c->getBounds().isEmpty()) { selected=c->id; break; }
         }
         auto actionBar=r.removeFromBottom(86).reduced(0,10).removeFromBottom(31);
-        patch.setBounds(actionBar.removeFromRight(103));
-        actionBar.removeFromRight(8);
         move.setBounds(actionBar.removeFromRight(110));
     } else {
         auto bar=r.removeFromBottom(48).reduced(0,8);
         previous.setBounds(bar.removeFromLeft(39));
         bar.removeFromLeft(86);
         next.setBounds(bar.removeFromLeft(39));
-        patch.setBounds(bar.removeFromRight(103));
-        bar.removeFromRight(8);
         move.setBounds(bar.removeFromRight(110));
         const int first=largePage*perPage;
         bool found=false;
@@ -624,7 +779,7 @@ void Studio::paint(Graphics& g) {
     const bool online = session.connected;
     auto status = !route.valid() ? "Check channels" : simulated ?
         (online ? "Simulator" : "Simulator offline") :
-        (!online ? "Input offline" : session.armed ? "Output enabled" : "Listening only");
+        (!online ? "Input offline" : session.armed ? "Output enabled" : session.patchOutput() ? "Patch output" : "Listening only");
     const int statusY=panelOnly ? getHeight()-44 : 20;
     auto statusBox = Rect(getWidth()-(page==0?264:194),statusY,136,34);
     g.setColour(online && route.valid() ? simulated ? purple : mint : orange);
@@ -634,8 +789,7 @@ void Studio::paint(Graphics& g) {
     const auto& state = session.get(part,selected);
     const auto routeName = String(route.multi ? part == Part::a ? "Multi A" : "Multi B" : "Single")
         + "   ·   Ch " + (route.channel(part) ? String(route.channel(part)) : str("—"));
-    const auto program = session.program ? String(simulated ? "SIM " : "PC ") +
-        String(*session.program).paddedLeft('0',3) : String("PC ---");
+    const auto program = patchPosition();
     int changes=0, pending=0;
     for (auto id : controlIds) {
         changes += session.get(part,id).modified() ? 1 : 0;
@@ -659,9 +813,9 @@ void Studio::paint(Graphics& g) {
         label(g,bottom.removeFromLeft(126),p.address(),14,p.localOnly()?purple:mint,true);
         label(g,bottom.removeFromRight(233), session.canEdit(part,selected) ?
             (state.pending ? (state.dispatched ? "Sent  /  unconfirmed" : "Queued") : str("Shift for fine  ·  Double-click to type"))
-            : "Output locked",14,state.pending ? orange : soft,false,Justification::centredRight);
+            : "Parameter output locked",14,state.pending ? orange : soft,false,Justification::centredRight);
         label(g,bottom,str(p.help),14,soft);
-    } else label(g,bottom,str(session.patchName)+"    /    "+context,15,soft);
+    } else label(g,bottom,patchText()+"    /    "+context,15,soft);
     if (page == 0) {
         auto infoArea=toolbar.withTrimmedLeft(364).withRight((target.isVisible()?target.getX():baseline.getX())-8);
         const auto compactContext=program+"  /  "+routeName;
@@ -735,7 +889,7 @@ void Studio::paint(Graphics& g) {
         info = right.reduced(24,0).withTrimmedTop(392);
         label(g,info.removeFromTop(24),route.valid() ? "FM output requires firmware confirmation." : "Use three distinct MIDI channels.",14,orange,true);
         label(g,info.removeFromTop(24),"Only cyan MIDI controls can send. Purple knobs stay local.",14,soft);
-        label(g,info.removeFromTop(24),"Program and memory writes are disabled.",14,soft);
+        label(g,info.removeFromTop(24),"For patch changes set Bank/Patch to Rec+Tran.",14,soft);
     }
 }
 
@@ -743,6 +897,12 @@ bool Studio::smoke(const File& directory) {
     stopTimer();
     setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
     if (!directory.createDirectory()) return false;
+    TemporaryFile scratch;
+    if (!PatchNames::test(scratch.getFile())) {
+        Logger::writeToLog("Patch name lookup check failed");
+        return false;
+    }
+    scratch.getFile().deleteRecursively();
     if (patchTitle.getText().isEmpty() || patchTitle.getText()!=str(session.patchName)) return false;
     patchTitle.setText("Studio test",sendNotificationSync);
     if (session.patchName!="Studio test") return false;
@@ -759,6 +919,24 @@ bool Studio::smoke(const File& directory) {
     }
     patch.onClick();
     if (session.patchName=="Studio test" || patchTitle.getText()!=str(session.patchName)) return false;
+    if (destination()!=PatchSlot{1,1}) return false;
+    bank.setSelectedId(3,sendNotificationSync);
+    programs.setSelectedId(18,sendNotificationSync);
+    if (session.displayedSlot()!=PatchSlot{1,1}) return false;
+    loadPatch.onClick();
+    if (session.displayedSlot()!=PatchSlot{3,17} || patchTitle.getText()!=str(session.patchName)) return false;
+    backPatch.onClick();
+    if (session.displayedSlot()!=PatchSlot{3,16}) return false;
+    for (auto& item:hardware::panelItems) if (item.access=="program_change") {
+        const auto point=instrument.itemBounds(item).getCentre();
+        if (getComponentAt(point)!=&instrument) return false;
+        const auto local=instrument.getLocalPoint(this,point).toFloat();
+        instrument.mouseDown(MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
+            ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false});
+        if (session.displayedSlot()!=PatchSlot{3,item.name=="Patch -" ? 15 : 16}) return false;
+    }
+    patch.onClick();
+    if (session.displayedSlot()!=PatchSlot{3,17}) return false;
     controls.front()->select();
     sample.onClick();
     setA.onClick();
@@ -822,10 +1000,35 @@ bool Studio::smoke(const File& directory) {
     if (session.connected || session.armed) return false;
     disconnect.onClick();
     if (!session.connected || !session.armed) return false;
-    return simulated && !devices.inputOpen() && !devices.outputOpen();
+    mode.setSelectedId(1,sendNotificationSync);
+    simulated=false;
+    session.configure({},false,true,true,0);
+    sync();
+    if (!patch.isVisible() || !fetchNames.isVisible() || patchText()!="Choose a patch") return false;
+    session.receive(CC{0xb0,32,3},1);
+    session.receive(ProgramChange{0xc0,17},2);
+    sync();
+    if (patchTitle.getText()!="Single C017" || destination()!=PatchSlot{3,17}) return false;
+    patchTitle.setText("Custom patch",sendNotificationSync);
+    session.receive(ProgramChange{0xc0,18},3);
+    sync();
+    if (patchText()!="Program 018" || !currentName().isEmpty()) return false;
+    session.receive(CC{0xb0,32,3},4);
+    session.receive(ProgramChange{0xc0,17},5);
+    sync();
+    if (patchTitle.getText()!="Custom patch" || devices.inputOpen() || devices.outputOpen()) return false;
+    setSize(980,660);
+    session.enablePatches(true);
+    sync();
+    noticeUntil=0;
+    for (auto* button:{&patch,&backPatch,&loadPatch,&fetchNames,&lockPatches})
+        if (getComponentAt(button->getBounds().getCentre())!=button) return false;
+    auto image=createComponentSnapshot(getLocalBounds());
+    FileOutputStream out(directory.getChildFile("usb-simulated.png"));
+    return out.openedOk() && out.setPosition(0) && out.truncate().wasOk() && PNGImageFormat().writeImageToStream(image,out);
 }
 } // namespace
 
 std::unique_ptr<juce::Component> createStudio() { return std::make_unique<Studio>(); }
-bool renderSmokeTest(const juce::File& path) { return std::make_unique<Studio>()->smoke(path); }
+bool renderSmokeTest(const juce::File& path) { return std::make_unique<Studio>(true)->smoke(path); }
 } // namespace summit

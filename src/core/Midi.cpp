@@ -5,6 +5,16 @@
 namespace summit {
 using std::to_string;
 
+PatchSlot PatchSlot::step(int direction) const {
+    const int index = ((bank - 1) * 128 + number + (direction < 0 ? -1 : 1) + 512) % 512;
+    return {1 + index / 128, index % 128};
+}
+
+std::string PatchSlot::code() const {
+    if (!valid()) return "----";
+    return std::string(1, "ABCD"[bank-1]) + to_string(1000+number).substr(1);
+}
+
 std::string Parameter::address() const {
     if (localOnly()) return "Local only";
     if (first < 0) return "Unavailable";
@@ -66,8 +76,12 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
     if (bytes.size() != ((kind == 12 || kind == 13) ? 2u : 3u)) return bad;
     auto& context = channels[ch - 1];
     if (kind == 12) {
+        const auto b = context.bank;
         context = {};
-        return {Event::program, ch, -1, bytes[1], "Program " + to_string(bytes[1])};
+        const int bank = b.high <= 0 && b.low >= 1 && b.low <= 4 && now >= b.time && now-b.time <= 500
+            ? b.low : 0;
+        return {Event::program, ch, -1, bytes[1],
+                "Program " + (bank ? PatchSlot{bank,bytes[1]}.code() : to_string(bytes[1])), bank};
     }
     if (kind != 11) {
         const char* names[] = {"Note off", "Note on", "Poly pressure", "", "", "Channel pressure", "Pitch bend"};
@@ -76,6 +90,13 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
     const int cc = bytes[1], value = bytes[2];
     const auto description = "CC " + to_string(cc) + " = " + to_string(value);
     if (cc == 0 || cc == 32) {
+        auto& selection = context.bank;
+        if (cc == 0) selection = {value, -1, now};
+        else {
+            if (now < selection.time || now-selection.time > 500) selection = {};
+            selection.low = value;
+            selection.time = now;
+        }
         auto bank = description + (cc == 0 ? " / bank MSB" : " / bank LSB");
         if (cc == 32 && value >= 1 && value <= 4)
             bank += std::string(" / select ") + "ABCD"[value-1];

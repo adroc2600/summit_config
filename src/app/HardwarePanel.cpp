@@ -439,15 +439,14 @@ void Panel::resized() {
     transform=AffineTransform::translation(-source.getCentreX(),-source.getCentreY())
         .scaled(scale).translated(dest.getCentreX(),dest.getCentreY());
 }
-void Panel::setDisplay(const Session& session, Part target, int selected) {
+void Panel::setDisplay(const Session& session, Part target, int selected, const String& title, const String& program) {
     const auto& p=registry[selected];
     const auto& s=session.get(target,selected);
-    auto program=session.program ? String(*session.program).paddedLeft('0',3) : "---";
     auto value = valueText(p,s.pending ? s.pending : s.value());
     auto colour = s.pending ? orange : p.localOnly() ? purple : cyan;
     std::array<String,4> next {
-        session.patchName.empty() ? String("Name unknown") : str(session.patchName),
-        (session.simulated?"SIM ":"USB ")+program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
+        title,
+        program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
         str(p.label), String(p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
             + (s.pending ? "  Edit "+value : "  Ref "+valueText(p,s.reference))
     };
@@ -495,10 +494,13 @@ void Panel::paint(Graphics& g) {
         }
     }
 }
+Rect Panel::itemBounds(const PanelItem& item) const {
+    if (!views[view].area.contains(item.x,item.y)) return {};
+    return item.bounds().transformedBy(transform).getSmallestIntegerContainer().translated(getX(),getY());
+}
 Rect Panel::controlBounds(int id) const {
     for (const auto& item:panelItems)
-        if (item.id==id && views[view].area.contains(item.x,item.y))
-            return item.bounds().transformedBy(transform).getSmallestIntegerContainer().translated(getX(),getY());
+        if (item.id==id) return itemBounds(item);
     return {};
 }
 void Panel::drawEditor(Graphics& g,const Component& child,int id,const State& state,bool focused) {
@@ -534,10 +536,14 @@ const PanelItem* Panel::itemAt(Point<int> point) const {
                 && c.bounds().contains(p)) return &c;
     return nullptr;
 }
+static bool isPatchButton(const PanelItem& item) {
+    return item.access=="program_change";
+}
 String Panel::describe(const PanelItem& c) const {
     const String title=str(c.section)+" / "+str(c.name);
     if (c.section=="Multipart Control" && part!=Part::single)
         return title+"   Select the editor part. No mode message is sent.";
+    if (isPatchButton(c)) return title+"   /   Step to the adjacent patch across banks A to D.";
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
     if (c.section=="FM" || (c.section=="Filter" && c.name=="Source"))
@@ -550,14 +556,15 @@ String Panel::describe(const PanelItem& c) const {
 void Panel::mouseMove(const MouseEvent& e) {
     auto* c=itemAt(e.getPosition());
     setTooltip(c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
-    setMouseCursor(c && (c->shape==Shape::display || c->shape==Shape::encoder ||
+    setMouseCursor(c && (isPatchButton(*c) || c->shape==Shape::display || c->shape==Shape::encoder ||
                     (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
 void Panel::mouseDown(const MouseEvent& e) {
     draggingValue=false;
     if (auto* c=itemAt(e.getPosition())) {
-        if (c->shape==Shape::encoder) {
+        if (isPatchButton(*c)) onPatch(c->name=="Patch -" ? -1 : 1);
+        else if (c->shape==Shape::encoder) {
             draggingValue=true;
             onValue(e,false);
         } else if (c->shape==Shape::display) onName();
@@ -570,7 +577,7 @@ void Panel::mouseDrag(const MouseEvent& e) {
     if (draggingValue) onValue(e,true);
 }
 void Panel::mouseDoubleClick(const MouseEvent& e) {
-    if (auto* c=itemAt(e.getPosition()); c && (c->shape==Shape::encoder || c->shape==Shape::display)) return;
+    if (auto* c=itemAt(e.getPosition()); c && (isPatchButton(*c) || c->shape==Shape::encoder || c->shape==Shape::display)) return;
     if (view) { onZoom(0); return; }
     auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
     for (int i=int(std::size(views))-1;i>0;--i)

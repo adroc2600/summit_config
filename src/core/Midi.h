@@ -10,7 +10,16 @@ namespace summit {
 using Byte = std::uint8_t;
 using Bytes = std::vector<Byte>;
 using CC = std::array<Byte, 3>;
+using ProgramChange = std::array<Byte, 2>;
 using TimeMs = std::int64_t;
+
+struct PatchSlot {
+    int bank, number; // A-D = 1-4, program = 0-127
+    bool valid() const { return bank >= 1 && bank <= 4 && number >= 0 && number <= 127; }
+    bool operator==(const PatchSlot&) const = default;
+    PatchSlot step(int direction) const;
+    std::string code() const;
+};
 
 enum class Kind { none, cc, pair, nrpn };
 enum class Control { none, knob, fader, toggle };
@@ -43,6 +52,7 @@ struct Decoded {
     int index = -1;
     int value = -1;
     std::string text;
+    int bank = 0; // Only a fresh, same-channel bank selection preceding a program.
 };
 
 class Decoder {
@@ -52,7 +62,7 @@ public:
 private:
     struct Selector { int high = -1, low = -1; TimeMs time = 0; };
     struct Channel {
-        Selector nrpn;
+        Selector nrpn, bank;
         std::array<Selector, 32> pairs;
     };
     std::array<Channel, 16> channels {};

@@ -151,6 +151,13 @@ bool Devices::send(const std::array<std::uint8_t, 3>& cc) {
     return true; // JUCE submission only. No delivery acknowledgement.
 }
 
+bool Devices::sendProgram(const std::array<std::uint8_t, 2>& pc) {
+    if (!input || !output || portsChanged || queue->dropped.load()
+        || (pc[0] & 0xf0) != 0xc0 || pc[1] > 127) return false;
+    output->sendMessageNow(juce::MidiMessage(pc.data(), 2, 0.0));
+    return true;
+}
+
 void Devices::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message) {
     queue->push(message.getRawData(), message.getRawDataSize(), 0);
 }

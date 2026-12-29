@@ -417,6 +417,118 @@ void testRouting() {
     CHECK(a.live && b.live && !a.physical && !a.modified());
 }
 
+void testPatchSelection() {
+    const PatchSlot c17{3,17};
+    CHECK(c17.code()=="C017");
+    CHECK(PatchSlot{1,0}.step(-1)==PatchSlot{4,127});
+    CHECK(PatchSlot{4,127}.step(1)==PatchSlot{1,0});
+    for (int i=0;i<512;++i) {
+        PatchSlot slot{1+i/128,i%128};
+        CHECK(slot.valid() && slot.step(1).step(-1)==slot);
+    }
+    Decoder decoder;
+    decoder.decode(CC{0xb0,32,3},0);
+    CHECK(!decoder.decode(ProgramChange{0xc1,17},1).bank);
+    CHECK(decoder.decode(ProgramChange{0xc0,17},2).bank==3);
+    CHECK(!decoder.decode(ProgramChange{0xc0,18},3).bank);
+    decoder.decode(CC{0xb0,32,4},10);
+    CHECK(!decoder.decode(ProgramChange{0xc0,18},511).bank);
+    decoder.decode(CC{0xb0,0,1},520);
+    decoder.decode(CC{0xb0,32,2},521);
+    CHECK(!decoder.decode(ProgramChange{0xc0,18},522).bank);
+    for (int b=0;b<128;++b) {
+        decoder.decode(CC{0xbf,0,0},600);
+        decoder.decode(CC{0xbf,32,Byte(b)},601);
+        CHECK(decoder.decode(ProgramChange{0xcf,127},602).bank==(b>=1 && b<=4 ? b:0));
+    }
+
+    Session s;
+    std::vector<Bytes> sent;
+    auto send=[&](const auto& data) { sent.emplace_back(data.begin(),data.end()); return true; };
+    s.configure({},false,true,true,0);
+    s.enable(true);
+    CHECK(!s.requestPatch(c17,1));
+    s.enablePatches(true);
+    for (auto bad : {PatchSlot{0,0},PatchSlot{5,0},PatchSlot{1,-1},PatchSlot{1,128}})
+        CHECK(!s.requestPatch(bad,1));
+    s.receive(CC{0xb0,79,20},2);
+    CHECK(s.edit(Part::single,resonance,42,3));
+    CHECK(s.requestPatch(c17,4) && !s.armed && s.patchPending());
+    CHECK(!s.get(Part::single,resonance).pending && !s.requestPatch({3,18},5));
+    s.tick(5,send,send);
+    CHECK(sent==std::vector<Bytes>{{0xb0,0,0},{0xb0,32,3}});
+    s.tick(6,send,send);
+    CHECK(sent.size()==2 && !s.sentSlot);
+    s.tick(21,send,send);
+    CHECK(sent==std::vector<Bytes>{{0xb0,0,0},{0xb0,32,3},{0xc0,17}});
+    CHECK(!s.program && !s.observedSlot && s.sentSlot==c17 && s.patchOutput());
+    CHECK(!s.get(Part::single,resonance).live && !s.patchPending());
+    CHECK(!s.requestPatch(c17,22));
+    s.receive(ProgramChange{0xc0,9},19);
+    CHECK(!s.program && s.sentSlot==c17 && s.log.back().bytes==Bytes{0xc0,9});
+    s.receive(CC{0xb0,0,0},30);
+    s.receive(CC{0xb0,32,3},31);
+    s.receive(ProgramChange{0xc0,17},32);
+    CHECK(s.program==17 && s.observedSlot==c17 && !s.sentSlot);
+    s.receive(ProgramChange{0xc0,18},33);
+    CHECK(!s.displayedSlot() && s.program==18);
+    s.tick(50,noOutput);
+    CHECK(s.requestPatch({4,127},110));
+    s.tick(111,send,send);
+    s.receive(CC{0xb0,32,2},112);
+    s.tick(120,noOutput,send);
+    CHECK(!s.patchOutput() && sent.size()==5);
+
+    for (int ch=1;ch<=16;++ch) {
+        s.configure({false,ch,2,3},false,true,true,0);
+        s.enablePatches(true);
+        CHECK(s.requestPatch({4,127},1));
+        sent.clear();
+        s.tick(1,send,send);
+        s.tick(12,send,send);
+        CHECK(sent==std::vector<Bytes>{{Byte(0xaf+ch),0,0},{Byte(0xaf+ch),32,4},{Byte(0xbf+ch),127}});
+    }
+    s.configure({true,16,2,3},false,true,true,0);
+    s.enablePatches(true);
+    CHECK(s.requestPatch(c17,1));
+    sent.clear();
+    s.tick(2,send,send);
+    s.tick(20,send,send);
+    CHECK(sent.back()==Bytes{0xcf,17});
+    s.receive(CC{0xb1,32,3},21);
+    s.receive(ProgramChange{0xc1,17},22);
+    CHECK(!s.displayedSlot() && !s.patchOutput() && s.programChannel==2);
+    for (int reason=0;reason<9;++reason) {
+        s.configure({},false,true,true,0);
+        s.enablePatches(true);
+        CHECK(s.requestPatch(c17,1));
+        sent.clear();
+        s.tick(2,send,send);
+        switch (reason) {
+            case 0: s.loss(1,3); break;
+            case 1: s.enablePatches(false); break;
+            case 2: s.configure({},false,false,true,3); break;
+            case 3: s.receive(ProgramChange{0xc0,12},3); break;
+            case 4: s.receive(Bytes{0xff},3); break;
+            case 5: s.partial(10,3); break;
+            case 6: s.tick(505,send,send); break;
+            case 7: s.tick(10,send,[](const ProgramChange&){return false;}); break;
+            case 8: s.configure({false,3},false,true,true,3); break;
+        }
+        s.tick(520,send,send);
+        CHECK(sent.size()==2 && !s.patchOutput() && !s.sentSlot && !s.patchPending());
+    }
+    s.configure({},false,true,true,0);
+    s.enablePatches(true);
+    CHECK(s.requestPatch(c17,1));
+    s.tick(2,[](const CC&){return false;},send);
+    CHECK(!s.patchOutput() && !s.patchPending());
+    s.configure({},true,true,true,0);
+    CHECK(s.requestPatch(c17,1) && s.observedSlot==c17 && !s.patchName.empty());
+    s.tick(20,noOutput,send);
+    CHECK(sent.size()==2 && !s.sentSlot && !s.patchOutput());
+}
+
 void testTransfersAndLoss() {
     Session s;
     const Bytes frame{0xF0, 0x7D, 1, 0, 127, 0xF7};
@@ -466,6 +578,7 @@ int main(int argc, char** argv) {
         testLocalControls();
         testHardwareQueue();
         testRouting();
+        testPatchSelection();
         testTransfersAndLoss();
         std::ofstream evidence(argv[1]);
         for (int id : summit::editorIds)

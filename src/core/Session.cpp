@@ -53,6 +53,12 @@ void Session::invalidate() {
     enable(false);
     states = {};
     program.reset();
+    programChannel = 0;
+    observedSlot.reset();
+    sentSlot.reset();
+    selection.reset();
+    allowPatches = false;
+    sentAt = -1;
     patchName.clear();
     ++contextId;
     capture.invalidateLatest();
@@ -75,7 +81,7 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
 }
 
 void Session::enable(bool on) {
-    armed = on && connected && routing.valid();
+    armed = on && connected && routing.valid() && !selection;
     if (!armed) {
         outgoing.clear();
         replies.clear();
@@ -88,7 +94,7 @@ void Session::enable(bool on) {
 }
 
 bool Session::canEdit(Part part, int id) const {
-    if (!connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
+    if (selection || !connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
     if (registry[id].localOnly()) return true;
     return armed && writable(id)
         && (firmware21 || registry[id].firmware != "2.1");
@@ -151,17 +157,35 @@ void Session::loss(unsigned count, TimeMs now) {
 void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     if (!connected) return;
     if (bytes.size() > Capture::maxFrameBytes) { loss(1, now); return; }
+    if (now < sentAt) {
+        record({now, "IN", 0, Bytes(bytes.begin(), bytes.end()), "Stale input before patch change"});
+        return;
+    }
     auto decoded = decoder.decode(bytes, now);
     if (!bytes.empty() && bytes[0] == 0xf0) {
         lastPartial = -1;
         if (decoded.type == Event::sysex) capture.receive(bytes);
         else capture.invalidateLatest();
     }
+    // An intervening selection on Global could retarget the pending Program Change.
+    if (selection && decoded.type == Event::bank && decoded.channel == selection->channel
+        && (bytes[1] == 0 ? decoded.value != 0 : decoded.value != selection->slot.bank)) {
+        enablePatches(false);
+        decoded.text += " / conflicting bank, patch request cancelled";
+    }
     auto target = routing.destination(decoded.channel);
     if (decoded.type == Event::reset || (decoded.type == Event::program &&
         (target || decoded.channel == routing.global))) {
+        const bool browsing = allowPatches && !selection;
         invalidate();
-        if (decoded.type == Event::program) program = decoded.value;
+        if (decoded.type == Event::program) {
+            program = decoded.value;
+            programChannel = decoded.channel;
+            if (decoded.channel == routing.global && routing.valid()) {
+                allowPatches = browsing;
+                if (decoded.bank) observedSlot = PatchSlot{decoded.bank,decoded.value};
+            }
+        }
         decoded.text += " / context cleared";
     } else if ((decoded.type == Event::cc || decoded.type == Event::nrpn) && writable(decoded.index)) {
         const int id = decoded.index;
@@ -185,7 +209,56 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     record({now, "IN", decoded.channel, Bytes(bytes.begin(), bytes.end()), decoded.text});
 }
 
-void Session::tick(TimeMs now, const Send& send) {
+void Session::enablePatches(bool on) {
+    allowPatches = on && !simulated && connected && routing.valid();
+    if (!allowPatches) selection.reset();
+}
+
+bool Session::requestPatch(PatchSlot slot, TimeMs now) {
+    if (!slot.valid() || !connected || !routing.valid() || lastPartial >= 0) return false;
+    if (simulated) {
+        simulatePatch(slot.number,now,slot.bank);
+        return true;
+    }
+    if (!allowPatches || selection || (sentAt >= 0 && now-sentAt < 80)) return false;
+    enable(false); // Retire knob edits before the first bank byte.
+    selection = Selection{slot, routing.global, now};
+    return true;
+}
+
+// Novation's C017 example: CC 0 = 0, CC 32 = 3, then PC 17 just after the bank.
+// Only an explicit UI request enters this path. Never send from receive().
+void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sendProgram) {
+    const auto job = *selection;
+    const int ch = job.channel;
+    auto abort = [&] {
+        invalidate();
+        record({now, "WARN", ch, {}, "Patch request interrupted / selection unknown / outputs disabled"});
+    };
+    if (simulated || !connected || !allowPatches || !routing.valid() || ch != routing.global
+        || !send || !sendProgram || lastPartial >= 0 || now < job.started || now-job.started > 500)
+        return abort();
+    if (job.bankSent < 0) {
+        const auto status = Byte(0xb0 + ch - 1);
+        for (const auto& cc : {CC{status,0,0}, CC{status,32,Byte(job.slot.bank)}}) {
+            if (!send(cc)) return abort();
+            record({now, "OUT", ch, Bytes(cc.begin(),cc.end()), "Bank select / " + job.slot.code()});
+        }
+        selection->bankSent = now;
+        return;
+    }
+    if (now-job.bankSent < 2) return; // A later timer tick, without blocking MIDI input.
+    const ProgramChange pc{Byte(0xc0 + ch - 1),Byte(job.slot.number)};
+    if (!sendProgram(pc)) return abort();
+    invalidate();
+    sentSlot = job.slot;
+    sentAt = now;
+    allowPatches = true;
+    record({now, "OUT", ch, Bytes(pc.begin(),pc.end()), "Program " + job.slot.code() + " / unconfirmed"});
+}
+
+void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram) {
+    if (selection) return dispatchPatch(now,send,sendProgram);
     if (lastPartial >= 0 && now - lastPartial > 2000) {
         lastPartial = -1;
         record({now, "WARN", 0, {}, "Incomplete SysEx / timeout"});
@@ -209,6 +282,7 @@ void Session::tick(TimeMs now, const Send& send) {
     for (const auto& cc : encode(item.id, channel, item.raw)) {
         if (!simulated && (!send || !send(cc))) {
             enable(false);
+            enablePatches(false);
             record({now, "WARN", channel, {}, "Output unavailable / disarmed"});
             return;
         }
@@ -236,17 +310,20 @@ void Session::simulateMove(Part part, int id, int raw, TimeMs now) {
     applySimulation({part, id, raw, now}, true, now);
 }
 
-void Session::simulatePatch(int number, TimeMs now) {
-    if (!simulated || !connected || !routing.valid() || number < 0 || number > 127) return;
-    receive(std::array<Byte, 2>{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
+void Session::simulatePatch(int number, TimeMs now, int bank) {
+    if (!simulated || !connected || !routing.valid() || !PatchSlot{bank,number}.valid()) return;
+    receive(CC{Byte(0xb0 + routing.global - 1), 0, 0},now);
+    receive(CC{Byte(0xb0 + routing.global - 1), 32, Byte(bank)},now);
+    receive(ProgramChange{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
     enable(true);
     static constexpr const char* colours[] = {"Amber", "Silver", "Indigo", "Copper", "Glass", "Neon", "Velvet", "Polar"};
     static constexpr const char* sounds[] = {"Horizon", "Drift", "Mist", "Cloud", "Rain", "Tide", "Sky", "Light",
                                              "Echo", "Bloom", "Dawn", "Waves", "Glow", "Frost", "Dust", "Haze"};
     patchName = std::string(colours[number % 8]) + " " + sounds[number / 8];
+    if (bank > 1) patchName += " " + std::string(1, "ABCD"[bank-1]);
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
-        int seed = number * 13 + (part == Part::b ? 31 : 0);
+        int seed = (number + 128 * (bank - 1)) * 13 + (part == Part::b ? 31 : 0);
         for (int id : controlIds) {
             const auto& p = registry[id];
             seed = (seed * 7 + 23) % 65521;

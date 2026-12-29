@@ -29,6 +29,7 @@ public:
     void close();
     bool inputOpen() const { return input != nullptr; }
     bool outputOpen() const { return output != nullptr; }
+    bool sendProgram(const std::array<std::uint8_t, 2>&);
     bool send(const std::array<std::uint8_t, 3>& cc);
 
     std::optional<Packet> pop();

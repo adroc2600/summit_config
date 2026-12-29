@@ -1,4 +1,4 @@
-# Development verification · 0.2.2
+# Development verification · 0.2.3
 
 Run on 2026-12-28 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -7,13 +7,17 @@ Run on 2026-12-28 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | windows_generator | Passed | Explicit and automatic Visual Studio selection, separate build directories, CMake version requirements and invalid year handling |
 | inventory | Passed | 250 MIDI rows, matrix and clock label sets, address and range checks |
 | research | Passed | 84 numbered control groups, 131 panel records, 314 menu entries, editor links, local documentation links |
-| core | Passed | Independent wire fixtures, 33 MIDI ranges, signed conversions, 23 local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration |
+| core | Passed | Independent wire fixtures, 33 MIDI ranges, signed conversions, 23 local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration, bank bounds and all 16 Global channels, C017 ordering, interruption and stale selection tests |
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
-| desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, patch labels, hit tests, panel-only mode and Escape |
-| coremidi | Passed | CC output and NRPN reception through temporary JUCE virtual ports |
+| desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
+| coremidi | Passed | CC output, NRPN reception and exact C017 bank and program bytes through temporary JUCE virtual ports |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
+
+### Patch selection and names
+
+These are transport and display checks. The per-parameter coverage table remains at 33 MIDI editors. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
 
 ## Windows 11 x64 development preview
 

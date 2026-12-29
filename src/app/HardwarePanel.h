@@ -33,7 +33,7 @@ class Panel final : public Component, public SettableTooltipClient {
 public:
     Panel();
     void setView(int);
-    void setDisplay(const Session&, Part, int selected);
+    void setDisplay(const Session&, Part, int selected, const String& title, const String& program);
     void resized() override;
     void paint(Graphics&) override;
     void mouseMove(const MouseEvent&) override;
@@ -41,7 +41,9 @@ public:
     void mouseDrag(const MouseEvent&) override;
     std::function<void(const MouseEvent&,bool)> onValue;
     std::function<void()> onName;
+    std::function<void(int)> onPatch;
     void mouseDoubleClick(const MouseEvent&) override;
+    Rect itemBounds(const PanelItem&) const;
     Rect controlBounds(int id) const;
     void drawEditor(Graphics&, const Component&, int, const State&, bool focused);
     std::function<void(String)> onInfo;

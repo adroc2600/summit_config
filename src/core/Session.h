@@ -36,11 +36,19 @@ struct Record {
 
 class Session {
 public:
+    using SendProgram = std::function<bool(const ProgramChange&)>;
     using Send = std::function<bool(const CC&)>;
     Routing routing;
     Capture capture;
     std::deque<Record> log;
-    std::optional<int> program;
+    std::optional<int> program; // Received PC, never populated by a hardware send.
+    int programChannel = 0;
+    std::optional<PatchSlot> observedSlot, sentSlot;
+    bool patchOutput() const { return allowPatches; }
+    bool patchPending() const { return selection.has_value(); }
+    void enablePatches(bool);
+    bool requestPatch(PatchSlot, TimeMs);
+    std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
     unsigned contextId = 0;
     bool simulated = false, connected = false, armed = false, firmware21 = false;
@@ -57,12 +65,17 @@ public:
     void receive(std::span<const Byte>, TimeMs);
     void partial(int count, TimeMs);
     void loss(unsigned count, TimeMs);
-    void tick(TimeMs, const Send& send);
-    void simulatePatch(int number, TimeMs);
+    void tick(TimeMs, const Send& send, const SendProgram& = {});
+    void simulatePatch(int number, TimeMs, int bank = 1);
     void simulateMove(Part, int id, int raw, TimeMs);
     void clearLog();
     std::string exportLog() const;
 private:
+    struct Selection { PatchSlot slot; int channel; TimeMs started; TimeMs bankSent = -1; };
+    std::optional<Selection> selection;
+    bool allowPatches = false;
+    TimeMs sentAt = -1;
+    void dispatchPatch(TimeMs, const Send&, const SendProgram&);
     struct Intent { Part part; int id, raw; TimeMs time; };
     std::array<std::array<State, registry.size()>, 3> states {};
     Decoder decoder;

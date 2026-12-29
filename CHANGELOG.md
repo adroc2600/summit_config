@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 · Patch selection and names
+
+- Load a Single or Multi slot from the current instrument mode using Bank Select and Program Change. The toolbar and panel Patch buttons share the same confirmation and output lock.
+- Show the slot and the source of its name on the front panel. Download Novation’s factory list on request and keep local label overrides for each mode and slot.
+- Separate sent requests from incoming program events and clear old parameter edits on a change.
+- Add a literal C017 wire test, virtual MIDI coverage and checks for selection, label persistence and panel clicks.
+
 ## Windows build tools
 
 - Support Visual Studio 2026 with CMake 4.2+ alongside Visual Studio 2022. Setup, Build and Test accept a year or detect the toolchain. Each generator has a separate build directory.

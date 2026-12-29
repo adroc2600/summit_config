@@ -6,7 +6,7 @@ Use a patch you own and can freely share. Protect any unsaved work before changi
 
 1. Record firmware as reported by Novation Components if available. Close Components, DAWs and MIDI forwarding utilities. Connect the Summit directly by USB.
 2. On the Summit, note Global, Part A and Part B channels, Local, CC/NRPN, Bank/Patch and PatchCue. Use Local On and CC/NRPN Transmit or Rec+Tran. For patch-selection logs enable Bank/Patch Transmit. Record previous settings for restoration.
-3. In Summit Studio Settings select the real Summit input, leave Enable output off, match the channels and select Single. Use the physical Single button to select a known saved sound. Confirm the loaded name, bank and number. If PatchCue is active, confirm the selection before recording.
+3. In Summit Studio Settings select the real Summit input, leave Enable parameter output off and keep patch switching locked, match the channels and select Single. Use the physical Single button to select a known saved sound. Confirm the loaded name, bank and number. If PatchCue is active, confirm the selection before recording.
 4. In MIDI Monitor check for incoming events. If testing reception by moving a control, reload the test sound before collecting the unchanged reference. Record endpoint name, firmware, mode, displayed patch details and channel settings in a local notes file.
 
 ## Record one pair
