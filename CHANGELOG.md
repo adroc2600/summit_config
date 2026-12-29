@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 · Panel display, keyboard and modulation
+
+- Show button selections and source lamps from Single and Multi data. Inspect Voice Mode, LFO types, Animate assignments, envelope loops, filter and effects settings on the panel.
+- Browse four-line menu pages in place. Add a searchable Mod Map for 16 main and four FX slots per part with signed depth bars and a link back to each slot.
+- Play the Summit from the on-screen keys and highlight incoming notes without MIDI echo. Add a simulator tone and optional computer pitch reference in USB mode.
+- Extend the software and virtual MIDI tests. Physical Summit and Windows runtime checks remain open.
+
 ## 0.4.0 · Automatic patch values
 
 - Read the current Single or Multi on USB connection, on routed Program Change and after Load or Patch −/+. The read uses a fixed SysEx request for the selected mode and leaves parameter output and patch switching locked unless enabled separately.

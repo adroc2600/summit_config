@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_devices/juce_audio_devices.h>
+#include "Midi.h"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -33,6 +34,7 @@ public:
     bool outputOpen() const { return output != nullptr; }
     bool summitPair() const;
     bool readCurrent(BufferMode);
+    bool sendNote(Note);
     bool sendProgram(const std::array<std::uint8_t, 2>&);
     bool send(const std::array<std::uint8_t, 3>& cc);
 
@@ -48,6 +50,7 @@ private:
     std::optional<juce::MidiDeviceListConnection> notifications;
     bool portsChanged = false;
     bool selected = false;
+    std::optional<Note> playing;
 
     void updateConnections();
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage&) override;

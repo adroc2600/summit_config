@@ -27,10 +27,24 @@ std::optional<int> readField(std::span<const Byte> block, int payload, bool pair
 }
 }
 
-// Common main-matrix codes in two independent Summit implementations.
+// SummitDump indices, cross-checked against Twinpeaks and the Summit guide lists.
 // Do not use the alphabetical guide inventory as an index table or a send map.
 std::string_view matrixLabel(const MenuField& field, int code) {
-    if (field.menu!="Mod" || code<0) return {};
+    if (code<0) return {};
+    if (field.menu=="FX Mod") {
+        static constexpr std::string_view sources[]{
+            "Direct","ModWheel","AftTouch","ExprPED1","BrthPED2","Velocity","Keyboard","Animate1",
+            "Animate2","CV +/-","LFO3 +","LFO3 +/-","LFO4 +","LFO4 +/-","BndWhl+","BndWhl-"
+        };
+        static constexpr std::string_view destinations[]{
+            "Dist Lev","Chor Lev","ChorRate","Chor Dep","Chor FB","Del Lev","Del Time","Del FB",
+            "Rev Lev","Rev Time","Rev LPF","Rev HPF"
+        };
+        if ((field.field=="sA" || field.field=="sB") && size_t(code)<std::size(sources)) return sources[code];
+        if (field.field=="FX Destin" && size_t(code)<std::size(destinations)) return destinations[code];
+        return {};
+    }
+    if (field.menu!="Mod") return {};
     static constexpr std::string_view sources[]{
         "Direct","ModWheel","AftTouch","ExprPED1","BrthPED2","Velocity","Keyboard",
         "LFO1+","LFO1+/-","LFO2+","LFO2+/-","AmpEnv","ModEnv1","ModEnv2","Animate1","Animate2",
@@ -40,7 +54,9 @@ std::string_view matrixLabel(const MenuField& field, int code) {
         "O123Ptch","Osc1Ptch","Osc2Ptch","Osc3Ptch","Osc1VSnc","Osc2VSnc","Osc3VSnc",
         "Osc1Shpe","Osc2Shpe","Osc3Shpe","Osc1 Lev","Osc2 Lev","Osc3 Lev","NoiseLev","Ring Lev",
         "VcaLevel","Filt Drv","FiltDist","FiltFreq","Filt Res","LFO1Rate","LFO2Rate",
-        "AmpEnv A","AmpEnv D","AmpEnv R","ModEnv1A","ModEnv1D","ModEnv1R"
+        "AmpEnv A","AmpEnv D","AmpEnv R","ModEnv1A","ModEnv1D","ModEnv1R",
+        "ModEnv2A","ModEnv2D","ModEnv2R","FM O1>O2","FM O2>O3","FM O3>O1","FM Ns>O1",
+        "O3>FiltF","Ns>FiltF","FfreqSep"
     };
     if ((field.field=="sA" || field.field=="sB") && size_t(code)<std::size(sources)) return sources[code];
     if (field.field=="Destin" && size_t(code)<std::size(destinations)) return destinations[code];

@@ -135,6 +135,8 @@ void Devices::updateConnections() {
 }
 
 void Devices::close() {
+    if (playing) sendNote({playing->channel,playing->number,0});
+    playing.reset();
     notifications.reset();
     portsChanged = false;
     if (input)
@@ -166,6 +168,21 @@ bool Devices::send(const std::array<std::uint8_t, 3>& cc) {
         return false;
     output->sendMessageNow(juce::MidiMessage(cc.data(), 3, 0.0));
     return true; // JUCE submission only. No delivery acknowledgement.
+}
+
+bool Devices::sendNote(Note note) {
+    if (!output || !note.valid()) return false;
+    if (note.velocity) {
+        if (!input || portsChanged || queue->dropped.load() || playing) return false;
+        playing=note;
+    } else {
+        // Always allow cleanup of the exact key we started on this output.
+        if (!playing || note.channel!=playing->channel || note.number!=playing->number) return false;
+        playing.reset();
+    }
+    const auto bytes=note.bytes();
+    output->sendMessageNow(juce::MidiMessage(bytes.data(),int(bytes.size()),0.0));
+    return true;
 }
 
 bool Devices::sendProgram(const std::array<std::uint8_t, 2>& pc) {

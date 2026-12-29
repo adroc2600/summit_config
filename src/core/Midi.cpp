@@ -74,6 +74,11 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
         return {Event::other, 0, -1, -1, status == 0xf8 ? "Clock" : "System MIDI"};
     }
     if (bytes.size() != ((kind == 12 || kind == 13) ? 2u : 3u)) return bad;
+    if (kind==8 || kind==9) {
+        const int velocity=kind==9 ? bytes[2] : 0;
+        return {Event::note,ch,bytes[1],velocity,std::string(velocity?"Note on ":"Note off ")+to_string(bytes[1])
+                +" / velocity "+to_string(bytes[2])};
+    }
     auto& context = channels[ch - 1];
     if (kind == 12) {
         const auto b = context.bank;

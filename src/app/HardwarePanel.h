@@ -1,5 +1,5 @@
 #pragma once
-#include "Controls.h"
+#include "Oled.h"
 
 namespace summit {
 namespace hardware {
@@ -39,6 +39,15 @@ public:
     void mouseMove(const MouseEvent&) override;
     void mouseDown(const MouseEvent&) override;
     void mouseDrag(const MouseEvent&) override;
+    void mouseUp(const MouseEvent&) override;
+    void focusLost(FocusChangeType) override;
+    void visibilityChanged() override;
+    void releaseKey();
+    void closeDisplay();
+    void openMenu(String,int page=0);
+    bool showingMenu() const {return oled.active() || inspected;}
+    const Screen& lines() const {return display;}
+    std::function<void(int,int)> onKey;
     std::function<void(const MouseEvent&,bool)> onValue;
     std::function<void()> onName;
     std::function<void(String)> onMenu;
@@ -55,7 +64,17 @@ private:
     int view = 0;
     Part part = Part::single;
     AffineTransform transform;
-    std::array<String,4> display;
+    Screen display;
+    Oled oled;
+    const PanelItem* inspected=nullptr;
+    PanelReadings lights;
+    Session::Keys keys{};
+    unsigned context=0;
+    int held=-1;
+    bool keyGesture=false;
+    int keyAt(Point<int>) const;
+    void dragKey(const MouseEvent&);
+    String setting(const PanelItem&) const;
     std::array<State,4> modulation{};
     bool secondEnvelope=false, fourthLfo=false;
     bool simulated = false, draggingValue = false;

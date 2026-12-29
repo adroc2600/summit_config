@@ -1,0 +1,134 @@
+#pragma once
+#include "Controls.h"
+
+namespace summit::hardware {
+using Screen=std::array<String,4>;
+
+inline String choice(int index, std::initializer_list<const char*> choices) {
+    return index>=0 && size_t(index)<choices.size() ? String(choices.begin()[index]) : str("—");
+}
+inline String signedText(int value) { return (value>=0 ? "+" : "")+String(value); }
+inline String oledValue(const Session& session,Part part,const MenuField& field) {
+    auto value=session.menuValue(part,field);
+    if (!value) return str("—");
+    auto key=field.field;
+    const int v=*value;
+    if (key=="KeySync" || key=="FadeSync" || key=="Common") return choice(v,{"Off","On"});
+    if (key=="Phase" && field.menu=="LFO" && v<=120) return v ? String((v-1)*3) : String("Free");
+    if (key=="FltShpMore") return choice(v,{"LP > HP","LP > BP","HP > BP","LP + HP","LP + BP","HP + BP","LP + LP","BP + BP","HP + HP"});
+    if (key=="MonoTrig") return choice(v,{"Legato","Re-Trig"});
+    if (key=="FadeMode") return choice(v,{"FadeIn","FadeOut","GateIn","GateOut"});
+    if (key=="L3Waveform" || key=="L4Waveform") return choice(v,{"Triangle","Saw","Square","S+H"});
+    if (key=="FixedNote" && !v) return "Off";
+    if (key=="Repeats" && field.menu=="LFO" && !v) return "Off";
+    if (key=="Repeats" && field.menu=="Env" && v==127) return "On";
+    if (key=="Unison") return choice(v,{"1","2","3","4","8"});
+    if (key=="SpreadMode") return choice(v,{"Diverge","Alternt","Diverge2","NoteVal"});
+    if (key=="AudioInput") return choice(v,{"Off","PreFilt","PostFilt"});
+    if (key=="Type" && field.menu=="Arp/Clock") return choice(v,{"Up","Down","UpDown1","UpDown2","Played","Random","Chord"});
+    return field.bias ? signedText(v-field.bias) : String(v);
+}
+
+// Four display lines, with the instrument's row selection and page navigation.
+// Groups split at hardware page boundaries, including the short envelope pages.
+class Oled {
+    struct Page { String title; std::vector<const MenuField*> rows; };
+    std::vector<Page> pages;
+    String section;
+    int page=0, row=1;
+public:
+    bool active() const {return section.isNotEmpty();}
+    bool matrix() const {return section=="Mod" || section=="FX Mod";}
+    String name() const {return section;}
+    int index() const {return page;}
+    void close() {section.clear(); pages.clear();}
+    void rowSelect(int r) {row=jlimit(1,3,r);}
+    int size() const {return matrix() ? (section=="Mod" ? 16 : 4) : int(pages.size());}
+    void step(int delta) {
+        if (auto n=size()) { page=(page+delta+n)%n; row=1; }
+    }
+    void open(String menu,int position=0) {
+        section=menu;
+        pages.clear();
+        page=0;
+        row=1;
+        if (!matrix()) {
+            std::vector<const MenuField*> fields;
+            for (const auto& f:menuFields) if (str(f.menu)==menu) fields.push_back(&f);
+            size_t next=0;
+            auto add=[&](String title,int count) {
+                Page p{title,{}};
+                while (count-->0 && next<fields.size()) p.rows.push_back(fields[next++]);
+                if (!p.rows.empty()) pages.push_back(std::move(p));
+            };
+            if (menu=="Osc") {
+                add("OSC COMN 1",3);
+                add("OSC COMN 2",3);
+                for (int n=1;n<=3;++n) for (int i=0;i<2;++i) add("OSCILLATOR "+String(n),3);
+            } else if (menu=="Env") {
+                for (auto title:{"AMP ENVELOPE","MOD ENVELOPE 1","MOD ENVELOPE 2"}) {
+                    add(title,2); add(title,3);
+                }
+                add("ANIMATE 1",2); add("ANIMATE 2",2);
+            } else if (menu=="LFO") {
+                for (int n=1;n<=2;++n) for (int count:{3,2,2}) add("LFO "+String(n),count);
+                for (int n=3;n<=4;++n) for (int i=0;i<2;++i) add("LFO "+String(n),3);
+            } else if (menu=="Voice") {
+                for (int count:{3,2,2,3,2}) add("VOICE",count);
+            } else {
+                while (next<fields.size()) {
+                    auto group=fields[next]->group;
+                    int n=1;
+                    while (n<3 && next+n<fields.size() && fields[next+n]->group==group) ++n;
+                    add((menu=="Arp/Clock" ? menu : str(group)).toUpperCase(),n);
+                }
+            }
+        }
+        if (size()) page=jlimit(0,size()-1,position);
+        else close();
+    }
+    Screen render(const Session& session,Part part,const String& title) const {
+        Screen result{};
+        if (!active()) return result;
+        if (matrix()) {
+            const bool fx=section=="FX Mod";
+            const auto slot=session.routes(part)[page+(fx?16:0)];
+            auto name=[](const std::string& s){return s.empty()?str("—"):str(s);};
+            result[0]=String(":sA  [")+(fx?"FxSlot ":"Slot ")+String(page+1)+"]   sB:";
+            result[1]=name(slot.a).paddedRight(' ',10)+name(slot.b);
+            result[2]=String(fx?"Fx Destin ":"Destin    ")+name(slot.destination);
+            result[3]="Depth     "+(slot.depth ? signedText(*slot.depth):str("—"));
+        } else {
+            auto& p=pages[size_t(page)];
+            auto number=String(page+1)+"/"+String(size());
+            result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
+            for (int i=0;i<int(p.rows.size());++i) {
+                auto& f=*p.rows[size_t(i)];
+                auto value=oledValue(session,part,f);
+                const bool patch=(f.menu=="Single" || f.menu=="Multi") && f.group=="Patch";
+                if (patch && (f.menu=="Multi")==session.routing.multi) {
+                    if (f.field=="Name") value=title;
+                    if (auto slot=session.displayedSlot()) {
+                        if (f.field=="Number") value=String(slot->number).paddedLeft('0',3);
+                        if (f.field=="Bank") value=String::charToString("ABCD"[slot->bank-1]);
+                    }
+                }
+                if (auto* multi=session.activeMulti(); multi && f.field=="Name" && f.menu=="Multi" &&
+                    (f.group=="Part A selection" || f.group=="Part B selection"))
+                    value=str(multi->partNames[f.group=="Part B selection"]);
+                if (f.field=="Name" && f.menu=="Save") value=title;
+                if (f.menu=="Settings" && f.group=="MIDI" && session.routing.valid()) {
+                    if (f.field=="Globl Chan") value=String(session.routing.global)+" app";
+                    if (session.routing.multi && f.field=="PartA Chan") value=String(session.routing.a)+" app";
+                    if (session.routing.multi && f.field=="PartB Chan") value=String(session.routing.b)+" app";
+                }
+                auto label=str(f.field).substring(0,11);
+                if (f.field=="Name" && value.length()>13) label.clear();
+                result[i+1]=label.isEmpty() ? value : label.paddedRight(' ',jmax(18-value.length(),label.length()+1))+value;
+            }
+        }
+        if (result[row].isNotEmpty()) result[row]=result[row].substring(0,19).paddedRight(' ',19)+">";
+        return result;
+    }
+};
+} // namespace summit::hardware

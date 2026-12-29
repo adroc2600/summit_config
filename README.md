@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.4.0 reads the current Single or Multi patch automatically and includes a searchable menu browser. It starts in an isolated simulator, has no audio engine and does not write patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.5.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app starts in the simulator and never writes patch memory.
 
 ## Try the development build
 
@@ -14,7 +14,11 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Patch names** — All 1,024 Single and Multi titles load automatically at startup from a built-in copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 
-**Populate the panel** — In **Settings**, choose **USB MIDI** and match the Summit’s **Single** or **Multi** mode. With both Summit ports open, **Auto-read patches on USB** requests the sound on connection and on each patch change. A valid reply can fill 55 controls and both modulation envelopes per part. In Multi, select A or B to view its settings. Master Volume is hardware only. Disable Auto-read before connecting for passive monitoring. For other port names, verify the ports and enable Auto-read explicitly. If there is no reply, click **Retry read**, send **PCurrent** or **Mcurrent** from the Summit Backup menu or use **Import .syx**. Use **Menus** or click the instrument's menu buttons to inspect all 314 fields.
+**Populate the panel** — In **Settings**, choose **USB MIDI** and match the Summit’s **Single** or **Multi** mode. With both Summit ports open, **Auto-read patches on USB** requests the sound on connection and on each patch change. A valid reply can fill 55 controls and both modulation envelopes per part. In Multi, select A or B to view its settings. Master Volume is hardware only. Disable Auto-read before connecting for passive monitoring. For other port names, verify the ports and enable Auto-read explicitly. If there is no reply, click **Retry read**, send **PCurrent** or **Mcurrent** from the Summit Backup menu or use **Import .syx**. Click **Osc**, **Env**, **LFO** or **Mod** on the on-screen panel to browse the four-line display. **Menus** searches all 314 entries.
+
+**Explore a sound** — Click a lit control to see its setting. Open **Mod Map** to search both modulation matrices by source or destination. Select a row to jump to its slot on the panel.
+
+**Play notes** — Click or drag on the keyboard. Simulator plays a simple tone. In USB mode the keys play the connected instrument on Global or the chosen Multi part even when parameter output is disabled. Use the Summit’s audio outputs to hear the patch. Physical keys light the display. **Settings → Computer note tone** adds an optional pitch reference. See the [user guide](USER_GUIDE.md).
 
 Every knob has a readout. The 33 MIDI controls include 28 knobs, four amp faders and Glide On. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
 

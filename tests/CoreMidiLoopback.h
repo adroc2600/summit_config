@@ -12,7 +12,7 @@ namespace summit {
 class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallback {
     const juce::String tag = "SSCheck" + juce::Uuid().toString().substring(0,10);
     std::atomic<bool> arrived{false};
-    std::atomic<int> patchBytes{0};
+    std::atomic<int> patchBytes{0}, noteStage{0};
     bool switching = false, sentFixture = false;
     std::unique_ptr<juce::MidiInput> receiver;
     std::unique_ptr<juce::MidiOutput> sender;
@@ -23,6 +23,14 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& msg) override {
         if (msg.isController() && msg.getChannel() == 1 && msg.getControllerNumber() == 79
             && msg.getControllerValue() == 42) { arrived = true; return; }
+        if (msg.isNoteOnOrOff()) {
+            static constexpr Byte notes[][3]{{0x90,60,96},{0x80,60,0}};
+            const int stage=noteStage.load();
+            if (stage<0 || stage>=2 || msg.getRawDataSize()!=3 ||
+                !std::equal(msg.getRawData(),msg.getRawData()+3,notes[stage])) noteStage=-1;
+            else noteStage=stage+1;
+            return;
+        }
         const int count=patchBytes.load();
         static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
@@ -54,6 +62,10 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             if (!devices.inputOpen() || !devices.outputOpen() || devices.inputId != in || devices.outputId != out)
                 return finish(false,"Virtual endpoints did not open by identifier");
             session.configure({},false,true,true,0);
+            const auto play=[this](Note n){return devices.sendNote(n);};
+            if (!session.playKey(Part::single,60,96,0,play)) return finish(false,"Could not play a key");
+            session.releaseKey(1,play);
+            sender->sendMessageNow(juce::MidiMessage::noteOn(1,67,juce::uint8(87)));
             session.enable(true);
             session.edit(Part::single,findParameter("filter_resonance"),42,1);
             session.tick(1,[this](const CC& cc) { return devices.send(cc); });
@@ -67,7 +79,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         }
         using namespace std::chrono;
         const auto now=duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-        if (!switching && arrived && session.get(Part::single,findParameter("fm_osc3_1_manual_amount")).live == 33) {
+        if (noteStage<0) return finish(false,"Wrong note bytes or input echoed");
+        if (!switching && arrived && noteStage==2 && session.keys()[67]==87 &&
+            session.get(Part::single,findParameter("fm_osc3_1_manual_amount")).live == 33) {
             session.enableAutoRead(true,now);
             session.enablePatches(true);
             switching=session.requestPatch({3,17},now);
@@ -112,7 +126,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         } else {
             finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
                    session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked parameters, C017 and both current patch requests and responses");
+                   "CoreMIDI loopback checked notes, parameters, C017 and both current patch requests and responses");
         }
     }
 public:

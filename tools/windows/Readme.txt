@@ -1,4 +1,4 @@
-Summit Studio 0.4.0 | Windows 11 x64 development preview
+Summit Studio 0.5.0 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -21,6 +21,12 @@ works with parameter output off. Enable it manually for other port names.
 Master Volume is hardware only. If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound.
+Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
+button to inspect its setting. Mod Map shows routes for the selected part.
+Click or drag on the keys for a simulator tone. In USB mode the keys play
+the selected MIDI output even with parameter output off. Monitor the
+Summit for patch audio. Physical notes light the keys. Settings includes
+an optional Computer note tone.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Optional check: Close the app and run Check.cmd in this folder. This runs

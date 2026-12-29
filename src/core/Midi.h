@@ -13,6 +13,14 @@ using CC = std::array<Byte, 3>;
 using ProgramChange = std::array<Byte, 2>;
 using TimeMs = std::int64_t;
 
+struct Note {
+    int channel, number, velocity; // velocity zero releases the key
+    bool valid() const { return channel>=1 && channel<=16 && number>=0 && number<128 && velocity>=0 && velocity<128; }
+    std::array<Byte,3> bytes() const {
+        return {Byte((velocity ? 0x90 : 0x80)+channel-1),Byte(number),Byte(velocity)};
+    }
+};
+
 struct PatchSlot {
     int bank, number; // A-D = 1-4, program = 0-127
     bool valid() const { return bank >= 1 && bank <= 4 && number >= 0 && number <= 127; }
@@ -44,7 +52,7 @@ bool writable(int index);
 std::vector<CC> encode(int index, int channel, int raw);
 std::string hex(std::span<const Byte> bytes);
 
-enum class Event { invalid, other, cc, selector, nrpn, pair, bank, program, sysex, reset };
+enum class Event { invalid, other, note, cc, selector, nrpn, pair, bank, program, sysex, reset };
 
 struct Decoded {
     Event type = Event::invalid;

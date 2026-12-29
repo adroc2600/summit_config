@@ -37,8 +37,35 @@ struct Record {
     std::string description;
 };
 
+// -1 denotes an unavailable indication. These readings have no send capability.
+struct PanelReadings {
+    bool assignmentsKnown=false;
+    int voice=-1, octave=-1, multiMode=-1;
+    std::array<int,3> range{}, wave{}, loop{}, shapeSource{}, fmSource{};
+    int modEnvelope=-1;
+    std::array<int,4> lfoType{}, lfoSync{};
+    std::array<int,2> animate{}, assignments{}, attack{}, release{};
+    int slope=-1, shape=-1, env=-1, arp=-1, latch=-1, delay=-1, reverb=-1, chorus=-1, bypass=-1;
+    bool operator==(const PanelReadings&) const = default;
+};
+
+struct ModRoute {
+    std::string a, b, destination;
+    std::optional<int> depth;
+    bool active() const { return depth && *depth!=0; }
+    bool operator==(const ModRoute&) const = default;
+};
+using Routes=std::array<ModRoute,20>;
+
 class Session {
 public:
+    using SendNote = std::function<bool(Note)>;
+    using Keys = std::array<Byte,128>;
+    bool playKey(Part, int number, int velocity, TimeMs, const SendNote&);
+    void releaseKey(TimeMs, const SendNote&);
+    Keys keys() const;
+    PanelReadings indicators(Part) const;
+    Routes routes(Part) const;
     using ReadCurrent = std::function<bool(BufferMode)>;
     using SendProgram = std::function<bool(const ProgramChange&)>;
     using Send = std::function<bool(const CC&)>;
@@ -70,8 +97,8 @@ public:
     const SinglePatch* savedSingle(PatchSlot) const;
     const State* menuState(Part, const MenuField&) const;
     std::optional<int> menuValue(Part, const MenuField&) const;
-    bool showingLfo4() const { return fourth; }
-    void switchLfo();
+    bool showingLfo4(Part part) const { return fourth[int(part)]; }
+    void switchLfo(Part);
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;
     unsigned discarded = 0;
@@ -93,12 +120,14 @@ public:
     void clearLog();
     std::string exportLog() const;
 private:
+    std::array<Keys,16> incomingNotes{};
+    std::optional<Note> playing;
     std::map<int,SinglePatch> singles;
     std::optional<SinglePatch> current;
     std::optional<MultiPatch> multi;
     std::optional<int> patchValue(Part, int payload, bool pair=false) const;
     bool preview = false;
-    bool fourth = false;
+    std::array<bool,3> fourth{}, lfoChosen{};
     std::array<State,3> otherRate{};
     void useSnapshot(TimeMs replaceBefore = -1);
     void acceptSingle(SinglePatch, TimeMs replaceBefore = -1);

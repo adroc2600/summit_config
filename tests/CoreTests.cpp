@@ -461,8 +461,19 @@ void checkPanel(const Session& session, std::span<const Byte> frame, Part part=P
         ++count;
     }
     CHECK(count==55);
+    auto lights=session.indicators(part);
+    CHECK(lights.voice==frame[48] && lights.shape==frame[142] && lights.slope==frame[141]);
+    CHECK(lights.modEnvelope==frame[168] && lights.env==frame[150]);
+    CHECK(lights.shapeSource==std::array<int,3>{frame[72],frame[93],frame[114]});
+    CHECK(lights.fmSource==std::array<int,3>{frame[374],frame[378],frame[382]});
+    CHECK(lights.lfoType==std::array<int,4>{frame[189],frame[203],frame[362],frame[365]});
+    CHECK(lights.loop==std::array<int,3>{frame[389],frame[390],frame[391]});
+    CHECK(lights.chorus==frame[244] && lights.reverb==frame[232]);
+    const auto routes=session.routes(part);
+    for (size_t i=0;i<routes.size();++i)
+        CHECK(routes[i].depth==frame[268+4*i]-64);
     CHECK(session.get(part,parameter("local_filter_frequency")).value()==2*frame[145]+(frame[146]>>6));
-    CHECK(session.get(part,parameter("local_global_rate")).value()==frame[363]);
+    CHECK(session.get(part,parameter("local_global_rate")).value()==frame[frame[386]==1?366:363]);
     CHECK(session.get(part,resonance).value()==frame[144]);
     for (const auto& [base,group]:{std::pair{160,"amp_envelope_"}, {169,"mod_envelope_1_"}, {177,"mod_envelope_2_"}}) {
         auto i=base;
@@ -524,9 +535,9 @@ void testSnapshots() {
     CHECK(s.get(single,parameter("mod_envelope_2_attack")).value()==87);
     CHECK(!s.get(single,parameter("local_master")).value());
     CHECK(s.get(single,parameter("local_global_rate")).value()==23);
-    s.switchLfo();
+    s.switchLfo(Part::single);
     CHECK(s.get(single,parameter("local_global_rate")).value()==46);
-    s.switchLfo();
+    s.switchLfo(Part::single);
     auto reading=[&](std::string_view menu,std::string_view group,std::string_view key) {
         for (auto& f:menuFields)
             if (f.menu==menu && f.group==group && f.field==key) return s.menuValue(single,f);
@@ -538,8 +549,9 @@ void testSnapshots() {
         if (field.menu=="Mod" && field.field=="sA") {
             CHECK(matrixLabel(field,1)=="ModWheel" && matrixLabel(field,23).empty());
         } else if (field.menu=="Mod" && field.field=="Destin") {
-            CHECK(matrixLabel(field,18)=="FiltFreq" && matrixLabel(field,28).empty());
-        } else if (field.menu=="FX Mod") CHECK(matrixLabel(field,0).empty());
+            CHECK(matrixLabel(field,18)=="FiltFreq" && matrixLabel(field,28)=="ModEnv2A" && matrixLabel(field,99).empty());
+        } else if (field.menu=="FX Mod" && field.field=="sA") CHECK(matrixLabel(field,8)=="Animate2");
+        else if (field.menu=="FX Mod" && field.field=="FX Destin") CHECK(matrixLabel(field,8)=="Rev Lev");
     }
     s.receive(CC{0xb0,99,0},13);
     s.receive(CC{0xb0,98,9},14);
@@ -672,7 +684,9 @@ void testMulti() {
     for (auto& field:menuFields) if (field.menu=="Mod" && field.group=="Slot 1" && field.field=="Depth") {
         CHECK(s.menuValue(Part::a,field)==68 && s.menuValue(Part::b,field)==62);
     }
-    s.switchLfo();
+    s.switchLfo(Part::a);
+    CHECK(s.get(Part::b,parameter("local_global_rate")).value()==49);
+    s.switchLfo(Part::b);
     CHECK(s.get(Part::a,parameter("local_global_rate")).value()==46);
     CHECK(s.get(Part::b,parameter("local_global_rate")).value()==21);
     s.receive(CC{0xb2,86,44},220);
@@ -700,11 +714,102 @@ void testMulti() {
         CHECK(s.activeMulti()->name==std::string(original.begin()+411,original.begin()+427).substr(0,s.activeMulti()->name.size()));
         checkPanel(s,original,Part::a);
         checkPanel(s,original,Part::b);
-        s.switchLfo();
+        for (auto part:{Part::a,Part::b}) if (!s.showingLfo4(part)) s.switchLfo(part);
         CHECK(s.get(Part::a,parameter("local_global_rate")).value()==original[366]);
         CHECK(s.get(Part::b,parameter("local_global_rate")).value()==original[878]);
         std::cout<<"Private Multi read passed for 55 controls per part.\n";
     }
+}
+
+void testKeyboardAndIndicators() {
+    Session s;
+    s.configure({},false,true,true,0);
+    std::vector<std::array<Byte,3>> sent;
+    auto send=[&](Note n){ CHECK(n.valid()); sent.push_back(n.bytes()); return true; };
+    CHECK(!s.playKey(Part::a,60,100,1,send) && !s.playKey(Part::single,-1,1,1,send));
+    CHECK(!s.playKey(Part::single,128,1,1,send) && !s.playKey(Part::single,60,0,1,send));
+    CHECK(!s.playKey(Part::single,60,128,1,send) && sent.empty());
+    for (int ch=1;ch<=16;++ch) {
+        s.configure({false,ch,2,3},false,true,false,1);
+        for (int note=0;note<=127;++note) {
+            auto velocity=1+note%127;
+            CHECK(s.playKey(Part::single,note,velocity,2,send));
+            CHECK(sent.back()==std::array<Byte,3>{Byte(0x90+ch-1),Byte(note),Byte(velocity)});
+            CHECK(s.keys()[note]==velocity);
+            s.releaseKey(3,send);
+            CHECK(sent.back()==std::array<Byte,3>{Byte(0x80+ch-1),Byte(note),0});
+            CHECK(!s.keys()[note]);
+        }
+    }
+    s.configure({true,1,2,3},false,true,true,4);
+    sent.clear();
+    s.receive(Bytes{0x91,64,77},5);
+    s.receive(Bytes{0x92,64,89},6);
+    s.receive(Bytes{0x95,67,92},6);
+    CHECK(s.keys()[64]==89 && !s.keys()[67]);
+    s.receive(Bytes{0x92,64,0},7);
+    CHECK(s.keys()[64]==77);
+    s.receive(Bytes{0x81,64,30},8);
+    CHECK(!s.keys()[64]);
+    s.receive(Bytes{0x90,60,127},9);
+    CHECK(s.keys()[60]==127);
+    s.receive(CC{0xb0,123,0},10);
+    s.tick(11,noOutput);
+    CHECK(!s.keys()[60] && sent.empty());
+    CHECK(s.playKey(Part::b,63,80,12,send));
+    CHECK(s.playKey(Part::a,65,90,13,send));
+    s.releaseKey(14,send);
+    s.releaseKey(15,send);
+    CHECK(sent==std::vector<std::array<Byte,3>>{{0x92,63,80},{0x82,63,0},{0x91,65,90},{0x81,65,0}});
+    s.configure({},true,true,true,16);
+    sent.clear();
+    CHECK(s.playKey(Part::single,36,95,17,send));
+    s.releaseKey(18,send);
+    CHECK(sent.empty() && !s.keys()[36]);
+    s.configure({},false,true,true,19);
+    auto data=singleFixture(0,0,"Test indicators");
+    data[48]=4;
+    data[52]=63;
+    data[70]=3;
+    data[141]=1;
+    data[142]=3;
+    data[185]=2;
+    data[189]=3;
+    data[215]=1;
+    data[222]=1;
+    data[232]=2;
+    data[244]=2;
+    data[259]=1;
+    data[260]=1;
+    data[266]=14;
+    data[267]=0;
+    data[269]=18;
+    data[330]=8;
+    data[331]=0;
+    data[332]=42;
+    data[333]=9;
+    data[386]=1;
+    data[388]=1;
+    data[389]=1;
+    s.receive(data,20);
+    auto lights=s.indicators(Part::single);
+    CHECK(lights.voice==4 && lights.octave==63 && lights.wave[0]==3 && lights.shape==3 && lights.slope==1);
+    CHECK(lights.lfoSync[0]==2 && lights.lfoType[0]==3 && lights.lfoSync[3]==1 && s.showingLfo4(Part::single));
+    CHECK(lights.loop[0]==1 && lights.reverb==2 && lights.chorus==2 && lights.bypass==1 && lights.delay==1);
+    CHECK(lights.arp==1 && lights.latch==1 && lights.assignments[0]==1 && lights.assignments[1]==1);
+    auto routes=s.routes(Part::single);
+    CHECK(routes[0].a=="Animate1" && routes[0].depth==4 && routes[0].destination=="FiltFreq");
+    CHECK(routes[16].a=="Animate2" && routes[16].depth==-22 && routes[16].destination=="Rev Time");
+    s.receive(CC{0xb0,114,1},21);
+    CHECK(s.indicators(Part::single).animate[0]==1);
+    s.receive(CC{0xb0,114,0},22);
+    s.receive(CC{0xb0,99,0},23);
+    s.receive(CC{0xb0,98,69},24);
+    s.receive(CC{0xb0,6,1},25);
+    CHECK(s.indicators(Part::single).lfoType[0]==1 && s.indicators(Part::single).animate[0]==0);
+    s.receive(ProgramChange{0xc0,3},26);
+    CHECK(s.indicators(Part::single).lfoType[0]==-1 && !s.routes(Part::single)[0].depth);
+    CHECK(s.importSingles(data)==1 && !s.playKey(Part::single,60,90,27,send) && sent.empty());
 }
 
 void testCurrentReads() {
@@ -985,6 +1090,7 @@ int main(int argc, char** argv) {
         testLocalControls();
         testHardwareQueue();
         testRouting();
+        testKeyboardAndIndicators();
         testCurrentReads();
         testMulti();
         testPatchSelection();

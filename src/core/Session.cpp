@@ -5,6 +5,13 @@
 namespace summit {
 using std::to_string;
 
+// The appendix omits the Chorus Type range and the fourth filter shape.
+// These two extra display ranges are read-only. They never authorize edits.
+static bool acceptsObservation(const Parameter& p,int value) {
+    return p.accepts(value) || (p.id=="chorus_type" && value>=0 && value<=2)
+        || (p.id=="filter_shape" && value==3);
+}
+
 bool Routing::valid() const {
     auto inRange = [](int ch) { return ch > 0 && ch <= 16; };
     return inRange(global) && (!multi || (inRange(a) && inRange(b) && a != b && global != a && global != b));
@@ -50,10 +57,12 @@ std::string Session::exportLog() const {
 
 void Session::invalidate() {
     decoder.clear();
+    incomingNotes={};
     enable(false);
     states = {};
     otherRate={};
-    fourth=false;
+    fourth={};
+    lfoChosen={};
     program.reset();
     programChannel = 0;
     observedSlot.reset();
@@ -76,6 +85,7 @@ void Session::invalidate() {
 void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
     invalidate();
     autoRead=false;
+    playing.reset();
     capture.reset();
     singles.clear();
     ++backupRevision;
@@ -88,6 +98,41 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
         + " / A " + to_string(config.a) + " / B " + to_string(config.b)
         + (config.valid() ? "" : " / invalid routing")});
     if (simulated && online && routing.valid()) simulatePatch(0, now);
+}
+
+// Only pointer gestures enter this path. Incoming MIDI never calls the sender.
+bool Session::playKey(Part part, int number, int velocity, TimeMs now, const SendNote& send) {
+    const Note note{routing.channel(part),number,velocity};
+    if (!connected || selection || preview || !note.valid() || !velocity) return false;
+    releaseKey(now,send);
+    if (!simulated && (!send || !send(note))) return false;
+    playing=note;
+    const auto bytes=note.bytes();
+    record({now,"OUT",note.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note on "+to_string(number)});
+    return true;
+}
+
+void Session::releaseKey(TimeMs now, const SendNote& send) {
+    if (!playing) return;
+    const Note off{playing->channel,playing->number,0};
+    playing.reset();
+    const auto bytes=off.bytes();
+    if (!simulated && (!send || !send(off))) {
+        record({now,"WARN",off.channel,{},"Keyboard release failed / check output"});
+        return;
+    }
+    record({now,"OUT",off.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note off "+to_string(off.number)});
+}
+
+Session::Keys Session::keys() const {
+    Keys visible{};
+    for (int ch=1;ch<=16;++ch) {
+        if (ch!=routing.global && !routing.destination(ch)) continue;
+        for (size_t n=0;n<visible.size();++n)
+            visible[n]=std::max(visible[n],incomingNotes[ch-1][n]);
+    }
+    if (playing) visible[playing->number]=Byte(playing->velocity);
+    return visible;
 }
 
 void Session::enable(bool on) {
@@ -186,16 +231,23 @@ void Session::useSnapshot(TimeMs replaceBefore) {
     for (const auto part:{Part::single,Part::a,Part::b}) {
         if (!routing.channel(part)) continue;
         auto& controls=states[int(part)];
+        if (!lfoChosen[int(part)]) {
+            auto selected=patchValue(part,372);
+            if (selected && *selected<=1 && (*selected==1)!=showingLfo4(part)) {
+                std::swap(controls[findParameter("local_global_rate")],otherRate[int(part)]);
+                fourth[int(part)]=*selected==1;
+            }
+        }
         // Each part has two free rates sharing one panel control.
         for (const auto& field:menuFields) {
             if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
-            auto& rate=(field.field=="L4Rate")==fourth ? controls[findParameter("local_global_rate")]
+            auto& rate=(field.field=="L4Rate")==showingLfo4(part) ? controls[findParameter("local_global_rate")]
                                                       : otherRate[int(part)];
             merge(rate,patchValue(part,field.payload));
         }
         for (const auto& field:snapshotFields) {
             auto value=patchValue(part,field.payload,field.pair);
-            if (value && !registry[field.parameter].accepts(*value)) value.reset();
+            if (value && !acceptsObservation(registry[field.parameter],*value)) value.reset();
             merge(controls[field.parameter],value);
         }
     }
@@ -260,16 +312,18 @@ bool Session::linkPreview(PatchSlot slot) {
     return true;
 }
 
-void Session::switchLfo() {
+void Session::switchLfo(Part part) {
     static const int rate=findParameter("local_global_rate");
-    for (size_t i=0;i<states.size();++i) std::swap(states[i][rate],otherRate[i]);
-    fourth=!fourth;
+    const auto i=int(part);
+    std::swap(states[i][rate],otherRate[i]);
+    fourth[i]=!fourth[i];
+    lfoChosen[i]=true;
 }
 
 const State* Session::menuState(Part part, const MenuField& field) const {
     if (field.parameter>=0) return &get(part,field.parameter);
     if (field.menu=="LFO" && (field.field=="L3Rate" || field.field=="L4Rate")) {
-        if ((field.field=="L4Rate")!=fourth) return &otherRate[int(part)];
+        if ((field.field=="L4Rate")!=showingLfo4(part)) return &otherRate[int(part)];
         return &get(part,findParameter("local_global_rate"));
     }
     return nullptr;
@@ -277,7 +331,22 @@ const State* Session::menuState(Part part, const MenuField& field) const {
 
 std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
     if (!routing.channel(part)) return {};
+    // The offline patch uses the same slot data on the OLED, in Menus and on the map.
+    if (simulated && connected && (field.menu=="Mod" || field.menu=="FX Mod")) {
+        const bool fx=field.menu=="FX Mod";
+        std::array<int,4> slot{0,0,64,0};
+        if (!fx && field.group=="Slot 1") slot={8,1,part==Part::b ? 48 : 96,18};
+        if (!fx && field.group=="Slot 2") slot={14,0,42,7};
+        if (!fx && field.group=="Slot 3") slot={5,0,83,22};
+        if (fx && field.group=="Slot 1") slot={8,0,95,8};
+        return slot[field.field=="sA" ? 0 : field.field=="sB" ? 1 : field.field=="Depth" ? 2 : 3];
+    }
     if (auto s=menuState(part,field)) return s->value();
+    if (field.menu=="Mod" && field.group=="Slot 1") {
+        const auto id=findParameter(field.field=="sA" ? "mod_matrix_1_source1" :
+                                    field.field=="sB" ? "mod_matrix_1_source2" : "mod_matrix_1_destination");
+        if (auto observed=get(part,id).live) return observed;
+    }
     return patchValue(part,field.payload);
 }
 
@@ -313,6 +382,10 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         decoded.text += " / conflicting bank, patch request cancelled";
     }
     auto target = routing.destination(decoded.channel);
+    if (routing.valid() && (target || decoded.channel==routing.global)) {
+        if (decoded.type==Event::note) incomingNotes[decoded.channel-1][decoded.index]=Byte(decoded.value);
+        if (decoded.type==Event::cc && (bytes[1]==120 || bytes[1]==123)) incomingNotes[decoded.channel-1]={};
+    }
     if (decoded.type == Event::reset || (decoded.type == Event::program &&
         (target || decoded.channel == routing.global))) {
         const bool browsing = allowPatches && !selection;
@@ -331,7 +404,7 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn) && decoded.index>=0) {
         const int id = decoded.index;
         if (!target) decoded.text += " / outside route";
-        else if (registry[id].accepts(decoded.value)) {
+        else if (acceptsObservation(registry[id],decoded.value)) {
             auto& state = states[int(*target)][id];
             if (now < state.lastObservation || now < state.lastEdit) decoded.text += " / stale";
             else {
@@ -559,6 +632,10 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
         for (int id=0;id<int(registry.size());++id) {
             const auto& p = registry[id];
             if (!p.editable()) {
+                if (p.id=="animate_1_hold" || p.id=="animate_2_hold") {
+                    states[int(part)][id].live=0;
+                    continue;
+                }
                 if (p.low>=0 && p.high>=p.low)
                     states[int(part)][id].live=p.low+(seed+id*17)%(p.high-p.low+1);
                 continue;

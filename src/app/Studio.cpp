@@ -2,6 +2,8 @@
 #include "Devices.h"
 #include "PatchNames.h"
 #include "MenuBrowser.h"
+#include "ModMap.h"
+#include "NoteMonitor.h"
 #include <chrono>
 #include <future>
 
@@ -85,7 +87,7 @@ public:
     void paint(Graphics& g) override {
         auto r = getLocalBounds();
         label(g, r.removeFromTop(40).withTrimmedRight(315), "MIDI events    /    " + String(count)
-            + " visible    ·    " + String(session.discarded) + " retired", 18, textColour, true);
+            + str(" visible    ·    ") + String(session.discarded) + " retired", 18, textColour, true);
         auto header = r.removeFromTop(38).reduced(10, 0);
         for (auto [width, name] : {std::pair{124, "TIME   /   MS"}, {96, "DIRECTION"}, {55, "CH"}, {222, "HEX"}})
             label(g, header.removeFromLeft(width), name, 12, soft, true);
@@ -124,6 +126,10 @@ class Studio final : public Component, private Timer {
     Monitor monitor{session};
     Part part = Part::single;
     MenuBrowser menus{session,part};
+    ModMap modMap;
+    NoteMonitor noteMonitor;
+    ToggleButton monitorTone{"Computer note tone"};
+    bool testingOnly=false;
     hardware::Panel instrument;
     ComboBox zoom;
     PatchNames names;
@@ -143,6 +149,11 @@ class Studio final : public Component, private Timer {
     TextButton isolate{"Panel only"};
     bool panelOnly = false;
     bool keyPressed(const KeyPress& key) override {
+        if (key==KeyPress::escapeKey && page==0 && instrument.showingMenu()) {
+            instrument.closeDisplay();
+            sync();
+            return true;
+        }
         if (key == KeyPress::escapeKey && panelOnly) {
             isolate.onClick();
             return true;
@@ -151,7 +162,7 @@ class Studio final : public Component, private Timer {
     }
     bool detailed() const { return zoom.getSelectedId() == 99; }
     bool selectionVisible() const { return detailed() || !instrument.controlBounds(selected).isEmpty(); }
-    std::array<TextButton,5> tabs;
+    std::array<TextButton,6> tabs;
     std::array<std::unique_ptr<ParameterView>, controlIds.size()> controls;
     Rect body, toolbar;
     int page = 0, selected = editorIds[0], frameCounter = 0;
@@ -168,25 +179,43 @@ class Studio final : public Component, private Timer {
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"};
     std::unique_ptr<FileChooser> chooser;
     std::future<String> result;
-    std::array<std::vector<Component*>,5> groups;
+    std::array<std::vector<Component*>,6> groups;
 public:
     explicit Studio(bool testing=false)
         : names(testing ? File{} : File::getSpecialLocation(File::userApplicationDataDirectory)
                                        .getChildFile("Summit Studio")) {
+        testingOnly=testing;
         setLookAndFeel(&theme);
         setOpaque(true);
         for (int i=0; i<int(tabs.size()); ++i) {
             addAndMakeVisible(tabs[i]);
-            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings","Menus"}[i]);
+            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings","Menus","Mod Map"}[i]);
             tabs[i].onClick = [this,i] { show(i); };
         }
         groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next,
                      &bank, &programs, &loadPatch, &backPatch, &readPatch, &lockPatches, &importFile, &linkFile};
         groups[4]={&menus};
+        groups[5]={&modMap};
+        modMap.inspect=[this](int index) {
+            zoom.setSelectedId(1,sendNotificationSync);
+            show(0);
+            instrument.openMenu(index<16?"Mod":"FX Mod",index%16);
+            noticeUntil=0;
+            sync();
+        };
+        modMap.switchPart=[this]{target.setSelectedId(part==Part::a?2:1,sendNotificationSync);};
         instrument.onMenu=[this](String title) {
-            if (panelOnly) isolate.onClick();
-            menus.open(title);
-            show(4);
+            if (title.isNotEmpty()) menus.open(title);
+            noticeUntil=0;
+            sync();
+        };
+        instrument.onKey=[this](int key,int velocity) {
+            const auto send=[this](Note n){return devices.sendNote(n);};
+            session.releaseKey(nowMs(),send);
+            if (key>=0 && !session.playKey(part,key,velocity,nowMs(),send))
+                message("To play keys, leave file preview and check the selected Summit input, output and channels.");
+            updateTone();
+            sync();
         };
         patchTitle.setEditable(true,true);
         patchTitle.setFont(font(17,true));
@@ -241,14 +270,15 @@ public:
         zoom.addItem("Large controls",99);
         zoom.setSelectedId(1,dontSendNotification);
         zoom.onChange=[this] {
+            instrument.releaseKey();
             if (detailed()) largePage=int(std::find(largeOrder.begin(),largeOrder.end(),selected)-largeOrder.begin())/perPage;
             noticeUntil=0;
             resized();
             sync();
         };
         instrument.onLfo=[this] {
-            session.switchLfo();
-            message(session.showingLfo4() ? "Rate shows LFO 4." : "Rate shows LFO 3.");
+            session.switchLfo(part);
+            message(session.showingLfo4(part) ? "Rate shows LFO 4." : "Rate shows LFO 3.");
             sync();
         };
         instrument.onZoom=[this](int z){zoom.setSelectedId(z+1,sendNotificationSync);};
@@ -261,7 +291,7 @@ public:
             c->drawCompact = [this](Graphics& g,const Component& view,int index,const State& state,bool focus) {
                 instrument.drawEditor(g,view,index,state,focus);
             };
-            c->select = [this,id] { noticeUntil=0; selected = id; sync(); };
+            c->select = [this,id] { instrument.closeDisplay(); noticeUntil=0; selected = id; sync(); };
             c->change = [this,id](int raw) {
                 if (!session.canEdit(part,id)) message("Output locked. Check the port, channel and firmware in Settings.");
                 else session.edit(part,id,raw,nowMs());
@@ -273,7 +303,7 @@ public:
         for (Component* c : std::initializer_list<Component*>{&baseline,&restore,&move,&patch,&target}) groups[0].push_back(c);
         groups[1] = {&monitor};
         groups[2] = {&setA,&setB,&exportPair,&sample,&partial,&notes,&differences};
-        groups[3] = {&mode,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames};
+        groups[3] = {&mode,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames,&monitorTone};
         for (auto& group : groups)
             for (auto* c : group) addChildComponent(c);
         baseline.onClick = [this] {
@@ -307,10 +337,14 @@ public:
     }
     ~Studio() override {
         stopTimer();
+        instrument.releaseKey();
+        instrument.onKey={};
+        noteMonitor.close();
         devices.close();
         setLookAndFeel(nullptr);
     }
     void show(int index) {
+        if (index!=page) instrument.releaseKey();
         page = index;
         for (int i=0; i<int(tabs.size()); ++i) {
             tabs[i].setToggleState(i == page, dontSendNotification);
@@ -328,6 +362,11 @@ private:
     void restoreOne() {
         if (!session.restore(part,selected,nowMs())) message("No restorable difference, or output is locked.");
         sync();
+    }
+    void updateTone() {
+        if (testingOnly || (!simulated && !monitorTone.getToggleState())) return;
+        auto error=noteMonitor.update(session.keys());
+        if (error.isNotEmpty()) message("Computer audio unavailable. "+error);
     }
     void preparePatches();
     void chooseBackup();
@@ -494,6 +533,7 @@ void Studio::choosePatch(PatchSlot slot) {
 }
 
 void Studio::sendPatch(PatchSlot slot) {
+    instrument.releaseKey();
     const bool enabled=session.patchOutput();
     if (!simulated) session.enablePatches(true);
     if (!session.requestPatch(slot,nowMs())) {
@@ -546,7 +586,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.4.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.5.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -579,6 +619,11 @@ void Studio::prepareSettings() {
         box->onChange = [this] { configure(); };
     }
     mode.onChange = [this] { configure(); };
+    monitorTone.setTooltip("Optional local sine tone for incoming and clicked notes. Use the Summit outputs for its actual sound.");
+    monitorTone.onClick=[this] {
+        if (!monitorTone.getToggleState()) noteMonitor.close();
+        else updateTone();
+    };
     autoRead.setTooltip("Read on USB connection and patch change. Verify the destination before enabling this for other port names.");
     autoRead.onClick=[this] {
         preferReads=autoRead.getToggleState();
@@ -592,6 +637,7 @@ void Studio::prepareSettings() {
         sync();
     };
     endpoint.onChange = [this] {
+        instrument.releaseKey();
         simulated = endpoint.getSelectedId() == 1;
         fm.setToggleState(false, dontSendNotification);
         if (simulated) { devices.close(); configure(); }
@@ -602,6 +648,7 @@ void Studio::prepareSettings() {
         const auto id = [](const auto& array, int i) -> String {
             return i >= 0 && i < array.size() ? array[i].identifier : String{};
         };
+        instrument.releaseKey();
         customReadPort=false;
         devices.select(id(devices.inputs,inputs.getSelectedId()-2), id(devices.outputs,outputs.getSelectedId()-2));
         fm.setToggleState(false, dontSendNotification);
@@ -642,6 +689,8 @@ void Studio::refreshDevices(bool force) {
 }
 
 void Studio::configure() {
+    instrument.releaseKey();
+    noteMonitor.close();
     if (!simulated) devices.discardQueued();
     Routing routing{mode.getSelectedId()==2, global.getSelectedId(), chA.getSelectedId(), chB.getSelectedId()};
     part = !routing.multi ? Part::single : target.getSelectedId() == 1 ? Part::a : Part::b;
@@ -706,6 +755,7 @@ void Studio::sync() {
         if (!detailed()) instrument.setDisplay(session,part,selected,patchText(),patchPosition());
         for (auto& c : controls) c->update(session.get(part,c->id), session.canEdit(part,c->id), selected==c->id);
     }
+    if (page==5) modMap.update(session,part,patchText());
     if (page==4) menus.update(patchText(),simulated ? "Sim" : session.hasCurrent() ? "Summit" : session.previewing() || session.activeSingle() ? "Backup" :
         session.sentSlot ? "Sent" : session.observedSlot ? "IN" : "Local");
     sample.setVisible(page==2 && simulated);
@@ -723,6 +773,7 @@ void Studio::sync() {
     disconnect.setButtonText(simulationOnline ? "Disconnect" : "Reconnect");
     disconnect.setVisible(page==3 && simulated);
     refresh.setVisible(page==3 && !simulated);
+    monitorTone.setVisible(page==3 && !simulated);
     repaint();
 }
 
@@ -749,6 +800,8 @@ void Studio::timerCallback() {
         if (pending && !session.patchPending() && !session.patchOutput())
             message("Patch change interrupted. Check MIDI Monitor and the Summit display.");
     } else session.tick(now,{});
+    if (!testingOnly && !Process::isForegroundProcess()) instrument.releaseKey();
+    updateTone();
     if (auto status=names.poll(); status.isNotEmpty()) {
         message(status);
         refreshPrograms();
@@ -767,10 +820,10 @@ void Studio::timerCallback() {
 void Studio::resized() {
     auto r = getLocalBounds().reduced(24,0);
     auto top = r.removeFromTop(74);
-    top.removeFromLeft(218);
-    const int widths[]{103,117,85,85,78};
-    for (int index:{0,4,1,2,3}) {
-        const int w=widths[index]+jlimit(0,20,(getWidth()-980)/5);
+    top.removeFromLeft(205);
+    const int widths[]{90,101,72,74,62,79};
+    for (int index:{0,5,4,1,2,3}) {
+        const int w=widths[index]+jlimit(0,23,(getWidth()-980)/6);
         tabs[index].setBounds(top.removeFromLeft(w).reduced(3,19));
     }
     r.removeFromBottom(52);
@@ -842,6 +895,7 @@ void Studio::resized() {
     }
     monitor.setBounds(body);
     menus.setBounds(body);
+    modMap.setBounds(body);
     auto area = body.reduced(20, 0);
     area.removeFromTop(125);
     auto row = area.removeFromTop(35);
@@ -863,6 +917,7 @@ void Studio::resized() {
     outputs.setBounds(field(area,243));
     autoRead.setBounds(field(area,291));
     fetchNames.setBounds(field(area,453).withWidth(138));
+    monitorTone.setBounds(field(area,453).withTrimmedLeft(154));
     mode.setBounds(field(right,83));
     global.setBounds(field(right,163));
     chA.setBounds(field(right,243).withWidth(right.getWidth()/2-6));
@@ -892,7 +947,7 @@ void Studio::paint(Graphics& g) {
     auto status = !route.valid() ? "Check channels" : simulated ?
         (online ? "Simulator" : "Simulator offline") :
         (!online ? "Input offline" : session.armed ? "Output enabled" : session.patchOutput() ? "Patch output" :
-         session.readPending() ? "Reading..." : session.autoReading() ? "Auto-read" : "Listening only");
+         session.readPending() ? "Reading..." : session.autoReading() ? "Auto-read" : devices.outputOpen() && !session.previewing() ? "Keys ready" : "Listening only");
     const int statusY=panelOnly ? getHeight()-44 : 20;
     auto statusBox = Rect(getWidth()-(page==0?264:194),statusY,136,34);
     g.setColour(online && route.valid() ? simulated ? purple : mint : orange);
@@ -901,7 +956,7 @@ void Studio::paint(Graphics& g) {
     const auto& p = registry[selected];
     const auto& state = session.get(part,selected);
     const auto routeName = String(route.multi ? part == Part::a ? "Multi A" : "Multi B" : "Single")
-        + "   ·   Ch " + (route.channel(part) ? String(route.channel(part)) : str("—"));
+        + str("   ·   Ch ") + (route.channel(part) ? String(route.channel(part)) : str("—"));
     const auto program = patchPosition();
     int changes=0, pending=0;
     for (auto id : controlIds) {
@@ -945,6 +1000,21 @@ void Studio::paint(Graphics& g) {
             auto info=getLocalBounds().reduced(24,0).removeFromBottom(138).removeFromTop(86);
             g.setColour(edge);
             g.fillRect(info.removeFromTop(1));
+            if (instrument.showingMenu()) {
+                auto lines=instrument.lines();
+                auto screen=info.removeFromLeft(318).reduced(0,3);
+                g.setColour(Colour(0xff12252e));
+                g.fillRoundedRectangle(screen.toFloat(),5);
+                g.setColour(Colour(0xffc5efff));
+                g.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(),17,Font::plain)));
+                auto rows=screen.reduced(14,3);
+                for (const auto& line:lines)
+                    g.drawFittedText(line,rows.removeFromTop(18),Justification::centredLeft,1);
+                info.removeFromLeft(20);
+                label(g,info.removeFromTop(40),"Panel display    /    "+patchText(),16,mint,true);
+                label(g,info.withTrimmedRight(simulated?118:0),str("Page −/+ to browse    ·    Esc to close    ·    Mod Map for routes"),14,soft);
+                return;
+            }
             auto top=info.removeFromTop(40);
             if (!selectionVisible()) {
                 label(g,top,zoom.getText(),18,textColour,true);
@@ -1016,14 +1086,14 @@ void Studio::paint(Graphics& g) {
             label(g,info.removeFromTop(24),line,14,soft);
         info = right.reduced(24,0).withTrimmedTop(392);
         label(g,info.removeFromTop(24),route.valid() ? "FM output requires firmware confirmation." : "Use three distinct MIDI channels.",14,orange,true);
-        label(g,info.removeFromTop(24),"Only cyan MIDI controls can send. Purple knobs stay local.",14,soft);
+        label(g,info.removeFromTop(24),"USB keys play even with parameter output off.",14,soft);
         label(g,info.removeFromTop(24),"For patch changes set Bank/Patch to Rec+Tran.",14,soft);
     }
 }
 
 bool Studio::smoke(const File& directory) {
     stopTimer();
-    if (!menus.checkInventory()) return false;
+    if (!menus.checkInventory() || !NoteMonitor::checkPitch()) return false;
     setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
     if (!directory.createDirectory()) return false;
     TemporaryFile scratch;
@@ -1057,6 +1127,23 @@ bool Studio::smoke(const File& directory) {
     if (session.displayedSlot()!=PatchSlot{3,17} || patchTitle.getText()!=str(session.patchName)) return false;
     backPatch.onClick();
     if (session.displayedSlot()!=PatchSlot{3,16}) return false;
+    for (const auto& item:hardware::panelItems) if (item.shape==hardware::Shape::key) {
+        auto box=instrument.itemBounds(item).toFloat();
+        auto keyEvent=[&](float index,float height) {
+            auto point=box.getRelativePoint(index/36.f,height);
+            auto local=instrument.getLocalPoint(this,point);
+            return MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
+                ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false};
+        };
+        instrument.mouseDown(keyEvent(.5f,.9f));
+        if (!session.keys()[36]) return false;
+        instrument.mouseDrag(keyEvent(.84f,.35f));
+        if (session.keys()[36] || !session.keys()[37]) return false;
+        instrument.mouseDrag(keyEvent(35.5f,.9f));
+        if (session.keys()[37] || !session.keys()[96]) return false;
+        instrument.mouseUp(keyEvent(35.5f,.9f));
+        if (session.keys()!=Session::Keys{}) return false;
+    }
     for (auto& item:hardware::panelItems) if (item.access=="program_change") {
         const auto point=instrument.itemBounds(item).getCentre();
         if (getComponentAt(point)!=&instrument) return false;
@@ -1073,9 +1160,33 @@ bool Studio::smoke(const File& directory) {
         const auto local=instrument.getLocalPoint(this,point).toFloat();
         instrument.mouseDown(MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
             ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false});
-        if (page!=4 || !menus.isVisible()) return false;
-        show(0);
+        if (page!=0 || !instrument.showingMenu() || menus.isVisible() || instrument.lines()[0].isEmpty()) return false;
+        if (item.name=="Osc" && !instrument.lines()[1].contains("Diverge")) return false;
+        if (item.name=="Mod" && !instrument.lines()[0].contains("Slot 1")) return false;
+        instrument.closeDisplay();
     }
+    auto hit=[&](std::string_view section,std::string_view name) {
+        for (const auto& item:hardware::panelItems) if (item.section==section && item.name==name) {
+            auto point=instrument.itemBounds(item).getCentre();
+            if (getComponentAt(point)!=&instrument) return false;
+            auto local=instrument.getLocalPoint(this,point).toFloat();
+            instrument.mouseDown(MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
+                ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false});
+            return instrument.showingMenu();
+        }
+        return false;
+    };
+    if (!hit("Menu","Osc") || !hit("Menu","Page Next") || !instrument.lines()[1].contains("KeySync")
+        || !hit("Menu","Row 3") || !instrument.lines()[2].endsWith(">")) return false;
+    if (!hit("Voice","Voice Mode") || !instrument.lines()[1].contains("Voice Mode")) return false;
+    if (!hit("LFO 1","Type") || !instrument.lines()[1].contains("Type")) return false;
+    if (!hit("Animate","Animate 1") || !instrument.lines()[1].contains("1 route")) return false;
+    if (!hit("Mod Envelopes","Select") || !instrument.lines()[0].contains("MOD ENVELOPE")) return false;
+    if (!hit("Mod Envelopes","Select") || !keyPressed(KeyPress(KeyPress::escapeKey))) return false;
+    show(5);
+    modMap.inspect(16);
+    if (page!=0 || !instrument.lines()[0].contains("FxSlot 1") || !instrument.lines()[1].contains("Animate2")) return false;
+    instrument.closeDisplay();
     menus.open("Osc");
     controls.front()->select();
     sample.onClick();
@@ -1087,6 +1198,14 @@ bool Studio::smoke(const File& directory) {
     noticeUntil = 0;
     for (int width : {980,1560,1160}) {
         setSize(width,width==980 ? 660 : width==1560 ? 794 : 750);
+        if (width==1560) {
+            show(0);
+            if (!hit("Menu","Osc")) return false;
+            FileOutputStream out(directory.getChildFile("osc-display.png"));
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() ||
+                !PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),out)) return false;
+            instrument.closeDisplay();
+        }
         for (int i=0;i<int(tabs.size());++i) {
             show(i);
             auto image = createComponentSnapshot(getLocalBounds());
@@ -1274,7 +1393,13 @@ bool Studio::smoke(const File& directory) {
     setSize(1560,794);
     noticeUntil=0;
     if (!checkImage("private-panel")) return false;
-    instrument.onMenu("Osc");
+    instrument.openMenu("Osc");
+    sync();
+    if (!checkImage("private-oled")) return false;
+    show(5);
+    if (!checkImage("private-map")) return false;
+    show(4);
+    menus.open("Osc");
     if (!checkImage("private-osc")) return false;
     menus.open("Mod");
     return checkImage("private-mod");

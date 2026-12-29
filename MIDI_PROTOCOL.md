@@ -4,6 +4,7 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 
 | Operation | Evidence | Release policy |
 |---|---|---|
+| Keyboard | [MIDI 1.0 channel voice messages](https://midi.org/summary-of-midi-1-0-messages) and Summit Settings, MIDI channels and Local | Play and release the single pointer-owned note on Global in Single or the selected part in Multi. No MIDI through. |
 | Single CC | Officially documented | Bn cc value, n = channel minus one. Only the editor registry subset is writable. See the [per-knob table](PARAMETER_REFERENCE.md) for the exact CCs and display ranges. Check each inclusive range. |
 | Mixer VCA gain and arp rhythm | Summit appendix MIDI implementation table, firmware 2.1 reference | Send complete NRPN 0:42 or 0:118 plus seven-bit Data Entry MSB. Rhythm is limited to 0–32. |
 | FM NRPN | Officially documented | Standard 7-bit Data Entry. Require explicit 2.1+ selection for hardware output. Confirm on actual firmware. |
@@ -17,6 +18,14 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Identity, firmware/mode detection, stored requests, Multi banks and settings interpretation | Hardware verification required | Endpoint names are hints. No probing. |
 | Unknown dump fields, category codes, checksums and other layouts | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
 | Global configuration writes, wavetable transfers, patch/bank writes, all other SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
+
+## Keyboard and panel
+
+For firmware 2.1 the reference is the [Summit guide, Settings menu, MIDI channels and Local](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail). In USB mode a deliberate pointer press requires valid routing and open input and output. This operation is independent of parameter and patch permissions. Preview, a pending program selection and invalid notes block new notes. On channel 1 the virtual fixture checks MIDI note 60 at velocity 96 as `90 3C 60`, then `80 3C 00`. Dragging releases the original pitch before starting the next one. Release, focus loss, leaving the panel and device close attempt the matching Note Off. There is no delivery acknowledgement.
+
+Receive Note Off and velocity-zero Note On as releases. Merge active channel states for the keyboard. CC 120 and CC 123 clear received keys on their channel. Input never triggers a note transmission. Local On allows direct playing on the instrument. Computer monitoring is an independent audio option.
+
+The [Summit appendix, MIDI implementation chart](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) identifies Voice Mode (NRPN 0/2), Filter Env Select (0/47), Mod Envelope Select (0/59), LFO 1 Wave (0/69) and Animate Hold (CC 114 and 115). Hold is a live observation. A modulation assignment is inferred separately from nonzero depths on routes using an Animate source. Panel indications add no CC, NRPN or SysEx writes.
 
 ## Current buffer read
 

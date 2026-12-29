@@ -1,4 +1,4 @@
-# Using Summit Studio 0.4
+# Using Summit Studio 0.5
 
 ## Front panel
 
@@ -10,7 +10,17 @@ Click the patch title or the on-screen OLED to enter a local name of up to 20 ch
 
 Drag any knob vertically, or drag the Value encoder beside the OLED to adjust the selection. Cyan numbers identify MIDI-capable knobs. Purple numbers show local settings that cannot transmit. Orange numbers show pending edits while the inspector retains the last observation. A dash means unknown. In USB mode, blue numbers come from the current Single or Multi reply or a matching backup. New MIDI observations and local edits take priority. Enable output only after checking your route. See the [control list](PARAMETER_REFERENCE.md).
 
-Hover over other controls or click them for their current limitations. The keyboard and wheels are visual references. They send no MIDI. In Multi the A and B pads choose the editor target. The mode lights, FM Manual and filter Amp Env lights show the editor's assignments. They do not report hardware LED states. The on-screen OLED shows the selected Studio parameter and comparison values.
+Hover over a button for its setting or click it to inspect the four-line display. Orange lamps show choices such as Voice Mode, oscillator range, waveform, LFO type and range, filter shape, effects and envelope loops. In Multi the A and B pads choose the editor target. The source lamps follow the patch where available. The app’s Shape and FM knobs still edit Manual depth and the filter depth knob edits Amp Env. Click Source to check the assignment. The wheels and active voice lights are visual references.
+
+**Animate** pads turn cyan if a nonzero modulation route uses them. An observed Hold of 1 lights the pad orange. Click a pad to inspect its assignment count, Hold, attack and release. A dash means that reading has not arrived. To see each destination, open **Mod Map** and search for **Animate 1** or **Animate 2**.
+
+## Play the keyboard
+
+Click any of the 61 keys in **Full Summit**. Click lower on a key for more velocity. Drag to another note or release to stop. Simulator plays a sine tone through the default computer output. It opens no MIDI ports.
+
+In **USB MIDI**, check both selected ports and the channels before playing. A click sends a note to Global in Single or the selected A or B channel in Multi. This is independent of **Enable parameter output** and **Lock patches**. File preview disables keyboard transmission. For passive observation avoid clicking the keys.
+
+Use **Local On** on the Summit to hear its physical keys through the synth. Monitor the Summit’s audio outputs for the sound of the patch. Notes received on the configured channels light the corresponding keys together without being sent back. **Settings → Computer note tone** adds a simple pitch reference on your speakers for both incoming and clicked notes. It starts off in USB mode. It does not stream the Summit’s audio.
 
 ## First minute
 
@@ -41,7 +51,7 @@ Keep playback levels low and use an expendable test sound. Protect any existing 
 2. Select the mode that is active on the instrument. Match Global in Single. Multi requires three distinct channel numbers and uses **Part A** or **Part B** directly. The app never switches the instrument's mode or hardware part selection. Changes of endpoint, mode or channel reset the session. Export captures first.
 3. Observe a supported control on **MIDI Monitor**. If nothing appears, check ports, cable, Local and CC/NRPN. If a message appears without a control update, check channel, supported mapping and range. A firmware 2.1+ confirmation is required for hardware FM output. Use Components separately to check the version.
 4. Capture any comparison references you need. For a transmission test, verify the destination once more and check **Enable parameter output**. Start with a small change to a known parameter. The monitor records OUT on submission and IN only on reception. Check the instrument independently. A looped-back message cannot verify synchronization.
-5. Uncheck **Enable parameter output** when finished. A relevant Program Change disarms parameter output. Loss of input data or a device change disarms both output types. If the hardware changes patch silently, disable output and check the Global channel and Bank/Patch transmission. Switch sources and back to start a fresh session without the old location or references.
+5. Uncheck **Enable parameter output** when finished. A relevant Program Change disarms parameter output. Loss of input data or a device change disarms patch and parameter output. If the hardware changes patch silently, disable output and check the Global channel and Bank/Patch transmission. Switch sources and back to start a fresh session without the old location or references.
 
 ## Select a patch and display its name
 
@@ -63,7 +73,7 @@ When **Reading...** finishes, check the title and blue values. A supported reply
 
 Other ways to load values are available from Front Panel.
 
-- **Manual current sound transfer.** On the Summit go to **Settings → Backup**, select **PCurrent** for Single or **Mcurrent** for Multi, choose **USBport** and press **Go**. The app listens for a complete Single dump. Use this if automatic reads are off or the instrument does not respond. See [Novation’s Backup instructions](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail).
+- **Manual current sound transfer.** On the Summit go to **Settings → Backup**, select **PCurrent** for Single or **Mcurrent** for Multi, choose **USBport** and press **Go**. The app listens for a complete dump in the selected mode. Use this if automatic reads are off or the instrument does not respond. See [Novation’s Backup instructions](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail).
 - **Multi file.** In Multi mode, open one **Mcurrent** export with **Import .syx**. The preview shows the Multi title and each part’s controls. Use the A/B selector to switch views. Change patches to resume normal operation. Multi banks and slot linking for Multis are unavailable.
 - **Several patches.** Click **Import .syx** and open a Single bank exported from Components, or send a Single bank from the instrument's Backup page. Select a patch in that bank. The app recalls the matching backup as you switch between slots. The index lasts until the connection, routing or mode changes, or the app closes. Each entry reflects the file or backup at the time it was loaded. Reload it after saving new sounds.
 - **One file without a slot.** Click **Import .syx** and open the file. **File preview** displays the name and controls with edits disabled. To associate it with a location, choose the bank and program in the menus, then click **Link A000** or the corresponding slot. Linking stays local for the session. It sends nothing and leaves the file intact. Select the linked slot on the Summit or click **Load** to exit preview. Loading a sound can discard unsaved hardware edits.
@@ -72,9 +82,15 @@ Other ways to load values are available from Front Panel.
 
 ## Browse Summit menus
 
-Click **Menus** or one of the instrument’s white menu buttons. Select Voice, Osc, Env, LFO, Arp/Clock, FX, Mod, FX Mod, Single, Multi, Save or Settings. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. Press Escape in the search box to return to the selected menu.
+Press an on-screen menu button such as **Osc**, **Env**, **LFO**, **Mod** or **FX Mod** to change the small display in place. The same four lines appear enlarged below the instrument in the normal panel view. Use **Page** to step through the pages and the three buttons at the left of the display to select a row. Mod Envelopes **Select** opens the corresponding envelope page. Press the same menu button again, click the display or press Escape to return. These read-only pages use available patch and MIDI data. The app cannot see which screen is open on the physical instrument.
+
+For the full list click the **Menus** tab. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. Press Escape in the search box to return to the selected menu.
 
 The **Value** and **Source** columns distinguish simulator data, current Summit values, backed-up values, live MIDI, local edits and app routing. **Guide Init** is a manual reference. A dash means no observation is available. Matrix labels appear next to their numeric codes where the association is supported. Other choice fields can show a raw code. The lists do not define the order of those codes. To inspect the other Multi part, select it on **Front Panel** and return to **Menus**. Menus are read-only, including Save and global settings.
+
+## Find modulation routes
+
+Open **Mod Map**. Each row shows source A, source B, destination and signed depth. Cyan extends right for a positive depth and orange extends left for a negative depth. **Active only** means the depth is nonzero. A source might still be idle. Clear that option to inspect all 16 main slots and four FX slots. Search by a source or destination such as **Mod wheel** or **Filter cutoff**. Click a row to open its slot on the panel display. In Multi use **Show part A** or **Show part B** to compare the parts. Read the current sound again after changes the instrument does not transmit.
 
 ## Monitor and capture
 

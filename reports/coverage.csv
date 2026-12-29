@@ -1,13 +1,13 @@
 id,verification,editor_implemented,unit_tested,simulation_tested,physically_verified,sysex_decoded,caveat
 patch_category,officially_documented,0,0,0,0,0,
 patch_genre,hardware_verification_required,0,0,0,0,0,enum_unresolved
-voice_mode,officially_documented,0,0,0,0,0,
+voice_mode,officially_documented,0,0,0,0,1,
 voice_unison,officially_documented,0,0,0,0,1,
 voice_unison_detune,officially_documented,0,0,0,0,1,
 voice_spread,officially_documented,0,0,0,0,1,
 pan_posn,hardware_verification_required,0,0,0,0,1,pan_conversion
 pan_type,officially_documented,0,0,0,0,1,
-voice_keyboard_octave,officially_documented,0,0,0,0,0,
+voice_keyboard_octave,officially_documented,0,0,0,0,1,
 glide_time,officially_documented,1,1,1,0,1,check_default
 voice_pre_glide,officially_documented,0,0,0,0,1,
 glide_on,officially_documented,1,1,1,0,1,
@@ -21,7 +21,7 @@ oscillator_1_modenv2_pitch,officially_documented,1,1,1,0,1,
 oscillator_1_lfo2_pitch,hardware_verification_required,0,0,0,0,0,packing_unverified
 oscillator_1_wave,officially_documented,0,0,0,0,1,check_default
 oscillator_1_wave_more,officially_documented,0,0,0,0,1,default_outside_range|check_default
-oscillator_1_shape_source,officially_documented,0,0,0,0,0,
+oscillator_1_shape_source,officially_documented,0,0,0,0,1,
 oscillator_1_manual_shape,officially_documented,1,1,1,0,1,
 oscillator_1_modenv1_shape,officially_documented,0,0,0,0,1,
 oscillator_1_lfo1_shape,hardware_verification_required,0,0,0,0,1,range_mismatch|check_default
@@ -37,7 +37,7 @@ oscillator_2_modenv2_pitch,officially_documented,1,1,1,0,1,
 oscillator_2_lfo2_pitch,hardware_verification_required,0,0,0,0,0,packing_unverified|check_osc2_default
 oscillator_2_wave,officially_documented,0,0,0,0,1,check_default
 oscillator_2_wave_more,officially_documented,0,0,0,0,1,default_outside_range|check_default
-oscillator_2_shape_source,officially_documented,0,0,0,0,0,
+oscillator_2_shape_source,officially_documented,0,0,0,0,1,
 oscillator_2_manual_shape,officially_documented,1,1,1,0,1,
 oscillator_2_modenv1_shape,officially_documented,0,0,0,0,1,
 oscillator_2_lfo1_shape,hardware_verification_required,0,0,0,0,1,range_mismatch|check_default
@@ -53,7 +53,7 @@ oscillator_3_modenv2_pitch,officially_documented,1,1,1,0,1,
 oscillator_3_lfo2_pitch,hardware_verification_required,0,0,0,0,0,packing_unverified
 oscillator_3_wave,officially_documented,0,0,0,0,1,check_default
 oscillator_3_wave_more,officially_documented,0,0,0,0,1,default_outside_range|check_default
-oscillator_3_shape_source,officially_documented,0,0,0,0,0,
+oscillator_3_shape_source,officially_documented,0,0,0,0,1,
 oscillator_3_manual_shape,officially_documented,1,1,1,0,1,
 oscillator_3_modenv1_shape,officially_documented,0,0,0,0,1,
 oscillator_3_lfo1_shape,hardware_verification_required,0,0,0,0,1,range_mismatch|check_default
@@ -90,7 +90,7 @@ amp_envelope_sustain,officially_documented,1,1,1,0,1,
 amp_envelope_release,officially_documented,1,1,1,0,1,
 amp_envelope_velocity,officially_documented,0,0,0,0,1,
 amp_envelope_trigger,officially_documented,0,0,0,0,1,
-mod_envelope_select,officially_documented,0,0,0,0,0,check_default
+mod_envelope_select,officially_documented,0,0,0,0,1,check_default
 mod_envelope_1_attack,officially_documented,0,0,0,0,1,
 mod_envelope_1_decay,officially_documented,0,0,0,0,1,
 mod_envelope_1_sustain,officially_documented,0,0,0,0,1,
@@ -155,7 +155,7 @@ reverb_high_pass,officially_documented,0,0,0,0,1,
 reverb_pre_delay,hardware_verification_required,0,0,0,0,1,menu_range
 chorus_level,officially_documented,1,1,1,0,1,
 chorus_phaser_flanger,hardware_verification_required,0,0,0,0,0,enum_unresolved
-chorus_type,hardware_verification_required,0,0,0,0,0,no_range
+chorus_type,hardware_verification_required,0,0,0,0,1,no_range
 chorus_rate,officially_documented,1,1,1,0,1,
 chorus_mod_depth,officially_documented,0,0,0,0,1,check_default
 chorus_feedback,officially_documented,0,0,0,0,1,

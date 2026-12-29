@@ -1,6 +1,14 @@
 # Summit acceptance record
 
-**Status for 0.4.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.5.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+
+## Panel and keyboard checks
+
+1. After setup below, load a known Single then a Multi. Compare both parts against the panel. Record voice mode, oscillator wave, range and source, FM and filter sources, LFO types and sync, envelope selection and loops, arp, chorus, delay, reverb and bypass. Photograph discrepancies with firmware and slot.
+2. Press the app’s Osc, Env, LFO, Voice, Mod and FX Mod buttons. Compare the initial values, row alignment and page order with the hardware. Check the Mod Envelopes selector. Verify that menu browsing and clicking a route send no messages.
+3. Compare each route on Mod Map with its hardware slot. Include both depth signs, both sources, zero depth, a route using Animate and one FX slot. Check the assignment count separately from the Hold observation and verify a fresh read after a change.
+4. With low monitoring levels, Local On and MIDI echo disabled, press two physical keys. Confirm the sounding notes and highlights, separate releases and no outgoing notes. Check optional Computer note tone separately.
+5. Verify the output destination first. Test a white key, drag onto a black key and release. Compare the pitch and channel in MIDI Monitor, including A and B. Check tab changes and loss of focus while a note is down. Stop if a note sticks. Check computer audio with Simulator and hardware MIDI disconnected.
 
 ## Controlled test
 

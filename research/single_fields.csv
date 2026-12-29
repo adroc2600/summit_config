@@ -1,7 +1,9 @@
 id,payload,encoding
+voice_mode,34,byte
 voice_unison,35,byte
 voice_unison_detune,36,byte
 voice_spread,37,byte
+voice_keyboard_octave,38,byte
 glide_time,39,byte
 voice_pre_glide,40,byte
 glide_on,41,byte
@@ -15,6 +17,7 @@ oscillator_1_modenv2_pitch,53,byte
 local_osc1_lfo2_pitch,54,pair
 oscillator_1_wave,56,byte
 oscillator_1_wave_more,57,byte
+oscillator_1_shape_source,58,byte
 oscillator_1_manual_shape,59,byte
 oscillator_1_modenv1_shape,60,byte
 oscillator_1_lfo1_shape,61,byte
@@ -30,6 +33,7 @@ oscillator_2_modenv2_pitch,74,byte
 local_osc2_lfo2_pitch,75,pair
 oscillator_2_wave,77,byte
 oscillator_2_wave_more,78,byte
+oscillator_2_shape_source,79,byte
 oscillator_2_manual_shape,80,byte
 oscillator_2_modenv1_shape,81,byte
 oscillator_2_lfo1_shape,82,byte
@@ -45,6 +49,7 @@ oscillator_3_modenv2_pitch,95,byte
 local_osc3_lfo2_pitch,96,pair
 oscillator_3_wave,98,byte
 oscillator_3_wave_more,99,byte
+oscillator_3_shape_source,100,byte
 oscillator_3_manual_shape,101,byte
 oscillator_3_modenv1_shape,102,byte
 oscillator_3_lfo1_shape,103,byte
@@ -83,6 +88,7 @@ amp_envelope_sustain,148,byte
 amp_envelope_release,149,byte
 amp_envelope_velocity,150,byte
 amp_envelope_trigger,151,byte
+mod_envelope_select,154,byte
 mod_envelope_1_attack,155,byte
 mod_envelope_1_decay,156,byte
 mod_envelope_1_sustain,157,byte
@@ -136,6 +142,7 @@ reverb_low_pass,225,byte
 reverb_high_pass,226,byte
 reverb_pre_delay,227,byte
 chorus_level,229,byte
+chorus_type,230,byte
 chorus_rate,231,byte
 chorus_mod_depth,232,byte
 chorus_feedback,233,byte
