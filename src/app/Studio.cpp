@@ -1,6 +1,7 @@
 #include "HardwarePanel.h"
 #include "Devices.h"
 #include "PatchNames.h"
+#include "MenuBrowser.h"
 #include <chrono>
 #include <future>
 
@@ -122,6 +123,7 @@ class Studio final : public Component, private Timer {
     Session session;
     Monitor monitor{session};
     Part part = Part::single;
+    MenuBrowser menus{session,part};
     hardware::Panel instrument;
     ComboBox zoom;
     PatchNames names;
@@ -129,7 +131,8 @@ class Studio final : public Component, private Timer {
     TextButton loadPatch{"Load"}, backPatch{"Patch -"}, patch{"Patch +"};
     TextButton fetchNames{"Get factory names"}, lockPatches{"Lock patches"};
     Label patchTitle;
-    unsigned labelContext = 0;
+    TextButton importFile{"Import .syx"}, linkFile{"Link to slot"};
+    unsigned labelContext = 0, knownBackups = 0;
     TextButton previous{"<"}, next{">"};
     static constexpr int perPage = 12;
     static constexpr int pageCount = (int(controlIds.size())+perPage-1)/perPage;
@@ -146,7 +149,7 @@ class Studio final : public Component, private Timer {
     }
     bool detailed() const { return zoom.getSelectedId() == 99; }
     bool selectionVisible() const { return detailed() || !instrument.controlBounds(selected).isEmpty(); }
-    std::array<TextButton,4> tabs;
+    std::array<TextButton,5> tabs;
     std::array<std::unique_ptr<ParameterView>, controlIds.size()> controls;
     Rect body, toolbar;
     int page = 0, selected = editorIds[0], frameCounter = 0;
@@ -163,20 +166,26 @@ class Studio final : public Component, private Timer {
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"};
     std::unique_ptr<FileChooser> chooser;
     std::future<String> result;
-    std::array<std::vector<Component*>,4> groups;
+    std::array<std::vector<Component*>,5> groups;
 public:
     explicit Studio(bool testing=false)
         : names(testing ? File{} : File::getSpecialLocation(File::userApplicationDataDirectory)
                                        .getChildFile("Summit Studio")) {
         setLookAndFeel(&theme);
         setOpaque(true);
-        for (int i=0; i<4; ++i) {
+        for (int i=0; i<int(tabs.size()); ++i) {
             addAndMakeVisible(tabs[i]);
-            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings"}[i]);
+            tabs[i].setButtonText(StringArray{"Front Panel","MIDI Monitor","Capture","Settings","Menus"}[i]);
             tabs[i].onClick = [this,i] { show(i); };
         }
         groups[0] = {&instrument, &zoom, &isolate, &patchTitle, &previous, &next,
-                     &bank, &programs, &loadPatch, &backPatch, &fetchNames, &lockPatches};
+                     &bank, &programs, &loadPatch, &backPatch, &fetchNames, &lockPatches, &importFile, &linkFile};
+        groups[4]={&menus};
+        instrument.onMenu=[this](String title) {
+            if (panelOnly) isolate.onClick();
+            menus.open(title);
+            show(4);
+        };
         patchTitle.setEditable(true,true);
         patchTitle.setFont(font(17,true));
         patchTitle.setColour(Label::textColourId,mint);
@@ -232,6 +241,11 @@ public:
             if (detailed()) largePage=int(std::find(largeOrder.begin(),largeOrder.end(),selected)-largeOrder.begin())/perPage;
             noticeUntil=0;
             resized();
+            sync();
+        };
+        instrument.onLfo=[this] {
+            session.switchLfo();
+            message(session.showingLfo4() ? "Rate shows LFO 4." : "Rate shows LFO 3.");
             sync();
         };
         instrument.onZoom=[this](int z){zoom.setSelectedId(z+1,sendNotificationSync);};
@@ -295,7 +309,7 @@ public:
     }
     void show(int index) {
         page = index;
-        for (int i=0; i<4; ++i) {
+        for (int i=0; i<int(tabs.size()); ++i) {
             tabs[i].setToggleState(i == page, dontSendNotification);
             for (auto* c : groups[i]) c->setVisible(i == page);
         }
@@ -313,6 +327,7 @@ private:
         sync();
     }
     void preparePatches();
+    void chooseBackup();
     void refreshPrograms();
     PatchSlot destination() const { return {bank.getSelectedId(),programs.getSelectedId()-1}; }
     void choosePatch(PatchSlot);
@@ -330,6 +345,16 @@ private:
 };
 
 void Studio::preparePatches() {
+    importFile.setTooltip("Read a Summit Single or bank backup from disk. No MIDI output.");
+    importFile.onClick=[this]{chooseBackup();};
+    linkFile.setTooltip("Use this file for the selected bank and program until you disconnect. Sends nothing.");
+    linkFile.onClick=[this] {
+        const auto slot=destination();
+        if (session.linkPreview(slot)) {
+            message("Linked this preview to "+str(slot.code())+" for this session. Select that slot on Summit or click Load.");
+            sync();
+        }
+    };
     bank.addItemList({"Bank A","Bank B","Bank C","Bank D"},1);
     bank.setSelectedId(1,dontSendNotification);
     bank.onChange=[this]{refreshPrograms();};
@@ -348,13 +373,38 @@ void Studio::preparePatches() {
     };
 }
 
+void Studio::chooseBackup() {
+    chooser=std::make_unique<FileChooser>("Open a Summit Single patch or bank backup",File{},"*.syx;*.sysex");
+    chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+        [safe=Component::SafePointer<Studio>(this),context=session.contextId](const FileChooser& dialog) {
+            if (!safe || safe->session.contextId!=context) return;
+            const auto file=dialog.getResult();
+            if (file==File{}) return;
+            MemoryBlock data;
+            if (file.getSize()>int64(512*SinglePatch::size) || !file.loadFileAsData(data)) {
+                safe->message("Cannot read this file. Choose up to four Single banks.");
+                return;
+            }
+            auto& s=safe->session;
+            const int count=s.importSingles({static_cast<const Byte*>(data.getData()),data.getSize()});
+            if (!count) safe->message("No changes. Expected a complete Summit Single .syx patch or bank in Single mode.");
+            else if (s.previewing()) safe->message("File preview. Choose its destination and click Link to use it on future changes in this session.");
+            else safe->message(String(count)+" Single backup(s) loaded for this session. "+(s.activeSingle() ?
+                "Blue values come from the backup." : "Select a matching patch on Summit or with Load."));
+            safe->sync();
+        });
+}
+
 void Studio::refreshPrograms() {
     int selectedId=jmax(1,programs.getSelectedId());
     programs.clear(dontSendNotification);
     for (int i=0;i<128;++i) {
         auto entry=String(i).paddedLeft('0',3);
         if (!simulated) {
-            auto name=names.lookup(session.routing.multi,{bank.getSelectedId(),i});
+            const PatchSlot slot{bank.getSelectedId(),i};
+            auto name=names.lookup(session.routing.multi,slot);
+            if (!session.routing.multi && !names.custom(false,slot))
+                if (const auto* saved=session.savedSingle(slot)) name=str(saved->name);
             if (name.isNotEmpty()) entry+="   "+name;
         }
         programs.addItem(entry,i+1);
@@ -363,18 +413,22 @@ void Studio::refreshPrograms() {
 }
 
 String Studio::currentName() const {
-    if (auto slot=session.displayedSlot(); !simulated && slot)
-        return names.lookup(session.routing.multi,*slot);
-    return str(session.patchName);
+    if (simulated || !session.patchName.empty()) return str(session.patchName);
+    const auto slot=session.displayedSlot();
+    if (slot && names.custom(session.routing.multi,*slot)) return names.lookup(session.routing.multi,*slot);
+    if (const auto* backup=session.activeSingle()) return str(backup->name);
+    return slot ? names.lookup(session.routing.multi,*slot) : String{};
 }
 
 String Studio::patchPosition() const {
     if (auto slot=session.displayedSlot()) {
         auto code=str(slot->code());
         if (simulated) return "SIM "+code;
-        auto source=names.custom(session.routing.multi,*slot) ? " Local" : names.hasFactory() ? " Factory" : "";
+        auto source=names.custom(session.routing.multi,*slot) ? " Local" : session.activeSingle() ? " Backup" : " Factory";
         return (session.sentSlot ? "Sent " : "IN ")+code+source;
     }
+    if (session.previewing()) return "File preview";
+    if (session.activeSingle()) return "Single backup";
     if (session.program) {
         const auto ch=session.programChannel;
         return String(ch==session.routing.global ? "Program " : ch==session.routing.a ? "Part A " : "Part B ")
@@ -472,7 +526,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.2.3\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.3.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -570,13 +624,18 @@ void Studio::configure() {
 void Studio::sync() {
     const bool online = session.connected;
     const bool valid = session.routing.valid();
+    if (knownBackups!=session.backupRevision) {
+        knownBackups=session.backupRevision;
+        if (labelContext==session.contextId) refreshPrograms();
+    }
     if (labelContext!=session.contextId) {
         patchTitle.hideEditor(true);
         labelContext=session.contextId;
         const auto slot=session.displayedSlot();
-        bank.setSelectedId(slot ? slot->bank : 1,dontSendNotification);
+        const auto candidate=session.previewing() ? std::optional<PatchSlot>(destination()) : slot;
+        bank.setSelectedId(candidate ? candidate->bank : 1,dontSendNotification);
         refreshPrograms();
-        const auto number=slot ? slot->number : session.programChannel==session.routing.global ? session.program.value_or(0) : 0;
+        const auto number=candidate ? candidate->number : session.programChannel==session.routing.global ? session.program.value_or(0) : 0;
         programs.setSelectedId(number+1,dontSendNotification);
     }
     const bool browser=page==0 && !panelOnly;
@@ -584,11 +643,15 @@ void Studio::sync() {
         c->setVisible(browser);
         c->setEnabled(!session.patchPending());
     }
+    importFile.setVisible(browser && !simulated && !session.routing.multi);
+    importFile.setEnabled(!session.patchPending());
     lockPatches.setVisible(browser && !simulated && session.patchOutput());
-    fetchNames.setVisible(browser && !simulated);
+    fetchNames.setVisible(browser && !simulated && !session.previewing());
+    linkFile.setVisible(browser && session.previewing());
+    if (session.previewing()) linkFile.setButtonText("Link "+str(destination().code()));
     fetchNames.setEnabled(!names.loading());
-    fetchNames.setButtonText(names.loading() ? "Downloading..." : names.hasFactory() ? "Refresh names" : "Get factory names");
-    patchTitle.setEnabled(online && valid && !session.patchPending());
+    fetchNames.setButtonText(names.loading() ? "Refreshing..." : "Refresh names");
+    patchTitle.setEnabled(online && valid && !session.patchPending() && !session.previewing());
     patchTitle.setColour(Label::textColourId,simulated ? mint : purple);
     if (!patchTitle.isBeingEdited())
         patchTitle.setText(patchText(),dontSendNotification);
@@ -604,6 +667,8 @@ void Studio::sync() {
         if (!detailed()) instrument.setDisplay(session,part,selected,patchText(),patchPosition());
         for (auto& c : controls) c->update(session.get(part,c->id), session.canEdit(part,c->id), selected==c->id);
     }
+    if (page==4) menus.update(patchText(),simulated ? "Sim" : session.activeSingle() ? "Backup" :
+        session.sentSlot ? "Sent" : session.observedSlot ? "IN" : "Local");
     sample.setVisible(page==2 && simulated);
     partial.setVisible(page==2 && simulated);
     sample.setEnabled(online);
@@ -614,7 +679,7 @@ void Studio::sync() {
     inputs.setEnabled(!simulated);
     outputs.setEnabled(!simulated);
     fm.setEnabled(!simulated);
-    arm.setEnabled(!simulated && online && devices.outputOpen() && valid && !session.patchPending());
+    arm.setEnabled(!simulated && online && devices.outputOpen() && valid && !session.patchPending() && !session.previewing());
     arm.setToggleState(!simulated && session.armed,dontSendNotification);
     disconnect.setButtonText(simulationOnline ? "Disconnect" : "Reconnect");
     disconnect.setVisible(page==3 && simulated);
@@ -663,9 +728,10 @@ void Studio::resized() {
     auto r = getLocalBounds().reduced(24,0);
     auto top = r.removeFromTop(74);
     top.removeFromLeft(218);
-    for (auto& t : tabs) {
-        const int w = &t == &tabs[1] ? 132 : 108;
-        t.setBounds(top.removeFromLeft(w).reduced(4,19));
+    const int widths[]{103,117,85,85,78};
+    for (int index:{0,4,1,2,3}) {
+        const int w=widths[index]+jlimit(0,20,(getWidth()-980)/5);
+        tabs[index].setBounds(top.removeFromLeft(w).reduced(3,19));
     }
     r.removeFromBottom(52);
     body = r.withTrimmedTop(12);
@@ -691,9 +757,12 @@ void Studio::resized() {
     leftButton(programs,jmin(295,getWidth()-755));
     leftButton(loadPatch,72);
     leftButton(patch,82);
-    fetchNames.setBounds(strip.removeFromRight(164));
-    strip.removeFromRight(8);
-    lockPatches.setBounds(strip.removeFromRight(124));
+    fetchNames.setBounds(strip.removeFromRight(117));
+    linkFile.setBounds(fetchNames.getBounds());
+    strip.removeFromRight(6);
+    importFile.setBounds(strip.removeFromRight(97));
+    strip.removeFromRight(6);
+    lockPatches.setBounds(strip.removeFromRight(104));
     instrument.setVisible(page==0 && !detailed());
     for (auto& c:controls) c->setCompact(!detailed());
     if (!detailed()) {
@@ -732,6 +801,7 @@ void Studio::resized() {
         if (!found) selected=largeOrder[first];
     }
     monitor.setBounds(body);
+    menus.setBounds(body);
     auto area = body.reduced(20, 0);
     area.removeFromTop(125);
     auto row = area.removeFromTop(35);
@@ -837,7 +907,7 @@ void Studio::paint(Graphics& g) {
             auto number=[&](const String& title, const String& value, Colour color, int width) {
                 label(g,top.removeFromLeft(width),title+"   "+value,15,color,true);
             };
-            number(p.localOnly()?"Local":"Live",valueText(p,state.value()),p.localOnly()?purple:textColour,95);
+            number(state.fromPatch()?"Backup":p.localOnly()?"Local":"Live",valueText(p,state.value()),state.fromPatch()?blue:p.localOnly()?purple:textColour,108);
             number("Ref",valueText(p,state.reference),purple,92);
             auto delta=state.value() && state.reference ? String(*state.value()-*state.reference) : str("—");
             number(str("Δ"),delta,state.modified()?orange:soft,78);
@@ -846,7 +916,10 @@ void Studio::paint(Graphics& g) {
             number("Physical",valueText(p,state.physical),blue,128);
             if (state.pending) number("Edit",valueText(p,state.pending),orange,90);
             label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
-                "Cyan = MIDI   /   Purple = local only   /   Orange = pending   /   Click the patch name to edit locally.",14,soft);
+                simulated ? "Cyan = MIDI   /   Purple = local only   /   Orange = pending   /   Menus shows all 314 fields." :
+                session.routing.multi ? "Multi values appear from received MIDI. Single backups cannot supply Multi settings." :
+                session.activeSingle() ? "Blue = Single backup   /   Cyan = MIDI   /   Purple = local only   /   Orange = pending" :
+                "To fill the controls, import a Single bank or send PCurrent from Summit Settings > Backup > USBport > Go.",14,soft);
             return;
         }
         label(g,previous.getBounds().withX(previous.getRight()).withWidth(86),
@@ -895,6 +968,7 @@ void Studio::paint(Graphics& g) {
 
 bool Studio::smoke(const File& directory) {
     stopTimer();
+    if (!menus.checkInventory()) return false;
     setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
     if (!directory.createDirectory()) return false;
     TemporaryFile scratch;
@@ -937,6 +1011,16 @@ bool Studio::smoke(const File& directory) {
     }
     patch.onClick();
     if (session.displayedSlot()!=PatchSlot{3,17}) return false;
+    for (auto& item:hardware::panelItems) if (item.context=="Menu selection" || item.name=="Save") {
+        const auto point=instrument.itemBounds(item).getCentre();
+        if (getComponentAt(point)!=&instrument) return false;
+        const auto local=instrument.getLocalPoint(this,point).toFloat();
+        instrument.mouseDown(MouseEvent{Desktop::getInstance().getMainMouseSource(),local,
+            ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false});
+        if (page!=4 || !menus.isVisible()) return false;
+        show(0);
+    }
+    menus.open("Osc");
     controls.front()->select();
     sample.onClick();
     setA.onClick();
@@ -947,7 +1031,7 @@ bool Studio::smoke(const File& directory) {
     noticeUntil = 0;
     for (int width : {980,1560,1160}) {
         setSize(width,width==980 ? 660 : width==1560 ? 794 : 750);
-        for (int i=0;i<4;++i) {
+        for (int i=0;i<int(tabs.size());++i) {
             show(i);
             auto image = createComponentSnapshot(getLocalBounds());
             FileOutputStream out(directory.getChildFile(String(width)+"-"+String(i)+".png"));
@@ -1005,10 +1089,14 @@ bool Studio::smoke(const File& directory) {
     session.configure({},false,true,true,0);
     sync();
     if (!patch.isVisible() || !fetchNames.isVisible() || patchText()!="Choose a patch") return false;
+    session.receive(CC{0xb0,32,1},0);
+    session.receive(ProgramChange{0xc0,8},0);
+    sync();
+    if (patchTitle.getText()!="Little Grey Bass" || !programs.getText().contains("Little Grey Bass")) return false;
     session.receive(CC{0xb0,32,3},1);
     session.receive(ProgramChange{0xc0,17},2);
     sync();
-    if (patchTitle.getText()!="Single C017" || destination()!=PatchSlot{3,17}) return false;
+    if (patchTitle.getText()!="Spacejazz Ranger" || destination()!=PatchSlot{3,17}) return false;
     patchTitle.setText("Custom patch",sendNotificationSync);
     session.receive(ProgramChange{0xc0,18},3);
     sync();
@@ -1021,11 +1109,41 @@ bool Studio::smoke(const File& directory) {
     session.enablePatches(true);
     sync();
     noticeUntil=0;
-    for (auto* button:{&patch,&backPatch,&loadPatch,&fetchNames,&lockPatches})
+    for (auto* button:{&patch,&backPatch,&loadPatch,&fetchNames,&lockPatches,&importFile})
         if (getComponentAt(button->getBounds().getCentre())!=button) return false;
-    auto image=createComponentSnapshot(getLocalBounds());
-    FileOutputStream out(directory.getChildFile("usb-simulated.png"));
-    return out.openedOk() && out.setPosition(0) && out.truncate().wasOk() && PNGImageFormat().writeImageToStream(image,out);
+    auto checkImage=[&](String file) {
+        auto image=createComponentSnapshot(getLocalBounds());
+        FileOutputStream out(directory.getChildFile(file+".png"));
+        return out.openedOk() && out.setPosition(0) && out.truncate().wasOk() && PNGImageFormat().writeImageToStream(image,out);
+    };
+    if (!checkImage("usb-simulated")) return false;
+    const auto path=SystemStats::getEnvironmentVariable("SUMMIT_TEST_SINGLE",{});
+    if (path.isEmpty()) return true;
+    MemoryBlock data;
+    if (!File(path).loadFileAsData(data) || data.getSize()!=SinglePatch::size) return false;
+    auto bytes=std::span<const Byte>(static_cast<const Byte*>(data.getData()),data.getSize());
+    const auto decoded=SinglePatch::parse(bytes);
+    if (!decoded || session.importSingles(bytes)!=1) return false;
+    sync();
+    if (!decoded->slot) {
+        if (!linkFile.isVisible() || patchTitle.getText()!=str(decoded->name)) return false;
+        bank.setSelectedId(1,sendNotificationSync);
+        programs.setSelectedId(1,sendNotificationSync);
+        linkFile.onClick();
+    }
+    const auto address=decoded->slot.value_or(PatchSlot{1,0});
+    session.receive(CC{0xb0,32,Byte(address.bank)},6);
+    session.receive(ProgramChange{0xc0,Byte(address.number)},7);
+    sync();
+    if (!session.activeSingle() || patchTitle.getText()!=str(decoded->name)) return false;
+    // Keep fixture images in the ignored local test directory.
+    setSize(1560,794);
+    noticeUntil=0;
+    if (!checkImage("private-panel")) return false;
+    instrument.onMenu("Osc");
+    if (!checkImage("private-osc")) return false;
+    menus.open("Mod");
+    return checkImage("private-mod");
 }
 } // namespace
 

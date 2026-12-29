@@ -36,9 +36,10 @@ check({int(r["guide_item"]) for r in panel if r["guide_item"]} == set(range(1, 8
 check(len(links) == len(ids | local) and set(links) == ids | local, "Inconsistent panel bindings")
 check(len({(r['menu'],r['group'],r['field']) for r in menus}) == len(menus),
       "Repeated display field")
+snapshot_ids = {r['id'] for r in load("research/single_fields.csv")}
 for row in load("reports/coverage.csv"):
     check((row["editor_implemented"] == "1") == (row["id"] in ids), row["id"])
-    check(row["physically_verified"] == row["sysex_decoded"] == "0",
+    check(row["physically_verified"] == "0" and (row["sysex_decoded"]=="1") == (row["id"] in snapshot_ids),
           "Review new hardware evidence before changing release status")
 for folder in (root, root / 'docs', root / 'research', root / 'reports'):
     for doc in folder.glob('*.md'):

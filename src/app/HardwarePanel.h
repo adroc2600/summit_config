@@ -41,6 +41,8 @@ public:
     void mouseDrag(const MouseEvent&) override;
     std::function<void(const MouseEvent&,bool)> onValue;
     std::function<void()> onName;
+    std::function<void(String)> onMenu;
+    std::function<void()> onLfo;
     std::function<void(int)> onPatch;
     void mouseDoubleClick(const MouseEvent&) override;
     Rect itemBounds(const PanelItem&) const;
@@ -54,6 +56,8 @@ private:
     Part part = Part::single;
     AffineTransform transform;
     std::array<String,4> display;
+    std::array<State,4> modulation{};
+    bool secondEnvelope=false, fourthLfo=false;
     bool simulated = false, draggingValue = false;
     String encoderValue;
     Colour encoderColour;

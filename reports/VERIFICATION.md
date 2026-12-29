@@ -1,4 +1,4 @@
-# Development verification · 0.2.3
+# Development verification · 0.3.0
 
 Run on 2026-12-28 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -19,6 +19,12 @@ The full Test.command run passed 8 of 8. A separate Debug core-only build passed
 
 These are transport and display checks. The per-parameter coverage table remains at 33 MIDI editors. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
 
+### Single backups and menus
+
+The offline viewer read a private 527-byte export and a separate Summit Init template. Each provided 55 of the 56 editor values. Master volume stayed unknown. Both modulation envelope sets are available separately as read-only values. The optional local validation uses `SUMMIT_TEST_SINGLE`. Neither file is redistributed. The desktop test opened the export as a preview, linked a slot and simulated a bank and program event to check recall. It checked A008 offline and navigation across 314 rows, search, menu button hit testing and five views at three window sizes.
+
+Synthetic checks cover duplicate or truncated input, other device types, malformed names, all 256 paired values, disarming preview, current and stored precedence, reference preservation, routing resets, modulation labels and read-only MIDI observations. These checks do not verify a physical bank transfer or any Multi dump.
+
 ## Windows 11 x64 development preview
 
 A Release cross-build on the same Mac with LLVM-MinGW 20261215 UCRT produced an unsigned x64 GUI executable and two x64 console tests. The [build notes](../docs/WINDOWS.md) document the experimental JUCE adaptations. The initial toolchain build emitted two array bounds warnings in the bundled HarfBuzz source. The host inventory and research checks passed in the cross-build directory. The macOS regression run includes Unicode capture-folder export.
@@ -29,4 +35,4 @@ The Windows ZIP passed archive integrity checks. LLVM inspection showed AMD64 PE
 
 ## Hardware gate
 
-No physical Summit acceptance test was performed. Zero of 250 rows have physical evidence. Zero patch fields are decoded. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for all twelve outstanding acceptance checks and the requested evidence.
+No physical Summit acceptance test was performed. Zero of 250 rows have physical evidence. The Single reader maps 162 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.

@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. This is the Phase 1 research and Phase 2 transport release, version 0.2.3. It starts in an isolated simulator, has no audio engine and does not write patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.3.0 adds a read-only Summit Single backup viewer and a searchable menu browser. It starts in an isolated simulator, has no audio engine and does not write patch memory.
 
 ## Try the development build
 
@@ -12,9 +12,11 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. You can also use **Patch −/+**. The first USB change requires confirmation. Use **Lock patches** to stop further switches.
 
-**Patch names** — Click **Get factory names** once in USB mode for a local copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
+**Patch names** — All 1,024 Single and Multi titles are built in from [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 
-Every knob has a readout. The 33 MIDI controls include 28 knobs, four amp faders and Glide On. Another 23 knobs have local values only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. There is no automatic patch read. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for decoding.
+**Populate the panel** — In USB MIDI and Single mode, use **Import .syx** to open an exported Single or Single bank. For the current sound, use **Settings → Backup** on the Summit, select **PCurrent**, set **Send To** to **USBport** and press **Go**. Blue values come from the backup. Program Change alone carries no knob values. Use **Menus** or click the instrument's menu buttons to inspect all 314 fields.
+
+Every knob has a readout. The 33 MIDI controls include 28 knobs, four amp faders and Glide On. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. There is no automatic patch read. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
 
 ## Build on Windows 11 x64
 

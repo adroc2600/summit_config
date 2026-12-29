@@ -52,6 +52,8 @@ void Session::invalidate() {
     decoder.clear();
     enable(false);
     states = {};
+    otherRate={};
+    fourth=false;
     program.reset();
     programChannel = 0;
     observedSlot.reset();
@@ -59,6 +61,8 @@ void Session::invalidate() {
     selection.reset();
     allowPatches = false;
     sentAt = -1;
+    current.reset();
+    preview=false;
     patchName.clear();
     ++contextId;
     capture.invalidateLatest();
@@ -69,6 +73,8 @@ void Session::invalidate() {
 void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
     invalidate();
     capture.reset();
+    singles.clear();
+    ++backupRevision;
     routing = config;
     simulated = simulation;
     connected = online;
@@ -81,7 +87,7 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
 }
 
 void Session::enable(bool on) {
-    armed = on && connected && routing.valid() && !selection;
+    armed = on && connected && routing.valid() && !selection && !preview;
     if (!armed) {
         outgoing.clear();
         replies.clear();
@@ -94,7 +100,7 @@ void Session::enable(bool on) {
 }
 
 bool Session::canEdit(Part part, int id) const {
-    if (selection || !connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
+    if (preview || selection || !connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
     if (registry[id].localOnly()) return true;
     return armed && writable(id)
         && (firmware21 || registry[id].firmware != "2.1");
@@ -142,6 +148,110 @@ void Session::baseline(Part part) {
     }
 }
 
+const SinglePatch* Session::savedSingle(PatchSlot slot) const {
+    if (!slot.valid()) return nullptr;
+    auto it=singles.find((slot.bank-1)*128+slot.number);
+    return it==singles.end() ? nullptr : &it->second;
+}
+
+const SinglePatch* Session::activeSingle() const {
+    if (routing.multi || simulated) return nullptr;
+    if (current) return &*current;
+    auto slot=displayedSlot();
+    return slot ? savedSingle(*slot) : nullptr;
+}
+
+void Session::useSnapshot(bool refreshed) {
+    const auto* patch=activeSingle();
+    if (!patch) return;
+    // LFO 3 and 4 have separate free rates but share one panel control.
+    for (const auto& field:menuFields) {
+        if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
+        auto& rate=(field.field=="L4Rate")==fourth ? states[int(Part::single)][findParameter("local_global_rate")]
+                                                  : otherRate[int(Part::single)];
+        rate.snapshot=patch->read(field.payload);
+        if (patch->slot) rate.stored=rate.snapshot;
+    }
+    for (const auto& field:snapshotFields) {
+        auto& s=states[int(Part::single)][field.parameter];
+        auto value=patch->read(field.payload,field.pair);
+        if (value && !registry[field.parameter].accepts(*value)) value.reset();
+        s.snapshot=value;
+        if (patch->slot) s.stored=value;
+        // Preserve explicit baselines, in-flight edits and local overrides.
+        if (refreshed && !s.pending) s.live.reset();
+    }
+}
+
+void Session::acceptSingle(SinglePatch patch) {
+    if (patch.slot) {
+        const auto slot=*patch.slot;
+        singles.insert_or_assign((slot.bank-1)*128+slot.number,std::move(patch));
+        if (slot==displayedSlot() && !current) useSnapshot(false);
+    } else {
+        current=std::move(patch);
+        useSnapshot(true);
+    }
+    ++backupRevision;
+}
+
+// One complete current buffer or a collection of uniquely addressed stored Singles.
+// Validate the entire file before changing a single value.
+int Session::importSingles(std::span<const Byte> bytes) {
+    if (simulated || routing.multi || !routing.valid() || selection || bytes.empty()
+        || bytes.size()%SinglePatch::size || bytes.size()>512*SinglePatch::size) return 0;
+    std::array<bool,512> seen{};
+    std::vector<SinglePatch> decoded;
+    for (size_t i=0;i<bytes.size();i+=SinglePatch::size) {
+        auto patch=SinglePatch::parse(bytes.subspan(i,SinglePatch::size));
+        if (!patch) return 0;
+        if (patch->slot) {
+            const int index=(patch->slot->bank-1)*128+patch->slot->number;
+            if (seen[index]) return 0;
+            seen[index]=true;
+        } else if (bytes.size()!=SinglePatch::size) return 0;
+        decoded.push_back(std::move(*patch));
+    }
+    if (!decoded.front().slot) {
+        // An unaddressed file cannot establish which program is on the instrument.
+        // Give it its own read-only context until the next program or current dump.
+        invalidate();
+        preview=true;
+    }
+    for (auto& patch:decoded) acceptSingle(std::move(patch));
+    return int(decoded.size());
+}
+
+bool Session::linkPreview(PatchSlot slot) {
+    if (!preview || !current || !slot.valid() || selection || simulated || routing.multi) return false;
+    auto copy=*current;
+    copy.slot=slot; // Only the in-memory index changes. Preserve all original bytes.
+    acceptSingle(std::move(copy));
+    return true;
+}
+
+void Session::switchLfo() {
+    static const int rate=findParameter("local_global_rate");
+    for (size_t i=0;i<states.size();++i) std::swap(states[i][rate],otherRate[i]);
+    fourth=!fourth;
+}
+
+const State* Session::menuState(Part part, const MenuField& field) const {
+    if (field.parameter>=0) return &get(part,field.parameter);
+    if (field.menu=="LFO" && (field.field=="L3Rate" || field.field=="L4Rate")) {
+        if ((field.field=="L4Rate")!=fourth) return &otherRate[int(part)];
+        return &get(part,findParameter("local_global_rate"));
+    }
+    return nullptr;
+}
+
+std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
+    if (!routing.channel(part)) return {};
+    if (auto s=menuState(part,field)) return s->value();
+    const auto* patch=activeSingle();
+    return patch ? patch->read(field.payload) : std::nullopt;
+}
+
 void Session::partial(int count, TimeMs now) {
     if (!connected || count <= 0) return;
     capture.invalidateLatest();
@@ -164,8 +274,17 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     auto decoded = decoder.decode(bytes, now);
     if (!bytes.empty() && bytes[0] == 0xf0) {
         lastPartial = -1;
-        if (decoded.type == Event::sysex) capture.receive(bytes);
-        else capture.invalidateLatest();
+        if (decoded.type == Event::sysex) {
+            capture.receive(bytes);
+            if (!simulated && !routing.multi && routing.valid() && !selection) {
+                if (auto backup=SinglePatch::parse(bytes)) {
+                    if (!backup->slot && preview) invalidate();
+                    const bool stored=backup->slot.has_value();
+                    acceptSingle(std::move(*backup));
+                    decoded.text=stored ? "Summit Single / bank backup" : "Summit Single / current buffer";
+                }
+            }
+        } else capture.invalidateLatest();
     }
     // An intervening selection on Global could retarget the pending Program Change.
     if (selection && decoded.type == Event::bank && decoded.channel == selection->channel
@@ -184,10 +303,11 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             if (decoded.channel == routing.global && routing.valid()) {
                 allowPatches = browsing;
                 if (decoded.bank) observedSlot = PatchSlot{decoded.bank,decoded.value};
+                useSnapshot(false);
             }
         }
         decoded.text += " / context cleared";
-    } else if ((decoded.type == Event::cc || decoded.type == Event::nrpn) && writable(decoded.index)) {
+    } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn) && decoded.index>=0) {
         const int id = decoded.index;
         if (!target) decoded.text += " / outside route";
         else if (registry[id].accepts(decoded.value)) {
@@ -252,6 +372,7 @@ void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sen
     if (!sendProgram(pc)) return abort();
     invalidate();
     sentSlot = job.slot;
+    useSnapshot(false);
     sentAt = now;
     allowPatches = true;
     record({now, "OUT", ch, Bytes(pc.begin(),pc.end()), "Program " + job.slot.code() + " / unconfirmed"});
@@ -324,8 +445,15 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
         int seed = (number + 128 * (bank - 1)) * 13 + (part == Part::b ? 31 : 0);
-        for (int id : controlIds) {
+        auto& alternate=otherRate[int(part)];
+        alternate.local=alternate.reference=(seed+31)%128;
+        for (int id=0;id<int(registry.size());++id) {
             const auto& p = registry[id];
+            if (!p.editable()) {
+                if (p.low>=0 && p.high>=p.low)
+                    states[int(part)][id].live=p.low+(seed+id*17)%(p.high-p.low+1);
+                continue;
+            }
             seed = (seed * 7 + 23) % 65521;
             const int value = p.low + seed % (p.high - p.low + 1);
             auto& s = states[int(part)][id];

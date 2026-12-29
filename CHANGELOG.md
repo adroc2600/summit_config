@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · Single backups and menu browser
+
+- Include the 1,024 factory titles for offline lookup. Recognize Summit Single backups and remember addressed slots in the session. Support a local link for exports without an address.
+- Show backup positions for 55 of 56 editors where values are valid, including the shared LFO 3/4 rate. Add readouts to the eight envelope sliders and a local Mod 1/2 selector.
+- Open all 314 menu entries from the Menus tab. Connect the instrument menu buttons and search across sections. Show values with their source and keep guide defaults separate.
+- Keep patch files intact and the MIDI output allowlist unchanged.
+
 ## 0.2.3 · Patch selection and names
 
 - Load a Single or Multi slot from the current instrument mode using Bank Select and Program Change. The toolbar and panel Patch buttons share the same confirmation and output lock.

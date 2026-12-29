@@ -1,6 +1,7 @@
 """Build-only CSV validation, constexpr registry and coverage. No runtime dependency."""
 import argparse
 from panel import build_panel
+from displays import generate
 import csv
 import io
 import json
@@ -23,6 +24,7 @@ def read(name):
     return rows
 
 
+snapshots = {r['id']:r for r in read('single_fields.csv')}
 rows = read('midi_inventory.csv')
 editors = {r['id']: r for r in read('editor.csv')}
 tested = set(args.tested.read_text().splitlines()) if args.tested else set()
@@ -58,7 +60,7 @@ for i, row in enumerate(rows):
                str(a), str(b), str(low), str(high), spec.get('bias', '0')]
     bindings.append('    Parameter{' + ', '.join(fields) + '}')
     passed = int(key in tested)
-    writer.writerow([key, row['verification'], int(bool(spec)), passed, passed, 0, 0, row['caveat']])
+    writer.writerow([key, row['verification'], int(bool(spec)), passed, passed, 0, int(key in snapshots), row['caveat']])
 # Local positions have their own IDs. Never inherit an address or claim MIDI coverage.
 local = read('local_controls.csv')
 for row in local:
@@ -82,6 +84,7 @@ header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'
 if args.header:
     panel = build_panel(root, indices, controls)
     args.header.parent.mkdir(parents=True, exist_ok=True)
+    generate(root, indices, args.header.with_name("Displays.inc"), snapshots)
     args.header.with_name("Panel.inc").write_text(panel, encoding="utf-8")
 for path, content in [(args.header, header), (args.report, report.getvalue())]:
     if path:

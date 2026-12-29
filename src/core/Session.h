@@ -1,6 +1,7 @@
 #pragma once
 #include "Capture.h"
-#include "Midi.h"
+#include "Patch.h"
+#include <map>
 #include <deque>
 #include <functional>
 #include <optional>
@@ -17,11 +18,12 @@ struct Routing {
 };
 
 struct State {
-    std::optional<int> stored, reference, live, physical, pending, init, local;
+    std::optional<int> stored, reference, live, physical, pending, init, local, snapshot;
     TimeMs lastObservation = -1, lastEdit = -1;
     bool dispatched = false;
     bool restored = false;
-    std::optional<int> value() const { return local ? local : live; }
+    std::optional<int> value() const { return local ? local : live ? live : snapshot; }
+    bool fromPatch() const { return !local && !live && snapshot.has_value(); }
     bool operator==(const State&) const = default;
     bool modified() const { return reference && value() && reference != value(); }
 };
@@ -50,7 +52,16 @@ public:
     bool requestPatch(PatchSlot, TimeMs);
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
-    unsigned contextId = 0;
+    unsigned contextId = 0, backupRevision = 0;
+    int importSingles(std::span<const Byte> bytes);
+    bool previewing() const { return preview; }
+    bool linkPreview(PatchSlot);
+    const SinglePatch* activeSingle() const;
+    const SinglePatch* savedSingle(PatchSlot) const;
+    const State* menuState(Part, const MenuField&) const;
+    std::optional<int> menuValue(Part, const MenuField&) const;
+    bool showingLfo4() const { return fourth; }
+    void switchLfo();
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;
     unsigned discarded = 0;
@@ -71,6 +82,13 @@ public:
     void clearLog();
     std::string exportLog() const;
 private:
+    std::map<int,SinglePatch> singles;
+    std::optional<SinglePatch> current;
+    bool preview = false;
+    bool fourth = false;
+    std::array<State,3> otherRate{};
+    void useSnapshot(bool refreshed);
+    void acceptSingle(SinglePatch);
     struct Selection { PatchSlot slot; int channel; TimeMs started; TimeMs bankSent = -1; };
     std::optional<Selection> selection;
     bool allowPatches = false;

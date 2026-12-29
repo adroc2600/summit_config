@@ -1,6 +1,8 @@
 #include "Session.h"
 
 #include <array>
+#include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -417,6 +419,157 @@ void testRouting() {
     CHECK(a.live && b.live && !a.physical && !a.modified());
 }
 
+// Synthetic Summit Single, using absolute wire offsets, independent of the CSV generator.
+Bytes singleFixture(int bank, int program, std::string name) {
+    Bytes frame(527);
+    const Bytes prefix{0xf0,0,0x20,0x29,1,0x11,1,0x33,Byte(bank!=0),0,0,0,Byte(bank),Byte(program),0,0};
+    std::copy(prefix.begin(),prefix.end(),frame.begin());
+    name.resize(16,' ');
+    std::copy(name.begin(),name.end(),frame.begin()+16);
+    frame[144]=39; // Resonance
+    frame[145]=77;
+    frame[146]=64;
+    frame[160]=22;
+    frame[161]=63;
+    frame[162]=88;
+    frame[163]=12;
+    frame[169]=21; // Mod envelope 1
+    frame[177]=87; // Mod envelope 2
+    frame[57]=48;  // Osc common diverge
+    frame[266]=4;
+    frame[268]=68;
+    frame[363]=23; frame[366]=46;
+    frame[526]=0xf7;
+    return frame;
+}
+
+void testSnapshots() {
+    const auto single=Part::single;
+    const auto cutoff=parameter("local_filter_frequency");
+    auto file=singleFixture(0,0,"Synthetic one");
+    auto parsed=SinglePatch::parse(file);
+    CHECK(parsed && !parsed->slot && parsed->original==file && parsed->name=="Synthetic one");
+    CHECK(!parsed->read(-1) && !parsed->read(512) && !parsed->read(511,true));
+    for (int i=0;i<256;++i) {
+        file[145]=Byte(i/2);
+        file[146]=Byte(64*(i%2));
+        CHECK(SinglePatch::parse(file)->read(131,true)==i);
+    }
+    file[146]=32;
+    CHECK(!SinglePatch::parse(file)->read(131,true));
+    file=parsed->original;
+    for (size_t i=0;i<file.size();++i)
+        CHECK(!SinglePatch::parse(std::span<const Byte>(file).first(i)));
+    for (int i : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,526}) {
+        auto bad=file;
+        bad[size_t(i)]=23;
+        CHECK(!SinglePatch::parse(bad));
+    }
+    auto wrong=file;
+    wrong[5]=0x10;
+    CHECK(!SinglePatch::parse(wrong));
+    wrong=file; wrong[8]=2;
+    CHECK(!SinglePatch::parse(wrong));
+    wrong=file; wrong[403]=128;
+    CHECK(!SinglePatch::parse(wrong));
+
+    Session s;
+    s.configure({},false,true,true,0);
+    s.enable(true);
+    CHECK(s.importSingles(file)==1 && s.previewing() && !s.armed);
+    CHECK(s.get(single,resonance).fromPatch() && s.get(single,resonance).value()==39);
+    CHECK(s.get(single,cutoff).value()==155 && s.get(single,attack).value()==22);
+    CHECK(!s.get(single,attack).physical && !s.get(single,attack).live && !s.get(single,attack).stored);
+    CHECK(!s.edit(single,cutoff,3,1) && !s.canEdit(single,attack));
+    s.receive(CC{0xb0,79,70},2);
+    CHECK(s.get(single,resonance).value()==39);
+    CHECK(!s.linkPreview({0,8}) && s.linkPreview({1,8}));
+    CHECK(s.savedSingle({1,8})->original==file);
+    auto request=[&](int bank,int program) {
+        s.receive(CC{0xb0,32,Byte(bank)},11);
+        s.receive(ProgramChange{0xc0,Byte(program)},12);
+    };
+    request(1,8);
+    CHECK(!s.previewing() && s.activeSingle()->name=="Synthetic one");
+    CHECK(s.get(single,attack).stored==22 && s.get(single,parameter("mod_envelope_1_attack")).value()==21);
+    CHECK(s.get(single,parameter("mod_envelope_2_attack")).value()==87);
+    CHECK(!s.get(single,parameter("local_master")).value());
+    CHECK(s.get(single,parameter("local_global_rate")).value()==23);
+    s.switchLfo();
+    CHECK(s.get(single,parameter("local_global_rate")).value()==46);
+    s.switchLfo();
+    auto reading=[&](std::string_view menu,std::string_view group,std::string_view key) {
+        for (auto& f:menuFields)
+            if (f.menu==menu && f.group==group && f.field==key) return s.menuValue(single,f);
+        throw std::runtime_error("Missing menu field");
+    };
+    CHECK(reading("Osc","Common","Diverge")==48 && reading("Mod","Slot 1","sA")==4);
+    CHECK(reading("Mod","Slot 1","Depth")==68);
+    for (const auto& field:menuFields) {
+        if (field.menu=="Mod" && field.field=="sA") {
+            CHECK(matrixLabel(field,1)=="ModWheel" && matrixLabel(field,23).empty());
+        } else if (field.menu=="Mod" && field.field=="Destin") {
+            CHECK(matrixLabel(field,18)=="FiltFreq" && matrixLabel(field,28).empty());
+        } else if (field.menu=="FX Mod") CHECK(matrixLabel(field,0).empty());
+    }
+    s.receive(CC{0xb0,99,0},13);
+    s.receive(CC{0xb0,98,9},14);
+    s.receive(CC{0xb0,6,95},15);
+    CHECK(reading("Osc","Common","Diverge")==95);
+    CHECK(!s.canEdit(single,parameter("osc_common_diverge")));
+    s.baseline(single);
+    s.receive(CC{0xb0,86,50},16);
+    CHECK(s.get(single,attack).value()==50 && !s.get(single,attack).fromPatch());
+    CHECK(s.get(single,attack).stored==22 && s.get(single,attack).reference==22);
+    file[160]=77;
+    s.receive(file,17);
+    CHECK(!s.previewing() && s.capture.latest()==file && s.get(single,attack).value()==77);
+    CHECK(s.get(single,attack).reference==22 && s.get(single,attack).stored==22);
+    s.tick(18,noOutput);
+    request(2,8);
+    CHECK(!s.activeSingle() && !s.get(single,attack).value());
+    auto a=singleFixture(2,8,"Synthetic two");
+    auto b=singleFixture(2,9,"Synthetic three");
+    Bytes bank=a;
+    bank.insert(bank.end(),a.begin(),a.end());
+    CHECK(!s.importSingles(bank) && !s.savedSingle({2,8}));
+    bank=a;
+    bank.insert(bank.end(),b.begin(),b.end());
+    bank.back()=0;
+    CHECK(!s.importSingles(bank) && !s.activeSingle());
+    bank.back()=0xf7;
+    CHECK(s.importSingles(bank)==2 && s.activeSingle()->name=="Synthetic two");
+    request(2,9);
+    CHECK(s.activeSingle()->name=="Synthetic three");
+    s.receive(ProgramChange{0xc0,8},19);
+    CHECK(!s.activeSingle() && !s.get(single,attack).value());
+    s.configure({true,1,2,3},false,true,true,20);
+    CHECK(!s.savedSingle({2,9}) && !s.importSingles(file));
+    s.receive(file,21);
+    CHECK(!s.activeSingle() && !s.get(Part::a,attack).value() && s.capture.latest()==file);
+    s.configure({},true,true,true,22);
+    CHECK(!s.importSingles(file) && !s.activeSingle());
+
+    // Optional local, private verification. No original bytes or names go into the test report.
+    if (const char* path=std::getenv("SUMMIT_TEST_SINGLE"); path && *path) {
+        std::ifstream in(path,std::ios::binary);
+        Bytes original((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        s.configure({},false,true,true,0);
+        CHECK(s.importSingles(original)==1);
+        auto backup=SinglePatch::parse(original);
+        CHECK(backup && backup->original==original);
+        if (backup->slot) request(backup->slot->bank,backup->slot->number);
+        CHECK(s.activeSingle() && s.activeSingle()->name==backup->name);
+        int populated=0;
+        for (int id:controlIds) populated+=int(s.get(single,id).fromPatch());
+        CHECK(populated==55);
+        CHECK(s.get(single,attack).value()==original[160]);
+        CHECK(s.get(single,cutoff).value()==original[145]*2+(original[146]>>6));
+        s.tick(25,noOutput);
+        std::cout<<"Private Single import passed for 55 controls.\n";
+    }
+}
+
 void testPatchSelection() {
     const PatchSlot c17{3,17};
     CHECK(c17.code()=="C017");
@@ -579,6 +732,7 @@ int main(int argc, char** argv) {
         testHardwareQueue();
         testRouting();
         testPatchSelection();
+        testSnapshots();
         testTransfersAndLoss();
         std::ofstream evidence(argv[1]);
         for (int id : summit::editorIds)

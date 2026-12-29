@@ -145,14 +145,14 @@ void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focu
             g.strokePath(outline,PathStrokeType(1.4f));
         }
         readout(g,x,y+(large?18:14),valueText(p,state->pending ? state->pending : current),
-                state->pending ? orange : p.localOnly() ? purple : cyan,scale);
+                state->pending ? orange : state->fromPatch() ? blue : p.localOnly() ? purple : cyan,scale);
     }
     if (c.shape==Shape::volume) {
         print(g,x,y+30,"Master");
         print(g,x,y+39,"Volume");
     } else print(g,x,y+(large?30:26),str(c.caption),8.65f,c.section=="Filter" ? 52:46);
 }
-void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=false) {
+void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=false, float scale=1) {
     float x=c.x,y=c.y;
     g.setColour(ink.withAlpha(.85f));
     for (int i=-5;i<=5;++i) g.fillRect(box(x,y+9.25f*i,29,1.15f));
@@ -160,9 +160,10 @@ void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=fal
     g.fillRoundedRectangle(box(x,y,9,105),1.6f);
     auto pos=[&](int raw){return y+46-92.f*raw/127;};
     // A translucent cap indicates that the position is unavailable.
-    float handle=s && s->live ? pos(*s->live) : y;
+    const auto value=s ? (s->pending ? s->pending : s->value()) : std::nullopt;
+    float handle=value ? pos(*value) : y;
     g.saveState();
-    if (!s || !s->live) g.beginTransparencyLayer(.46f);
+    if (!value) g.beginTransparencyLayer(.46f);
     auto slot=box(x,handle,28,15);
     g.setColour(Colour(0x90000000));
     g.fillRoundedRectangle(slot.translated(1,3).expanded(2),3);
@@ -170,7 +171,7 @@ void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=fal
     shade(g,slot.withTrimmedTop(8),black,Colour(0xff58595e),1.f);
     g.setColour(ink);
     g.fillRect(box(x,handle,27,1.8f));
-    if (!s || !s->live) g.endTransparencyLayer();
+    if (!value) g.endTransparencyLayer();
     g.restoreState();
     if (s) {
         if (s->reference) {g.setColour(purple);g.fillRect(box(x-11,pos(*s->reference),13,2.5f));}
@@ -178,6 +179,7 @@ void fader(Graphics& g,const PanelItem& c,const State* s=nullptr, bool focus=fal
         if (s->physical) {g.setColour(blue);g.fillRect(box(x+12,pos(*s->physical),10,2.5f));}
         if (focus) {g.setColour(cyan);g.drawRoundedRectangle(slot.expanded(1.8f),2,1.4f);}
     }
+    if (s) readout(g,x,handle+(handle<y-18 ? 19 : -19),value ? String(*value) : str("—"),s->pending ? orange : s->fromPatch() ? blue : cyan,scale);
     print(g,x,y+59,str(c.caption),8.8f,37);
 }
 void wheel(Graphics& g,const PanelItem& c) {
@@ -447,10 +449,20 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
     std::array<String,4> next {
         title,
         program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
-        str(p.label), String(p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
+        str(p.label), String(s.fromPatch()?"Backup ":p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
             + (s.pending ? "  Edit "+value : "  Ref "+valueText(p,s.reference))
     };
-    if (next==display && target==part && colour==encoderColour && session.simulated==simulated) return;
+    static const int ids[2][4]{
+        {findParameter("mod_envelope_1_attack"),findParameter("mod_envelope_1_decay"),
+         findParameter("mod_envelope_1_sustain"),findParameter("mod_envelope_1_release")},
+        {findParameter("mod_envelope_2_attack"),findParameter("mod_envelope_2_decay"),
+         findParameter("mod_envelope_2_sustain"),findParameter("mod_envelope_2_release")}
+    };
+    std::array<State,4> mod;
+    for (int n=0;n<4;++n) mod[n]=session.get(target,ids[secondEnvelope][n]);
+    if (next==display && target==part && colour==encoderColour && session.simulated==simulated && mod==modulation && fourthLfo==session.showingLfo4()) return;
+    fourthLfo=session.showingLfo4();
+    modulation=mod;
     encoderValue=value;
     encoderColour=colour;
     display=next;
@@ -473,7 +485,11 @@ void Panel::paint(Graphics& g) {
                 break;
             case Shape::volume:
             case Shape::knob: knob(g,item); break;
-            case Shape::slider: fader(g,item); break;
+            case Shape::slider: {
+                const auto index=item.name=="Attack"?0:item.name=="Decay"?1:item.name=="Sustain"?2:3;
+                fader(g,item,&modulation[index],false,transform.mat00);
+                break;
+            }
             case Shape::key: keybed(g); break;
             case Shape::wheel: wheel(g,item); break;
             case Shape::display: screen(g,display); break;
@@ -489,6 +505,10 @@ void Panel::paint(Graphics& g) {
                 const bool b=part==Part::b && item.name=="B";
                 const bool mode=part==Part::single ? item.name=="Single" : item.name=="Multi";
                 button(g,item,a||b||mode,a ? blue:amber);
+                if (item.section=="LFO 3 and 4" && item.name=="Select")
+                    print(g,item.x,item.y,fourthLfo?"4":"3",10,22);
+                if (item.section=="Mod Envelopes" && item.name=="Select")
+                    print(g,item.x,item.y,secondEnvelope?"2":"1",10,22);
                 break;
             }
         }
@@ -511,7 +531,7 @@ void Panel::drawEditor(Graphics& g,const Component& child,int id,const State& st
             knob(g,item,&state,focused,transform.mat00);
             return;
         }
-        if (item.shape==Shape::slider) fader(g,item,&state,focused);
+        if (item.shape==Shape::slider) fader(g,item,&state,focused,transform.mat00);
         if (item.shape==Shape::button) {
             button(g,item,state.live==1);
             if (focused) {
@@ -536,6 +556,15 @@ const PanelItem* Panel::itemAt(Point<int> point) const {
                 && c.bounds().contains(p)) return &c;
     return nullptr;
 }
+static bool opensMenu(const PanelItem& c) {
+    return c.section=="Menu" && (c.context=="Menu selection" || c.name=="Save");
+}
+static bool isLfoSelect(const PanelItem& item) {
+    return item.section=="LFO 3 and 4" && item.name=="Select";
+}
+static bool isModSelect(const PanelItem& c) {
+    return c.section=="Mod Envelopes" && c.name=="Select";
+}
 static bool isPatchButton(const PanelItem& item) {
     return item.access=="program_change";
 }
@@ -543,6 +572,10 @@ String Panel::describe(const PanelItem& c) const {
     const String title=str(c.section)+" / "+str(c.name);
     if (c.section=="Multipart Control" && part!=Part::single)
         return title+"   Select the editor part. No mode message is sent.";
+    if (opensMenu(c)) return "View "+str(c.name)+" fields. Read only.";
+    if (isLfoSelect(c)) return "Choose LFO 3 or 4 for the editor Rate knob.";
+    if (isModSelect(c)) return "Show modulation envelope 1 or 2 in the editor.";
+    if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Read only";
     if (isPatchButton(c)) return title+"   /   Step to the adjacent patch across banks A to D.";
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
@@ -556,14 +589,21 @@ String Panel::describe(const PanelItem& c) const {
 void Panel::mouseMove(const MouseEvent& e) {
     auto* c=itemAt(e.getPosition());
     setTooltip(c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
-    setMouseCursor(c && (isPatchButton(*c) || c->shape==Shape::display || c->shape==Shape::encoder ||
+    setMouseCursor(c && (isPatchButton(*c) || opensMenu(*c) || isModSelect(*c) || isLfoSelect(*c) || c->shape==Shape::display || c->shape==Shape::encoder ||
                     (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
 void Panel::mouseDown(const MouseEvent& e) {
     draggingValue=false;
     if (auto* c=itemAt(e.getPosition())) {
-        if (isPatchButton(*c)) onPatch(c->name=="Patch -" ? -1 : 1);
+        if (opensMenu(*c)) onMenu(str(c->name));
+        else if (isLfoSelect(*c)) onLfo();
+        else if (isModSelect(*c)) {
+            secondEnvelope=!secondEnvelope;
+            onInfo(secondEnvelope?"Displaying Mod Envelope 2":"Displaying Mod Envelope 1");
+            repaint();
+        }
+        else if (isPatchButton(*c)) onPatch(c->name=="Patch -" ? -1 : 1);
         else if (c->shape==Shape::encoder) {
             draggingValue=true;
             onValue(e,false);
@@ -577,7 +617,7 @@ void Panel::mouseDrag(const MouseEvent& e) {
     if (draggingValue) onValue(e,true);
 }
 void Panel::mouseDoubleClick(const MouseEvent& e) {
-    if (auto* c=itemAt(e.getPosition()); c && (isPatchButton(*c) || c->shape==Shape::encoder || c->shape==Shape::display)) return;
+    if (auto* c=itemAt(e.getPosition()); c && (isPatchButton(*c) || opensMenu(*c) || isModSelect(*c) || isLfoSelect(*c) || c->shape==Shape::encoder || c->shape==Shape::display)) return;
     if (view) { onZoom(0); return; }
     auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
     for (int i=int(std::size(views))-1;i>0;--i)

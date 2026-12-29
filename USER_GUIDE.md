@@ -1,4 +1,4 @@
-# Using Summit Studio 0.2
+# Using Summit Studio 0.3
 
 ## Front panel
 
@@ -8,7 +8,7 @@ Use the **Full Summit** menu to enlarge one of seven sections or select **Large 
 
 Click the patch title or the on-screen OLED to enter a local name of up to 20 characters. Press Return to apply it. USB labels for known slots persist on this computer, keyed by Single/Multi, bank and program. A label applies across connected Summits. Clear it to return to the factory name or slot number. Labels without a known location last only for this sound. The simulator generates its own names. Editing a title never renames the hardware patch.
 
-Drag any knob vertically, or drag the Value encoder beside the OLED to adjust the selection. Cyan numbers identify MIDI-capable knobs. Purple numbers show local settings that cannot transmit. Orange numbers show pending edits while the inspector retains the last observation. A dash means unknown. In USB mode, observe a control or edit a local setting to populate it. Enable output only after checking your route. See the [control list](PARAMETER_REFERENCE.md).
+Drag any knob vertically, or drag the Value encoder beside the OLED to adjust the selection. Cyan numbers identify MIDI-capable knobs. Purple numbers show local settings that cannot transmit. Orange numbers show pending edits while the inspector retains the last observation. A dash means unknown. In USB mode, a Single backup fills the supported controls. Blue numbers come from the backup. New MIDI observations and local edits take priority. Enable output only after checking your route. See the [control list](PARAMETER_REFERENCE.md).
 
 Hover over other controls or click them for their current limitations. The keyboard and wheels are visual references. They send no MIDI. In Multi the A and B pads choose the editor target. The mode lights, FM Manual and filter Amp Env lights show the editor's assignments. They do not report hardware LED states. The on-screen OLED shows the selected Studio parameter and comparison values.
 
@@ -31,7 +31,7 @@ On Windows 11 x64, extract the ZIP and open **Summit Studio.exe**. On macOS, ope
 | Δ, orange or blue arc | Observed value minus reference. Orange arcs mark increases, blue arcs mark decreases. A restored value appears green. |
 | Arrow and orange value | Queued or dispatched edit. The inspector footer distinguishes the two. Sending cannot establish an observed hardware value. |
 | Physical | A separate marker is available for simulated movement. Hardware CC and NRPN reports do not prove absolute pot position. |
-| Stored and Init | Stored is populated only by simulated patches. Init remains unknown until separately verified. A dash means unknown, including when disconnected. |
+| Stored and Init | Stored can come from a simulator patch or a matching Single bank entry. Init remains unknown until separately verified. A dash means unknown, including when disconnected. |
 
 ## Connect the instrument
 
@@ -46,12 +46,28 @@ Keep playback levels low and use an expendable test sound. Protect any existing 
 ## Select a patch and display its name
 
 1. Save any edits you need on the instrument first. Loading a patch replaces the current sound. Match the Summit mode and Global channel in **Settings**. Check both ports. The separate **Bank/Patch** setting on the Summit must permit reception for app changes and transmission for hardware changes.
-2. In USB mode click **Get factory names** to download the [Summit factory list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) directly from Novation. The app sends no MIDI data, labels or captures with this request. It keeps names for offline use. **Refresh names** fetches a new copy. Switching works without the list.
+2. USB mode includes the [Summit factory list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) from Novation. Single A008 displays Little Grey Bass on a clean installation. **Refresh names** optionally updates the index over HTTPS. It sends no MIDI data, labels or captures. An imported Single name supersedes the factory entry. A saved local label overrides both until you clear it.
 3. Choose bank **A–D** and program **000–127** on **Front Panel**. The menus set a destination. Click **Load** to request it. Confirm the first change after checking the output and Global channel. This enables patch changes independently of parameter output. **Patch −/+** on the toolbar or instrument moves one slot, wrapping across banks. With no known slot the buttons step from the destination shown in the menus.
 4. Check the Summit display. **Sent** means the app submitted a request. **IN** means the app saw an incoming selection, which could be a MIDI echo. **Factory** is a published name and **Local** is your override. A custom bank can differ from the list. Click the title to correct it. MIDI Program Change supplies no patch text or knob values.
-5. Use **Lock patches** when finished. Each patch change clears previous knob values and pending edits and switches off parameter output. Recheck the instrument before enabling edits again. In Multi, patch requests use Global for the whole sound. The A/B selector targets parameter edits only.
+5. Use **Lock patches** when finished. Each patch change clears previous values and pending edits, switches off parameter output and looks up the new slot in any loaded Single backup. Recheck the instrument before enabling edits again. In Multi, patch requests use Global for the whole sound. The A/B selector targets parameter edits only.
 
 If the title says **Choose a patch**, the app has no current program. Select one on the Summit or use **Load**. A program number alone means the bank is missing. A part number alone cannot identify the overall Multi. Look for Bank Select and Program Change on Global in **MIDI Monitor**. If the synth stays on the previous sound, check **Bank/Patch**, the output port, Global channel, mode and any queued selection on the Summit.
+
+## Fill the controls without turning each knob
+
+Choose **Settings → USB MIDI → Single** in the app. In the **Front Panel** view choose the method that matches your data.
+
+- **Current sound, including unsaved edits.** On the Summit go to **Settings → Backup**, select **PCurrent**, choose **USBport** and press **Go**. The app listens for a complete Single dump. Repeat after changing sounds if you have no matching bank. See [Novation’s Backup instructions](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail).
+- **Several patches.** Click **Import .syx** and open a Single bank exported from Components, or send a Single bank from the instrument's Backup page. Select a patch in that bank. The app recalls the matching backup as you switch between slots. The index lasts until the connection, routing or mode changes, or the app closes. Each entry reflects the file or backup at the time it was loaded. Reload it after saving new sounds.
+- **One file without a slot.** Click **Import .syx** and open the file. **File preview** displays the name and controls with edits disabled. To associate it with a location, choose the bank and program in the menus, then click **Link A000** or the corresponding slot. Linking stays local for the session. It sends nothing and leaves the file intact. Select the linked slot on the Summit or click **Load** to exit preview. Loading a sound can discard unsaved hardware edits.
+
+Master volume has no supported patch value. The global LFO **Select** button switches the free Rate display between LFO 3 and 4. The Mod Envelopes **Select** button switches the lower four read-only sliders between envelopes 1 and 2. These selections affect only the editor. The displayed positions reflect patch settings or later observations. The app cannot read the physical position of a stationary knob or slider.
+
+## Browse Summit menus
+
+Click **Menus** or one of the instrument’s white menu buttons. Select Voice, Osc, Env, LFO, Arp/Clock, FX, Mod, FX Mod, Single, Multi, Save or Settings. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. Press Escape in the search box to return to the selected menu.
+
+The **Value** and **Source** columns distinguish simulator data, backed-up values, live MIDI, local edits and app routing. **Guide Init** is a manual reference. A dash means no observation is available. Matrix labels appear next to their numeric codes where the association is supported. Other choice fields can show a raw code. The lists do not define the order of those codes. To inspect the other Multi part, select it on **Front Panel** and return to **Menus**. Menus are read-only, including Save and global settings.
 
 ## Monitor and capture
 

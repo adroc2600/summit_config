@@ -150,7 +150,7 @@ public:
             base += str("     Δ ") + (d > 0 ? "+" : "") + String(d);
         }
         label(g, ref, base, 13, s.modified() ? orange : soft, false, Justification::centred);
-        String v = valueText(p, s.value());
+        String v = (s.fromPatch() ? "Backup  " : "") + valueText(p, s.value());
         if (s.pending) v += str(" → ") + valueText(p, s.pending);
         label(g, value, v, 21, s.pending ? orange : s.restored ? mint : textColour, true, Justification::centred);
         if (p.control == Control::fader) drawFader(g, r);

@@ -1,4 +1,4 @@
-Summit Studio 0.2.3 | Windows 11 x64 development preview
+Summit Studio 0.3.0 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -11,9 +11,13 @@ local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
 Summit. Match mode and Global channel. Select a bank and program and click
-Load. Use Patch -/+ to step and Lock patches when finished. Get factory names
-downloads a list from Novation. Click the title to override a name locally.
+Load. Use Patch -/+ to step and Lock patches when finished. Factory names work
+offline. Click the title to override a name locally.
 Sent is an unconfirmed request. Check the display on the instrument.
+
+In USB MIDI / Single mode, click Import .syx for a Single patch or bank.
+To see current settings send PCurrent from Summit Backup to USBport with Go.
+Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Optional check: Close the app and run Check.cmd in this folder. This runs
 offline protocol, capture and panel checks and prints a path to temporary

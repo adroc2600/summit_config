@@ -18,6 +18,11 @@ bool validName(const String& s) {
 }
 
 PatchNames::PatchNames(File directory) : folder(std::move(directory)) {
+    static constexpr const char* builtIn[] {
+#include "Factory.inc"
+    };
+    static_assert(std::size(builtIn)==std::tuple_size_v<Names>);
+    for (size_t i=0;i<factory.size();++i) factory[i]=String::fromUTF8(builtIn[i]);
     if (folder==File{}) return;
     read(folder.getChildFile(factoryFile),factory,false);
     read(folder.getChildFile(labelsFile),labels,true);
@@ -123,6 +128,7 @@ String PatchNames::poll() {
 
 bool PatchNames::test(const File& scratch) {
     PatchNames names(scratch);
+    if (names.lookup(false,{1,8})!="Little Grey Bass" || names.lookup(true,{1,8})==names.lookup(false,{1,8})) return false;
     if (!names.label(false,{3,17},"Test Single") || !names.label(true,{3,17},"Test Multi")) return false;
     PatchNames restored(scratch);
     if (restored.lookup(false,{3,17})!="Test Single" || restored.lookup(true,{3,17})!="Test Multi"

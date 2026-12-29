@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.2.3 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.3.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## Controlled test
 
@@ -21,13 +21,19 @@ Protect unsaved edits and keep parameter output disabled. Use an independent mon
 3. Check **Patch −/+** on the toolbar and panel, including B127 to C000. Verify **Lock patches** restores confirmation. Repeat in Multi with the hardware mode matched. Ensure no program message goes to Part A or B.
 4. Compare a known factory slot against the optional list and test a local override. Changing the label must produce no MIDI. Return to the slot and check that the override persists. Clear it to restore the factory name.
 
+## Single backup viewer
+
+1. With parameter output off and patch switching locked, send **PCurrent** by USB. Check the name and the displayed Amp ADSR values against the instrument, then compare cutoff at adjacent steps. Confirm all physical positions remain unknown and that there are no OUT rows.
+2. Send a Single bank from the instrument. Confirm that its addressed slots match independent Components exports. Switch to one slot, then an uncached bank, then the first slot again. Only the first slot should recall the matching snapshot. Check for missing or truncated messages.
+3. Import an unaddressed Single, verify preview isolation and explicitly link the correct slot. Confirm changing the file selection produces no MIDI. Compare both Mod envelopes, LFO 3/4 and the Mod and FX Mod menu fields. Record discrepancies by firmware, raw bytes and before/after display.
+
 ## Acceptance matrix
 
 | # | Check | Required evidence | Status |
 |---|---|---|---|
 | 1 | USB connection | Correct selected ports, receive, disconnect, disarmed recovery | Not run |
 | 2 | Current sound | PCurrent and Mcurrent exports with unsaved edits | Manual capture untested. Host query gated |
-| 3 | Patch values populate controls | Independent display and decoded dump agree across sections | Gated on codec |
+| 3 | Patch values populate controls | Independent display and decoded dump agree across sections | Single file tested. Hardware and Multi pending |
 | 4 | Panel to app | Values, channels, ranges and no echo | Not run |
 | 5 | App to instrument | Outgoing bytes and independent observed result | Not run |
 | 6 | Reference stability | Reference remains fixed during both edit directions | Not run |

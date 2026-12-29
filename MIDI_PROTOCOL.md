@@ -12,10 +12,18 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. No mode switch or part-specific program is sent. |
 | Single/Multi channel assignment | Officially documented | Explicit Global in Single and either A or B in Multi. Require distinct channels in Multi. No Both or Global edits in Multi. |
 | Absolute physical position or instantaneous modulation | Unsupported or unavailable | A CC is a parameter observation only. |
-| Backup menu to USB | Officially documented | Accept complete framed data. Opaque capture only. |
-| Identity, firmware/mode detection, read current, read stored, unsolicited dump interpretation | Hardware verification required | Endpoint names are hints. No probing or automatic read requests. |
-| Names, categories in dumps, offsets, sizes, checksums, payload packing | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
+| Backup menu to USB | Officially documented | Preserve all frames. Apply only supported Single layouts to the read-only snapshot layer. |
+| Identity, firmware/mode detection, host read requests, Multi and settings interpretation | Hardware verification required | Endpoint names are hints. No probing or automatic read requests. |
+| Unknown dump fields, category codes, checksums and other layouts | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
 | Global configuration writes, wavetable transfers, patch/bank writes, SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
+
+## Read-only Single backups
+
+The [Summit guide, Settings → Backup](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) describes the transfer operation. The [evidence and scope](docs/TRANSFER_RESEARCH.md) describe the independent layout checks. Firmware 2.1 is the project's reference. The files do not independently identify the sender's firmware.
+
+Accept a 527-byte frame starting with `F0 00 20 29 01 11 01 33` and ending with `F7`. Require 7-bit data, command 0 or 1 at byte 8 and zero reserved fields at 9–11 and 14–15. The unaddressed variant uses command 0 and zero at 12–13. For addressed frames interpret 12 as bank 1–4 and 13 as the zero-based slot. The 16 printable name bytes begin at index 16. Reject empty names and other models, lengths and commands. This describes the supported subset.
+
+The [Single mapping](research/single_fields.csv) and [menu links](research/menu_links.csv) use payload numbering from the Summit composition reference. Add 14 for the frame offset including F0. For a mapped pair, take twice the first byte plus bit 6 of the second, accepting only 0 or 64 for the latter. Unknown encodings and out-of-range results remain unavailable. This rule applies exclusively to backups. A paired MIDI CC is still diagnostic. Never transmit a SysEx message.
 
 ## Whole-patch selection
 
