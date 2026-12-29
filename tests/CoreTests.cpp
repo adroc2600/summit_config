@@ -39,6 +39,107 @@ void testWireFixtures() {
         std::vector<CC> messages;
     };
     const Fixture examples[] = {
+        {"voice_unison", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 3}, {0xB0, 6, 4}}},
+        {"voice_unison_detune", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 4}, {0xB0, 6, 127}}},
+        {"voice_spread", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 5}, {0xB0, 6, 127}}},
+        {"pan_type", 0, 3, {{0xB0, 99, 0}, {0xB0, 98, 52}, {0xB0, 6, 3}}},
+        {"voice_pre_glide", 52, 76, {{0xB0, 99, 0}, {0xB0, 98, 7}, {0xB0, 6, 76}}},
+        {"mixer_patch_level", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 41}, {0xB0, 6, 127}}},
+        {"filter_post_drive", 0, 127, {{0xB0, 36, 127}}},
+        {"filter_divergence", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 48}, {0xB0, 6, 127}}},
+        {"osc_common_diverge", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 9}, {0xB0, 6, 127}}},
+        {"osc_common_drift", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 10}, {0xB0, 6, 127}}},
+        {"select_tuning_table", 0, 16, {{0xB0, 99, 25}, {0xB0, 98, 6}, {0xB0, 6, 16}}},
+        {"osc_common_noise_lpf", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 11}, {0xB0, 6, 127}}},
+        {"oscillator_1_wave_more", 4, 63, {{0xB0, 99, 0}, {0xB0, 98, 15}, {0xB0, 6, 63}}},
+        {"oscillator_1_fixed_note", 0, 88, {{0xB0, 99, 0}, {0xB0, 98, 19}, {0xB0, 6, 88}}},
+        {"oscillator_1_bend_range", 40, 88, {{0xB0, 99, 0}, {0xB0, 98, 20}, {0xB0, 6, 88}}},
+        {"oscillator_1_vsync", 0, 127, {{0xB0, 34, 127}}},
+        {"oscillator_1_saw_density", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 17}, {0xB0, 6, 127}}},
+        {"oscillator_1_saw_density_detune", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 18}, {0xB0, 6, 127}}},
+        {"oscillator_2_wave_more", 4, 63, {{0xB0, 99, 0}, {0xB0, 98, 24}, {0xB0, 6, 63}}},
+        {"oscillator_2_fixed_note", 0, 88, {{0xB0, 99, 0}, {0xB0, 98, 28}, {0xB0, 6, 88}}},
+        {"oscillator_2_bend_range", 40, 88, {{0xB0, 99, 0}, {0xB0, 98, 29}, {0xB0, 6, 88}}},
+        {"oscillator_2_vsync", 0, 127, {{0xB0, 42, 127}}},
+        {"oscillator_2_saw_density", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 26}, {0xB0, 6, 127}}},
+        {"oscillator_2_saw_density_detune", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 27}, {0xB0, 6, 127}}},
+        {"oscillator_3_wave_more", 4, 63, {{0xB0, 99, 0}, {0xB0, 98, 33}, {0xB0, 6, 63}}},
+        {"oscillator_3_fixed_note", 0, 88, {{0xB0, 99, 0}, {0xB0, 98, 37}, {0xB0, 6, 88}}},
+        {"oscillator_3_bend_range", 40, 88, {{0xB0, 99, 0}, {0xB0, 98, 38}, {0xB0, 6, 88}}},
+        {"oscillator_3_vsync", 0, 127, {{0xB0, 44, 127}}},
+        {"oscillator_3_saw_density", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 35}, {0xB0, 6, 127}}},
+        {"oscillator_3_saw_density_detune", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 36}, {0xB0, 6, 127}}},
+        {"amp_envelope_velocity", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 55}, {0xB0, 6, 127}}},
+        {"amp_envelope_trigger", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 56}, {0xB0, 6, 1}}},
+        {"mod_envelope_1_velocity", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 60}, {0xB0, 6, 127}}},
+        {"mod_envelope_1_trigger", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 61}, {0xB0, 6, 1}}},
+        {"mod_envelope_2_velocity", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 64}, {0xB0, 6, 127}}},
+        {"mod_envelope_2_trigger", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 65}, {0xB0, 6, 1}}},
+        {"lfo_1_phase", 0, 120, {{0xB0, 99, 0}, {0xB0, 98, 70}, {0xB0, 6, 120}}},
+        {"lfo_1_slew", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 71}, {0xB0, 6, 127}}},
+        {"lfo_1_fade_in_out", 0, 3, {{0xB0, 99, 0}, {0xB0, 98, 72}, {0xB0, 6, 3}}},
+        {"lfo_1_common", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 76}, {0xB0, 6, 1}}},
+        {"lfo_2_phase", 0, 120, {{0xB0, 99, 0}, {0xB0, 98, 79}, {0xB0, 6, 120}}},
+        {"lfo_2_slew", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 80}, {0xB0, 6, 127}}},
+        {"lfo_2_fade_in_out", 0, 3, {{0xB0, 99, 0}, {0xB0, 98, 81}, {0xB0, 6, 3}}},
+        {"lfo_2_common", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 85}, {0xB0, 6, 1}}},
+        {"animate_1_att", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 34}, {0xB0, 6, 127}}},
+        {"animate_1_rel", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 35}, {0xB0, 6, 127}}},
+        {"animate_2_att", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 36}, {0xB0, 6, 127}}},
+        {"animate_2_rel", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 37}, {0xB0, 6, 127}}},
+        {"lfo_3_phase", 0, 120, {{0xB0, 99, 25}, {0xB0, 98, 38}, {0xB0, 6, 120}}},
+        {"lfo_3_slew", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 39}, {0xB0, 6, 127}}},
+        {"lfo_3_fade_time", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 40}, {0xB0, 6, 127}}},
+        {"lfo_4_phase", 0, 120, {{0xB0, 99, 25}, {0xB0, 98, 41}, {0xB0, 6, 120}}},
+        {"lfo_4_slew", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 42}, {0xB0, 6, 127}}},
+        {"lfo_4_fade_time", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 43}, {0xB0, 6, 127}}},
+        {"arp_clock_swing", 20, 80, {{0xB0, 99, 0}, {0xB0, 98, 120}, {0xB0, 6, 80}}},
+        {"arp_clock_sync_rate", 0, 18, {{0xB0, 99, 0}, {0xB0, 98, 116}, {0xB0, 6, 18}}},
+        {"arp_clock_key_sync", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 123}, {0xB0, 6, 1}}},
+        {"mixer_wet_level", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 44}, {0xB0, 6, 127}}},
+        {"mixer_dry_level", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 43}, {0xB0, 6, 127}}},
+        {"chorus_mod_depth", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 112}, {0xB0, 6, 127}}},
+        {"chorus_feedback", 0, 127, {{0xB0, 107, 127}}},
+        {"chorus_lp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 113}, {0xB0, 6, 127}}},
+        {"chorus_hp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 114}, {0xB0, 6, 127}}},
+        {"delay_lp_damp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 95}, {0xB0, 6, 127}}},
+        {"delay_hp_damp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 96}, {0xB0, 6, 127}}},
+        {"delay_slew_rate", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 97}, {0xB0, 6, 127}}},
+        {"delay_width", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 92}, {0xB0, 6, 127}}},
+        {"reverb_damping_lp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 102}, {0xB0, 6, 127}}},
+        {"reverb_damping_hp", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 103}, {0xB0, 6, 127}}},
+        {"reverb_size", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 104}, {0xB0, 6, 127}}},
+        {"reverb_mod", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 105}, {0xB0, 6, 127}}},
+        {"reverb_mod_rate", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 106}, {0xB0, 6, 127}}},
+        {"reverb_low_pass", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 107}, {0xB0, 6, 127}}},
+        {"reverb_high_pass", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 108}, {0xB0, 6, 127}}},
+        {"fm_osc3_1_source", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 12}, {0xB0, 6, 2}}},
+        {"fm_osc1_2_source", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 16}, {0xB0, 6, 2}}},
+        {"fm_osc2_3_source", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 20}, {0xB0, 6, 2}}},
+        {"amp_envelope_loop", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 27}, {0xB0, 6, 1}}},
+        {"mod_envelope_1_loop", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 28}, {0xB0, 6, 1}}},
+        {"mod_envelope_2_loop", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 29}, {0xB0, 6, 1}}},
+        {"lfo_3_4_select", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 24}, {0xB0, 6, 1}}},
+        {"lfo_3_wave", 0, 3, {{0xB0, 99, 25}, {0xB0, 98, 0}, {0xB0, 6, 3}}},
+        {"lfo_4_wave", 0, 3, {{0xB0, 99, 25}, {0xB0, 98, 3}, {0xB0, 6, 3}}},
+        {"lfo_3_sync", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 25}, {0xB0, 6, 1}}},
+        {"lfo_4_sync", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 26}, {0xB0, 6, 1}}},
+        {"amp_envelope_delay", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 30}, {0xB0, 6, 127}}},
+        {"amp_envelope_hold", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 57}, {0xB0, 6, 127}}},
+        {"amp_envelope_repeats", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 58}, {0xB0, 6, 127}}},
+        {"mod_envelope_1_delay", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 31}, {0xB0, 6, 127}}},
+        {"mod_envelope_1_hold", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 62}, {0xB0, 6, 127}}},
+        {"mod_envelope_1_repeats", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 63}, {0xB0, 6, 127}}},
+        {"mod_envelope_2_delay", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 32}, {0xB0, 6, 127}}},
+        {"mod_envelope_2_hold", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 66}, {0xB0, 6, 127}}},
+        {"mod_envelope_2_repeats", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 67}, {0xB0, 6, 127}}},
+        {"osc_common_noise_hpf", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 12}, {0xB0, 6, 127}}},
+        {"osc_common_key_sync", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 13}, {0xB0, 6, 1}}},
+        {"filter_dual_shape", 0, 8, {{0xB0, 99, 25}, {0xB0, 98, 9}, {0xB0, 6, 8}}},
+        {"filter_separation", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 10}, {0xB0, 6, 127}}},
+        {"voice_audio_input", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 11}, {0xB0, 6, 2}}},
+        {"lfo_3_sync_rate", 0, 34, {{0xB0, 99, 25}, {0xB0, 98, 2}, {0xB0, 6, 34}}},
+        {"lfo_4_sync_rate", 0, 34, {{0xB0, 99, 25}, {0xB0, 98, 5}, {0xB0, 6, 34}}},
         {"mod_matrix_selection", 0, 15, {{0xB0, 99, 0}, {0xB0, 98, 125}, {0xB0, 6, 15}}},
         {"voice_mode", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 2}, {0xB0, 6, 4}}},
         {"voice_keyboard_octave", 61, 67, {{0xB0, 99, 0}, {0xB0, 98, 6}, {0xB0, 6, 67}}},
@@ -52,6 +153,7 @@ void testWireFixtures() {
         {"oscillator_2_shape_source", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 25}, {0xB0, 6, 2}}},
         {"oscillator_3_shape_source", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 34}, {0xB0, 6, 2}}},
         {"filter_slope", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 45}, {0xB0, 6, 1}}},
+        {"chorus_type", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 111}, {0xB0, 6, 2}}},
         {"filter_shape", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 46}, {0xB0, 6, 2}}},
         {"filter_env_select", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 47}, {0xB0, 6, 1}}},
         {"mod_envelope_select", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 59}, {0xB0, 6, 1}}},
@@ -113,9 +215,12 @@ void testWireFixtures() {
         const int id = parameter(f.id);
         const auto& p = registry[id];
         CHECK(writable(id) && p.low == f.low && p.high == f.high);
-        CHECK(p.verification == "officially_documented" || f.id=="filter_shape");
+        CHECK(p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
+              || (p.caveat=="community_mapping" && p.verification=="hardware_verification_required"));
         CHECK(encode(id, 1, f.messages.back()[2]) == f.messages);
-        const bool signedDepth = f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
+        const bool signedDepth = f.id.ends_with("_velocity") || f.id.ends_with("_bend_range")
+            || f.id=="voice_pre_glide" || f.id=="filter_separation" || f.id=="chorus_feedback"
+            || f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
             || f.id.ends_with("_manual_shape");
         for (int raw=f.low; raw<=f.high; ++raw)
             CHECK(p.display(raw)==raw-(signedDepth ? 64 : f.id=="mod_matrix_selection" ? -1 : 0));
@@ -349,6 +454,7 @@ void testHardwareQueue() {
     CHECK(!s.armed && !s.edit(part, resonance, 42, 4));
     s.enable(true);
     CHECK(!s.canEdit(part, fm) && !s.edit(part, fm, 42, 5));
+    CHECK(!s.canEdit(part, parameter("select_tuning_table")));
     CHECK(!s.canEdit(part, parameter("filter_frequency")));
     CHECK(!s.edit(Part::a, resonance, 10, 6));
     CHECK(!s.restore(part, resonance, 7));
@@ -439,7 +545,7 @@ void testRouting() {
     CHECK(s.armed && a.live == 22 && b.live == 33);
     CHECK(s.edit(Part::a, resonance, 11, 12));
     s.receive(Bytes{0xCE, 99}, 13);
-    CHECK(s.program == 99 && !s.armed && !a.pending && !a.live && !b.live && !a.reference);
+    CHECK(s.program == 99 && s.armed && !a.pending && !a.live && !b.live && !a.reference);
     s.enable(true);
     s.tick(100, noOutput);
     s.configure(multi, true, true, false, 101);
@@ -516,6 +622,100 @@ void checkPanel(const Session& session, std::span<const Byte> frame, Part part=P
         for (auto name:{"attack","decay","sustain","release"})
             CHECK(session.get(part,parameter(std::string(group)+name)).value()==frame[i++]);
     }
+}
+
+void testModes() {
+    Session s;
+    std::vector<CC> sent;
+    auto output=[&](CC cc){sent.push_back(cc); return true;};
+    const Routing single{false,7,4,15};
+    s.configure(single,false,true,true,0);
+    CHECK(!s.switchMode(Part::single,true,1,output));
+    s.enable(true);
+    CHECK(!s.switchMode(Part::a,true,2,output) && !s.switchMode(Part::single,false,2,output));
+    CHECK(s.edit(Part::single,resonance,11,3));
+    CHECK(s.switchMode(Part::single,true,4,output));
+    CHECK(sent==std::vector<CC>{{0xb6,99,62},{0xb6,98,0},{0xb6,6,1}});
+    CHECK(s.armed && s.routing.multi && !s.get(Part::single,resonance).pending);
+    s.tick(50,noOutput);
+    sent.clear();
+    CHECK(s.switchMode(Part::b,false,51,output));
+    CHECK(sent==std::vector<CC>{{0xbe,99,62},{0xbe,98,0},{0xbe,6,0}});
+    CHECK(s.armed && !s.routing.multi);
+    auto observe=[&](Byte status,Byte value) {
+        s.receive(CC{status,99,62},52);
+        s.receive(CC{status,98,0},53);
+        s.receive(CC{status,6,value},54);
+    };
+    s.receive(CC{0xb6,62,0},52); // Also the low half of LFO 1 rate.
+    observe(0xb3,1);
+    observe(0xb6,2);
+    CHECK(!s.routing.multi);
+    observe(0xb6,1);
+    observe(0xb6,0);
+    CHECK(s.routing.multi);
+    observe(0xb3,0);
+    CHECK(!s.routing.multi);
+    s.tick(100,noOutput);
+    CHECK(!s.switchMode(Part::single,true,101,[](CC){return false;}));
+    CHECK(!s.armed && !s.routing.multi);
+    s.configure({false,1,1,2},false,true,true,102);
+    s.enable(true);
+    CHECK(!s.switchMode(Part::single,true,103,noOutput));
+}
+
+void testButtonSync() {
+    Session s;
+    constexpr Part single=Part::single;
+    const int wave=parameter("oscillator_1_wave");
+    s.configure({},false,true,true,0);
+    auto frame=singleFixture(0,0,"Test buttons");
+    frame[70]=2;
+    s.receive(frame,1);
+    CHECK(s.indicators(single).wave[0]==2);
+    s.enable(true);
+    CHECK(s.edit(single,wave,1,2));
+    // A new current frame cannot consume an edit still in the output queue.
+    const int source=parameter("fm_osc3_1_source");
+    CHECK(!s.edit(single,source,3,2));
+    s.receive(frame,3);
+    CHECK(s.indicators(single).fmSource[0]==0);
+    CHECK(s.indicators(single).wave[0]==1 && s.get(single,wave).pending==1);
+    auto send=[](const CC&){return true;};
+    auto read=[](BufferMode mode){return mode==BufferMode::single;};
+    s.tick(4,send);
+    CHECK(s.requestCurrent(5));
+    s.tick(200,send,{},read);
+    CHECK(s.edit(single,wave,3,201));
+    s.tick(202,send);
+    s.receive(frame,203);
+    CHECK(s.indicators(single).wave[0]==3 && s.get(single,wave).pending==3);
+    CHECK(s.requestCurrent(204));
+    s.tick(400,send,{},read);
+    s.receive(frame,401);
+    CHECK(s.indicators(single).wave[0]==2 && !s.get(single,wave).pending && !s.get(single,wave).live);
+    // Losing the old context drops unsent work without changing the user's edit preference.
+    CHECK(s.edit(single,wave,4,402));
+    s.receive(ProgramChange{0xc0,8},403);
+    CHECK(s.armed && !s.get(single,wave).pending && !s.lastPanelInput());
+    s.tick(440,noOutput);
+    s.enable(false);
+    s.receive(ProgramChange{0xc0,9},441);
+    CHECK(!s.armed && !s.edit(single,wave,3,442));
+    s.receive(CC{0xb0,99,0},443);
+    s.receive(CC{0xb0,98,14},444);
+    s.receive(CC{0xb0,6,3},445);
+    CHECK(s.indicators(single).wave[0]==3 && s.lastPanelInput() && s.lastPanelInput()->id==wave);
+    s.receive(CC{0xb3,3,65},446);
+    CHECK(!s.lastPanelInput()->part && s.lastPanelInput()->channel==4 && s.indicators(single).range[0]==-1);
+    s.tick(500,noOutput);
+    s.enable(true);
+    s.enablePatches(true);
+    CHECK(s.requestPatch({1,8},501));
+    s.enable(false);
+    s.tick(502,send);
+    s.tick(517,send,[](const ProgramChange&){return true;});
+    CHECK(!s.armed && !s.patchPending() && !s.lastPanelInput());
 }
 
 void testSnapshots() {
@@ -811,10 +1011,12 @@ void testPerformanceAndCurves() {
     CHECK(s.indicators(Part::single).animate[1]==1);
     s.releasePerformance(304,send);
     CHECK(wire.size()==8 && s.indicators(Part::single).animate[1]==0);
-    CHECK(s.cycleLocal(Part::single,LocalPanel::wave3));
-    CHECK(s.localIndicator(Part::single,LocalPanel::wave3));
+    int wave=parameter("lfo_3_wave");
+    auto next=(s.indicators(Part::single).lfoType[2]+1)%4;
+    CHECK(s.edit(Part::single,wave,next,304));
+    CHECK(s.indicators(Part::single).lfoType[2]==next);
     s.simulatePatch(1,305);
-    CHECK(!s.localIndicator(Part::single,LocalPanel::wave3));
+    CHECK(!s.get(Part::single,wave).pending);
 
     using namespace curves;
     Filter f{0,0,128,0};
@@ -878,7 +1080,26 @@ void testKeyboardAndIndicators() {
     s.releaseKey(14,send);
     s.releaseKey(15,send);
     CHECK(sent==std::vector<std::array<Byte,3>>{{0x92,63,80},{0x82,63,0},{0x91,65,90},{0x81,65,0}});
+    sent.clear();
+    s.keyboardLayout=0;
+    CHECK(s.playKey(Part::b,61,81,15,send) && s.keys()[61]==81);
+    s.releaseKey(15,send);
+    CHECK(!s.keys()[61] && sent==std::vector<std::array<Byte,3>>{
+        {0x91,61,81},{0x92,61,81},{0x81,61,0},{0x82,61,0}});
+    sent.clear();
+    CHECK(!s.playKey(Part::a,60,80,15,[&](Note n){return n.channel!=3 && send(n);}));
+    CHECK(!s.keys()[60] && sent==std::vector<std::array<Byte,3>>{{0x91,60,80},{0x81,60,0}});
+    sent.clear();
+    s.keyboardLayout=1;
+    CHECK(s.playKey(Part::b,59,78,15,send));
+    CHECK(s.playKey(Part::a,60,79,15,send));
+    s.keyboardLayout=2;
+    CHECK(s.playKey(Part::b,58,80,15,send));
+    s.releaseKey(15,send);
+    CHECK(sent==std::vector<std::array<Byte,3>>{{0x91,59,78},{0x81,59,0},
+        {0x92,60,79},{0x82,60,0},{0x92,58,80},{0x82,58,0}});
     s.configure({},true,true,true,16);
+    CHECK(s.keyboardLayout==-1);
     sent.clear();
     CHECK(s.playKey(Part::single,36,95,17,send));
     s.releaseKey(18,send);
@@ -924,9 +1145,13 @@ void testKeyboardAndIndicators() {
     s.receive(CC{0xb0,98,69},24);
     s.receive(CC{0xb0,6,1},25);
     CHECK(s.indicators(Part::single).lfoType[0]==1 && s.indicators(Part::single).animate[0]==0);
+    CHECK(s.indicators(Part::single,true).lfoType[0]==3);
+    CHECK(s.receivedPatch() && *s.receivedPatch()==data);
     s.receive(ProgramChange{0xc0,3},26);
     CHECK(s.indicators(Part::single).lfoType[0]==-1 && !s.routes(Part::single)[0].depth);
+    CHECK(!s.receivedPatch());
     CHECK(s.importSingles(data)==1 && !s.playKey(Part::single,60,90,27,send) && sent.empty());
+    CHECK(!s.receivedPatch());
 }
 
 void testCurrentReads() {
@@ -1090,7 +1315,7 @@ void testPatchSelection() {
     CHECK(sent.size()==2 && !s.sentSlot);
     s.tick(21,send,send);
     CHECK(sent==std::vector<Bytes>{{0xb0,0,0},{0xb0,32,3},{0xc0,17}});
-    CHECK(!s.program && !s.observedSlot && s.sentSlot==c17 && s.patchOutput());
+    CHECK(s.armed && !s.program && !s.observedSlot && s.sentSlot==c17 && s.patchOutput());
     CHECK(!s.get(Part::single,resonance).live && !s.patchPending());
     CHECK(!s.requestPatch(c17,22));
     s.receive(ProgramChange{0xc0,9},19);
@@ -1100,13 +1325,13 @@ void testPatchSelection() {
     s.receive(ProgramChange{0xc0,17},32);
     CHECK(s.program==17 && s.observedSlot==c17 && !s.sentSlot);
     s.receive(ProgramChange{0xc0,18},33);
-    CHECK(!s.displayedSlot() && s.program==18);
+    CHECK(s.armed && !s.displayedSlot() && s.program==18);
     s.tick(50,noOutput);
     CHECK(s.requestPatch({4,127},110));
     s.tick(111,send,send);
     s.receive(CC{0xb0,32,2},112);
     s.tick(120,noOutput,send);
-    CHECK(!s.patchOutput() && sent.size()==5);
+    CHECK(!s.armed && !s.patchOutput() && sent.size()==5);
 
     for (int ch=1;ch<=16;++ch) {
         s.configure({false,ch,2,3},false,true,true,0);
@@ -1213,6 +1438,8 @@ int main(int argc, char** argv) {
         testMulti();
         testPatchSelection();
         testSnapshots();
+        testButtonSync();
+        testModes();
         testTransfersAndLoss();
         std::ofstream evidence(argv[1]);
         for (int id : summit::editorIds)

@@ -249,3 +249,30 @@ patch_cue,Settings,Patch Cue,NRPN,64:0,0-1,0,0,1,officially_documented,,247,appe
 fm_osc3_1_manual_amount,Oscillator FM,FM OSC3 -> 1 Manual Amount,NRPN,25:13,0-127 (0 to +127),,0,127,officially_documented,no_default,248,addendum_2_1_p15
 fm_osc1_2_manual_amount,Oscillator FM,FM OSC1 -> 2 Manual Amount,NRPN,25:17,0-127 (0 to +127),,0,127,officially_documented,no_default,249,addendum_2_1_p15
 fm_osc2_3_manual_amount,Oscillator FM,FM OSC2 -> 3 Manual Amount,NRPN,25:21,0-127 (0 to +127),,0,127,officially_documented,no_default,250,addendum_2_1_p15
+fm_osc3_1_source,Additional Summit controls,FM 3 to 1 source,NRPN,25:12,0-2,,0,2,hardware_verification_required,community_mapping,251,summit_parameters
+fm_osc1_2_source,Additional Summit controls,FM 1 to 2 source,NRPN,25:16,0-2,,0,2,hardware_verification_required,community_mapping,252,summit_parameters
+fm_osc2_3_source,Additional Summit controls,FM 2 to 3 source,NRPN,25:20,0-2,,0,2,hardware_verification_required,community_mapping,253,summit_parameters
+amp_envelope_loop,Additional Summit controls,Amp loop,NRPN,25:27,0-1,,0,1,hardware_verification_required,community_mapping,254,summit_parameters
+mod_envelope_1_loop,Additional Summit controls,Mod 1 loop,NRPN,25:28,0-1,,0,1,hardware_verification_required,community_mapping,255,summit_parameters
+mod_envelope_2_loop,Additional Summit controls,Mod 2 loop,NRPN,25:29,0-1,,0,1,hardware_verification_required,community_mapping,256,summit_parameters
+lfo_3_4_select,Additional Summit controls,Global LFO selection,NRPN,25:24,0-1,,0,1,hardware_verification_required,community_mapping,257,summit_parameters
+lfo_3_wave,Additional Summit controls,LFO 3 waveform,NRPN,25:0,0-3,,0,3,hardware_verification_required,community_mapping,258,summit_parameters
+lfo_4_wave,Additional Summit controls,LFO 4 waveform,NRPN,25:3,0-3,,0,3,hardware_verification_required,community_mapping,259,summit_parameters
+lfo_3_sync,Additional Summit controls,LFO 3 sync,NRPN,25:25,0-1,,0,1,hardware_verification_required,community_mapping,260,summit_hapax
+lfo_4_sync,Additional Summit controls,LFO 4 sync,NRPN,25:26,0-1,,0,1,hardware_verification_required,community_mapping,261,summit_hapax
+amp_envelope_delay,Additional Summit controls,Amp delay,NRPN,25:30,0-127,,0,127,hardware_verification_required,community_mapping,262,summit_parameters
+amp_envelope_hold,Additional Summit controls,Amp hold,NRPN,0:57,0-127,,0,127,hardware_verification_required,community_mapping,263,summit_parameters
+amp_envelope_repeats,Additional Summit controls,Amp repeats,NRPN,0:58,0-127,,0,127,hardware_verification_required,community_mapping,264,summit_parameters
+mod_envelope_1_delay,Additional Summit controls,Mod 1 delay,NRPN,25:31,0-127,,0,127,hardware_verification_required,community_mapping,265,summit_parameters
+mod_envelope_1_hold,Additional Summit controls,Mod 1 hold,NRPN,0:62,0-127,,0,127,hardware_verification_required,community_mapping,266,summit_parameters
+mod_envelope_1_repeats,Additional Summit controls,Mod 1 repeats,NRPN,0:63,0-127,,0,127,hardware_verification_required,community_mapping,267,summit_parameters
+mod_envelope_2_delay,Additional Summit controls,Mod 2 delay,NRPN,25:32,0-127,,0,127,hardware_verification_required,community_mapping,268,summit_parameters
+mod_envelope_2_hold,Additional Summit controls,Mod 2 hold,NRPN,0:66,0-127,,0,127,hardware_verification_required,community_mapping,269,summit_parameters
+mod_envelope_2_repeats,Additional Summit controls,Mod 2 repeats,NRPN,0:67,0-127,,0,127,hardware_verification_required,community_mapping,270,summit_parameters
+osc_common_noise_hpf,Additional Summit controls,Noise HPF,NRPN,0:12,0-127,,0,127,hardware_verification_required,community_mapping,271,summit_parameters
+osc_common_key_sync,Additional Summit controls,Osc key sync,NRPN,0:13,0-1,,0,1,hardware_verification_required,community_mapping,272,summit_parameters
+filter_dual_shape,Additional Summit controls,Dual filter type,NRPN,25:9,0-8,,0,8,hardware_verification_required,community_mapping,273,summit_parameters
+filter_separation,Additional Summit controls,Filter separation,NRPN,25:10,0-127,,0,127,hardware_verification_required,community_mapping,274,summit_parameters
+voice_audio_input,Additional Summit controls,Audio input,NRPN,25:11,0-2,,0,2,hardware_verification_required,community_mapping,275,summit_parameters
+lfo_3_sync_rate,Additional Summit controls,LFO 3 sync rate,NRPN,25:2,0-34,,0,34,hardware_verification_required,community_mapping,276,summit_parameters
+lfo_4_sync_rate,Additional Summit controls,LFO 4 sync rate,NRPN,25:5,0-34,,0,34,hardware_verification_required,community_mapping,277,summit_parameters

@@ -49,7 +49,15 @@ for i, row in enumerate(rows):
     low, high = int(row['raw_min'] or -1), int(row['raw_max'] or -1)
     # The chart specifies 0..2 for Filter Shape. Dual (3) stays read-only.
     chart_shape = key == 'filter_shape' and (kind, a, b, low, high) == ('nrpn', 0, 46, 0, 2)
-    if spec and not ((row['verification'] == 'officially_documented' or chart_shape)
+    # The appendix gives the address but leaves the range blank. Only the three
+    # Summit algorithm codes cross-checked in docs/TRANSFER_RESEARCH.md are eligible.
+    chorus = key == 'chorus_type' and (kind, a, b, low, high) == ('nrpn', 0, 111, -1, -1)
+    if chorus:
+        low, high = 0, 2
+    supplement = (row['source'] in ('summit_parameters', 'summit_hapax')
+                  and row['verification'] == 'hardware_verification_required'
+                  and row['caveat'] == 'community_mapping' and kind == 'nrpn' and key in snapshots)
+    if spec and not ((row['verification'] == 'officially_documented' or chart_shape or chorus or supplement)
                      and 0 <= low <= high <= 127
                      and ((kind == 'cc' and len(numbers) == 1)
                           or (kind == 'nrpn' and len(numbers) == 2))):
@@ -76,7 +84,7 @@ for row in local:
     values = [json.dumps(s, ensure_ascii=False) for s in strings]
     values += ['Kind::none', 'Control::knob', '-1', '-1', str(low), str(high), str(bias)]
     bindings.append('    Parameter{' + ', '.join(values) + '}')
-controls = [k for k in editors if editors[k]["type"] != "panel"] + [r['id'] for r in local]
+controls = [k for k in editors if editors[k]["type"] not in ("panel", "menu")] + [r['id'] for r in local]
 slots = ', '.join(str(indices[k]) for k in editors)
 all_slots = ', '.join(str(indices[k]) for k in controls)
 header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'

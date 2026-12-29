@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0 · Panel and menu control
+
+- Add two-way FM source, envelope Loop, LFO 3 and 4 selection, waveform and sync. Mark 27 additional Summit mappings for physical verification.
+- Edit 90 additional sound parameters from the panel and Menus. Follow incoming parameters on the display. Use the row buttons for patch selection and the octave choices for direct selection.
+- Request Single or Multi on firmware 2.2 or later after confirmation. Add Layer, Split and Dual routing for app notes and track releases on both channels.
+- Show reference lamps during Compare. Export the exact received current patch from Save. Keep memory writes and initialisation on the instrument.
+- Check all 66 panel button targets and extend the virtual MIDI round trip. See [button coverage](reports/buttons.csv) for the remaining limits.
+
+## 0.7.0 · Two-way panel switches
+
+- Add Connect USB and a visible parameter output switch. Enable edits by default for a connected Summit pair. Keep the user's edit setting across patch changes while discarding work for the previous sound.
+- Make printed switch choices and lamps clickable. Show larger choices for mapped switches below the panel. Follow received MIDI settings, report channel mismatches and handle consecutive Glide presses.
+- Add Chorus Type to the 69 MIDI mappings with a provisional range. Preserve newer input and unsent edits on current patch reads. Clarify which previews and display operations stay local.
+- Check panel clicks, patch changes and inbound and outbound switch bytes using native desktop tests and isolated virtual MIDI ports. Physical Summit and native Windows checks remain pending.
+
 ## 0.6.0 · Shapes and performance controls
 
 - Add a Shapes view with the instrument above a draggable filter graph, all three envelopes and all four LFOs. Display normalized positions for compatible incoming cutoff and rate pairs.

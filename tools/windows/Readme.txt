@@ -1,12 +1,16 @@
-Summit Studio 0.6.0 | Windows 11 x64 development preview
+Summit Studio 0.8.0 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
 
 The initial Simulator session opens no MIDI ports. Try a cyan-marked knob,
-Panel only, and Escape. For a real instrument, select Settings > USB MIDI.
-Turn off Auto-read before connecting for passive monitoring. See HARDWARE_TESTING.md before
-sending anything. 68 mappings support MIDI. Purple knobs and patch labels are
+Panel only, and Escape. Set Local On and CC/NRPN Rec+Tran on the Summit.
+Match the mode and channels in Settings, click Connect USB and check both
+ports. USB edits start enabled for a named Summit pair and stay enabled
+through patch changes. Click USB edits on to stop parameter output.
+For passive monitoring clear Enable edits on Summit USB and Auto-read
+before connecting. Avoid performance gestures and patch changes.
+See HARDWARE_TESTING.md. 170 mappings support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
@@ -22,7 +26,12 @@ Master Volume is hardware only. If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
-supported button to edit with parameter output enabled. Mod Map shows routes for the selected part.
+switch to cycle, or select the printed choice or its lamp directly.
+Select a row and use Value -/+ to edit, or Page to browse. Mod Map shows
+routes for the selected part. FM Source, Loop and the global LFO controls
+need a hardware check. Save your work before switching Single or Multi.
+Mode changes require Summit firmware 2.2 or later. Layer, Split and Dual
+route the app keys only. Save can export the last received .syx file.
 Click or drag on the keys for a simulator tone. In USB mode the keys play
 the selected MIDI output even with parameter output off. Monitor the
 Summit for patch audio. Physical notes light the keys. Settings includes

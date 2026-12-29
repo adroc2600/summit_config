@@ -110,7 +110,7 @@ public:
         select();
         if (e.mods.isPopupMenu()) { restore(); return; }
         start = suggested();
-        if (active && p.control == Control::toggle && e.getNumberOfClicks() == 1) change(1 - start);
+        if (active && p.control == Control::toggle) change(1 - start);
     }
     void mouseDrag(const MouseEvent& e) override {
         if (!active || !selected || p.control == Control::toggle || e.mods.isPopupMenu()) return;
@@ -186,8 +186,9 @@ private:
         auto track = r.withSizeKeepingCentre(64, 30).toFloat();
         g.setColour(background);
         g.fillRoundedRectangle(track, 15);
-        g.setColour(s.value() ? color : edge);
-        if (s.value()) g.fillEllipse(track.getX() + (*s.value() ? 37.f : 3.f), track.getY()+3.f, 24.f, 24.f);
+        const auto value=s.pending ? s.pending : s.value();
+        g.setColour(s.pending ? orange : color);
+        if (value) g.fillEllipse(track.getX() + (*value ? 37.f : 3.f), track.getY()+3.f, 24.f, 24.f);
         else label(g, r, str("—"), 16, soft, false, Justification::centred);
     }
     void drawKnob(Graphics& g, Rect r) {

@@ -47,13 +47,17 @@ public:
     void closeDisplay();
     void openMenu(String,int page=0);
     bool showingMenu() const {return oled.active() || inspected;}
+    bool saving() const { return oled.name()=="Save"; }
+    int inspectedSwitch() const;
+    bool patchSelection() const { return oled.patchSelection(); }
+    std::array<String,7> switchLabels() const;
     const Screen& lines() const {return display;}
     std::function<void(int,int)> onKey;
     std::function<void(int,int)> onEdit;
-    std::function<void(LocalPanel)> onLocal;
+    const MenuField* selectedField() const {return oled.selectedField();}
     std::function<void(Gesture,int)> onGesture;
     std::function<void(bool)> onCompare;
-    std::function<void(bool,int)> onSimMode;
+    std::function<void(int)> onLayout, onSplit;
     std::function<void(int)> onStep;
     void releaseControls();
     void cancelHold();
@@ -62,9 +66,12 @@ public:
     std::function<void()> onName;
     std::function<void(String)> onMenu;
     std::function<void()> onLfo;
+    std::function<void(bool)> onMode;
     std::function<void(int)> onPatch;
     void mouseDoubleClick(const MouseEvent&) override;
     Rect itemBounds(const PanelItem&) const;
+    const PanelItem* buttonAt(Point<int> point) const {return itemAt(point);}
+    Rect optionBounds(const PanelItem&,int raw) const;
     Rect controlBounds(int id) const;
     void drawEditor(Graphics&, const Component&, int, const State&, bool focused);
     std::function<void(String)> onInfo;
@@ -79,7 +86,7 @@ private:
     const PanelItem* inspected=nullptr;
     PanelReadings lights;
     Session::Keys keys{};
-    unsigned context=0;
+    unsigned context=0, inputRevision=0;
     int held=-1;
     bool keyGesture=false, latch=false, comparing=false;
     const PanelItem* dragging=nullptr;
@@ -88,7 +95,7 @@ private:
     void stepPage(int delta);
     void dragController(const MouseEvent&);
     int parameterId(const PanelItem&) const;
-    LocalPanel localChoice(const PanelItem&) const;
+    int dragStep=0,dragField=-1;
     int keyAt(Point<int>) const;
     void dragKey(const MouseEvent&);
     String setting(const PanelItem&) const;
@@ -97,7 +104,7 @@ private:
     bool simulated = false, draggingValue = false;
     String encoderValue;
     Colour encoderColour;
-    const PanelItem* itemAt(Point<int>) const;
+    const PanelItem* itemAt(Point<int>,int* value=nullptr) const;
     String describe(const PanelItem&) const;
 };
 } // namespace hardware

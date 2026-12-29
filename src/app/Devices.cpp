@@ -135,8 +135,8 @@ void Devices::updateConnections() {
 }
 
 void Devices::close() {
-    if (playing) sendNote({playing->channel,playing->number,0});
-    playing.reset();
+    for (auto& note:playing) if (note) sendNote({note->channel,note->number,0});
+    playing={};
     for (auto& item:gestures) if (item) {
         perform({item->kind,item->channel,item->neutral()});
         item.reset();
@@ -190,13 +190,14 @@ bool Devices::perform(Performance event) {
 
 bool Devices::sendNote(Note note) {
     if (!output || !note.valid()) return false;
+    auto& active=playing[note.channel-1];
     if (note.velocity) {
-        if (!input || portsChanged || queue->dropped.load() || playing) return false;
-        playing=note;
+        if (!input || portsChanged || queue->dropped.load() || active) return false;
+        active=note;
     } else {
         // Always allow cleanup of the exact key we started on this output.
-        if (!playing || note.channel!=playing->channel || note.number!=playing->number) return false;
-        playing.reset();
+        if (!active || note.number!=active->number) return false;
+        active.reset();
     }
     const auto bytes=note.bytes();
     output->sendMessageNow(juce::MidiMessage(bytes.data(),int(bytes.size()),0.0));

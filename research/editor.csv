@@ -53,6 +53,7 @@ lfo_2_range,LFO 2 range,panel,0,guide,LFO 2 range on the selected Summit part.
 lfo_1_wave,LFO 1 wave,panel,0,guide,LFO 1 wave on the selected Summit part.
 lfo_2_wave,LFO 2 wave,panel,0,guide,LFO 2 wave on the selected Summit part.
 effects_master_bypass,Effects bypass,panel,0,guide,Effects bypass on the selected Summit part.
+chorus_type,Chorus type,panel,0,guide,Chorus algorithm on the selected Summit part. Verify codes against your instrument.
 delay_sync,Delay sync,panel,0,guide,Delay sync on the selected Summit part.
 reverb_type,Reverb size,panel,0,guide,Reverb size on the selected Summit part.
 arp_clock_on,Arp on,panel,0,guide,Arp on on the selected Summit part.
@@ -67,3 +68,104 @@ mod_envelope_2_attack,Mod 2 attack,panel,0,guide,Mod 2 attack on the selected Su
 mod_envelope_2_decay,Mod 2 decay,panel,0,guide,Mod 2 decay on the selected Summit part.
 mod_envelope_2_sustain,Mod 2 sustain,panel,0,guide,Mod 2 sustain on the selected Summit part.
 mod_envelope_2_release,Mod 2 release,panel,0,guide,Mod 2 release on the selected Summit part.
+fm_osc3_1_source,FM 3 to 1 source,panel,0,guide,Summit switch. Verify on your firmware.
+fm_osc1_2_source,FM 1 to 2 source,panel,0,guide,Summit switch. Verify on your firmware.
+fm_osc2_3_source,FM 2 to 3 source,panel,0,guide,Summit switch. Verify on your firmware.
+amp_envelope_loop,Amp loop,panel,0,guide,Summit switch. Verify on your firmware.
+mod_envelope_1_loop,Mod 1 loop,panel,0,guide,Summit switch. Verify on your firmware.
+mod_envelope_2_loop,Mod 2 loop,panel,0,guide,Summit switch. Verify on your firmware.
+lfo_3_4_select,Global LFO selection,panel,0,guide,Summit switch. Verify on your firmware.
+lfo_3_wave,LFO 3 waveform,panel,0,guide,Summit switch. Verify on your firmware.
+lfo_4_wave,LFO 4 waveform,panel,0,guide,Summit switch. Verify on your firmware.
+lfo_3_sync,LFO 3 sync,panel,0,guide,Summit switch. Verify on your firmware.
+lfo_4_sync,LFO 4 sync,panel,0,guide,Summit switch. Verify on your firmware.
+voice_unison,Voice Unison,menu,0,guide,Adjust the selected menu row.
+voice_unison_detune,Voice Unison Detune,menu,0,guide,Adjust the selected menu row.
+voice_spread,Voice Spread,menu,0,guide,Adjust the selected menu row.
+pan_type,Pan Type,menu,0,guide,Adjust the selected menu row.
+voice_pre_glide,Voice Pre-Glide,menu,64,guide,Adjust the selected menu row.
+mixer_patch_level,Mixer Patch Level,menu,0,guide,Adjust the selected menu row.
+filter_post_drive,Filter Post Drive,menu,0,guide,Adjust the selected menu row.
+filter_divergence,Filter Divergence,menu,0,guide,Adjust the selected menu row.
+voice_audio_input,Audio input,menu,0,guide,Adjust the selected menu row.
+filter_dual_shape,Dual filter type,menu,0,guide,Adjust the selected menu row.
+filter_separation,Filter separation,menu,64,guide,Adjust the selected menu row.
+osc_common_diverge,Osc Common Diverge,menu,0,guide,Adjust the selected menu row.
+osc_common_drift,Osc Common Drift,menu,0,guide,Adjust the selected menu row.
+select_tuning_table,Select Tuning Table,menu,0,2.1,Adjust the selected menu row.
+osc_common_key_sync,Osc key sync,menu,0,guide,Adjust the selected menu row.
+osc_common_noise_lpf,Osc Common Noise LPF,menu,0,guide,Adjust the selected menu row.
+osc_common_noise_hpf,Noise HPF,menu,0,guide,Adjust the selected menu row.
+oscillator_1_wave_more,Oscillator 1 Wave More,menu,0,guide,Adjust the selected menu row.
+oscillator_1_fixed_note,Oscillator 1 Fixed Note,menu,0,guide,Adjust the selected menu row.
+oscillator_1_bend_range,Oscillator 1 Bend Range,menu,64,guide,Adjust the selected menu row.
+oscillator_1_vsync,Oscillator 1 Vsync,menu,0,guide,Adjust the selected menu row.
+oscillator_1_saw_density,Oscillator 1 Saw Density,menu,0,guide,Adjust the selected menu row.
+oscillator_1_saw_density_detune,Oscillator 1 Saw Density Detune,menu,0,guide,Adjust the selected menu row.
+oscillator_2_wave_more,Oscillator 2 Wave More,menu,0,guide,Adjust the selected menu row.
+oscillator_2_fixed_note,Oscillator 2 Fixed Note,menu,0,guide,Adjust the selected menu row.
+oscillator_2_bend_range,Oscillator 2 Bend Range,menu,64,guide,Adjust the selected menu row.
+oscillator_2_vsync,Oscillator 2 Vsync,menu,0,guide,Adjust the selected menu row.
+oscillator_2_saw_density,Oscillator 2 Saw Density,menu,0,guide,Adjust the selected menu row.
+oscillator_2_saw_density_detune,Oscillator 2 Saw Density Detune,menu,0,guide,Adjust the selected menu row.
+oscillator_3_wave_more,Oscillator 3 Wave More,menu,0,guide,Adjust the selected menu row.
+oscillator_3_fixed_note,Oscillator 3 Fixed Note,menu,0,guide,Adjust the selected menu row.
+oscillator_3_bend_range,Oscillator 3 Bend Range,menu,64,guide,Adjust the selected menu row.
+oscillator_3_vsync,Oscillator 3 Vsync,menu,0,guide,Adjust the selected menu row.
+oscillator_3_saw_density,Oscillator 3 Saw Density,menu,0,guide,Adjust the selected menu row.
+oscillator_3_saw_density_detune,Oscillator 3 Saw Density Detune,menu,0,guide,Adjust the selected menu row.
+amp_envelope_velocity,Amp Envelope Velocity,menu,64,guide,Adjust the selected menu row.
+amp_envelope_trigger,Amp Envelope Trigger,menu,0,guide,Adjust the selected menu row.
+amp_envelope_delay,Amp delay,menu,0,guide,Adjust the selected menu row.
+amp_envelope_hold,Amp hold,menu,0,guide,Adjust the selected menu row.
+amp_envelope_repeats,Amp repeats,menu,0,guide,Adjust the selected menu row.
+mod_envelope_1_velocity,Mod Envelope 1 Velocity,menu,64,guide,Adjust the selected menu row.
+mod_envelope_1_trigger,Mod Envelope 1 Trigger,menu,0,guide,Adjust the selected menu row.
+mod_envelope_1_delay,Mod 1 delay,menu,0,guide,Adjust the selected menu row.
+mod_envelope_1_hold,Mod 1 hold,menu,0,guide,Adjust the selected menu row.
+mod_envelope_1_repeats,Mod 1 repeats,menu,0,guide,Adjust the selected menu row.
+mod_envelope_2_velocity,Mod Envelope 2 Velocity,menu,64,guide,Adjust the selected menu row.
+mod_envelope_2_trigger,Mod Envelope 2 Trigger,menu,0,guide,Adjust the selected menu row.
+mod_envelope_2_delay,Mod 2 delay,menu,0,guide,Adjust the selected menu row.
+mod_envelope_2_hold,Mod 2 hold,menu,0,guide,Adjust the selected menu row.
+mod_envelope_2_repeats,Mod 2 repeats,menu,0,guide,Adjust the selected menu row.
+lfo_1_phase,LFO 1 Phase,menu,0,guide,Adjust the selected menu row.
+lfo_1_slew,LFO 1 Slew,menu,0,guide,Adjust the selected menu row.
+lfo_1_fade_in_out,LFO 1 Fade In/Out,menu,0,guide,Adjust the selected menu row.
+lfo_1_common,LFO 1 Common,menu,0,guide,Adjust the selected menu row.
+animate_1_att,Animate 1 Att,menu,0,guide,Adjust the selected menu row.
+animate_1_rel,Animate 1 Rel,menu,0,guide,Adjust the selected menu row.
+lfo_2_phase,LFO 2 Phase,menu,0,guide,Adjust the selected menu row.
+lfo_2_slew,LFO 2 Slew,menu,0,guide,Adjust the selected menu row.
+lfo_2_fade_in_out,LFO 2 Fade In/Out,menu,0,guide,Adjust the selected menu row.
+lfo_2_common,LFO 2 Common,menu,0,guide,Adjust the selected menu row.
+animate_2_att,Animate 2 Att,menu,0,guide,Adjust the selected menu row.
+animate_2_rel,Animate 2 Rel,menu,0,guide,Adjust the selected menu row.
+lfo_3_sync_rate,LFO 3 sync rate,menu,0,guide,Adjust the selected menu row.
+lfo_3_phase,LFO 3 Phase,menu,0,guide,Adjust the selected menu row.
+lfo_3_slew,LFO 3 Slew,menu,0,guide,Adjust the selected menu row.
+lfo_3_fade_time,LFO 3 Fade Time,menu,0,guide,Adjust the selected menu row.
+lfo_4_sync_rate,LFO 4 sync rate,menu,0,guide,Adjust the selected menu row.
+lfo_4_phase,LFO 4 Phase,menu,0,guide,Adjust the selected menu row.
+lfo_4_slew,LFO 4 Slew,menu,0,guide,Adjust the selected menu row.
+lfo_4_fade_time,LFO 4 Fade Time,menu,0,guide,Adjust the selected menu row.
+arp_clock_swing,Arp/Clock Swing,menu,0,guide,Adjust the selected menu row.
+arp_clock_sync_rate,Arp/Clock Sync Rate,menu,0,guide,Adjust the selected menu row.
+arp_clock_key_sync,Arp/Clock Key Sync,menu,0,guide,Adjust the selected menu row.
+mixer_wet_level,Mixer Wet Level,menu,0,guide,Adjust the selected menu row.
+mixer_dry_level,Mixer Dry Level,menu,0,guide,Adjust the selected menu row.
+chorus_mod_depth,Chorus Mod Depth,menu,0,guide,Adjust the selected menu row.
+chorus_feedback,Chorus Feedback,menu,64,guide,Adjust the selected menu row.
+chorus_lp,Chorus LP,menu,0,guide,Adjust the selected menu row.
+chorus_hp,Chorus HP,menu,0,guide,Adjust the selected menu row.
+delay_lp_damp,Delay LP Damp,menu,0,guide,Adjust the selected menu row.
+delay_hp_damp,Delay HP Damp,menu,0,guide,Adjust the selected menu row.
+delay_slew_rate,Delay Slew Rate,menu,0,guide,Adjust the selected menu row.
+delay_width,Delay Width,menu,0,guide,Adjust the selected menu row.
+reverb_damping_lp,Reverb Damping LP,menu,0,guide,Adjust the selected menu row.
+reverb_damping_hp,Reverb Damping HP,menu,0,guide,Adjust the selected menu row.
+reverb_size,Reverb Size,menu,0,guide,Adjust the selected menu row.
+reverb_mod,Reverb Mod,menu,0,guide,Adjust the selected menu row.
+reverb_mod_rate,Reverb Mod Rate,menu,0,guide,Adjust the selected menu row.
+reverb_low_pass,Reverb Low Pass,menu,0,guide,Adjust the selected menu row.
+reverb_high_pass,Reverb High Pass,menu,0,guide,Adjust the selected menu row.

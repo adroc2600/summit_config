@@ -30,6 +30,9 @@ struct Note {
     }
 };
 
+// Firmware 2.2 mode selection uses a different channel depending on direction.
+std::array<CC,3> modeMessages(int channel,bool multi);
+
 struct PatchSlot {
     int bank, number; // A-D = 1-4, program = 0-127
     bool valid() const { return bank >= 1 && bank <= 4 && number >= 0 && number <= 127; }
@@ -39,7 +42,7 @@ struct PatchSlot {
 };
 
 enum class Kind { none, cc, pair, nrpn };
-enum class Control { none, knob, fader, toggle, panel };
+enum class Control { none, knob, fader, toggle, panel, menu };
 
 struct Parameter {
     std::string_view id, section, name, range, publishedDefault, verification, source, caveat;
@@ -61,7 +64,7 @@ bool writable(int index);
 std::vector<CC> encode(int index, int channel, int raw);
 std::string hex(std::span<const Byte> bytes);
 
-enum class Event { invalid, other, note, pitch, modulation, cc, selector, nrpn, pair, bank, program, sysex, reset };
+enum class Event { invalid, other, note, pitch, modulation, cc, selector, nrpn, mode, pair, bank, program, sysex, reset };
 
 struct Decoded {
     Event type = Event::invalid;

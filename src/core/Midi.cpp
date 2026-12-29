@@ -75,6 +75,14 @@ CC Performance::bytes() const {
     return messages.size()==1 ? messages.front() : CC{};
 }
 
+static constexpr Byte modeMsb=62, modeLsb=0;
+
+std::array<CC,3> modeMessages(int channel,bool multi) {
+    if (channel<1 || channel>16) return {};
+    const Byte status=Byte(0xb0+channel-1);
+    return {CC{status,99,modeMsb},CC{status,98,modeLsb},CC{status,6,Byte(multi)}};
+}
+
 void Decoder::clear() { channels = {}; }
 
 Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
@@ -152,6 +160,8 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
     if (cc == 6) {
         if (nr.high < 0 || nr.low < 0) return {Event::other, ch, -1, value, description + " / no full NRPN"};
         nr.time = now;
+        if (nr.high==modeMsb && nr.low==modeLsb && value<=1)
+            return {Event::mode,ch,-1,value,value ? "Summit Multi mode" : "Summit Single mode"};
         std::string label = "NRPN " + to_string(nr.high) + ":" + to_string(nr.low) + " = " + to_string(value);
         for (int i = 0; i < int(registry.size()); ++i) {
             const auto& p = registry[i];

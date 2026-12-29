@@ -13,7 +13,7 @@ function(check_count sequence expected)
     endif()
 endfunction()
 
-check_count(rows 250)
+check_count(rows 277)
 set(ordinal 0)
 foreach(row IN LISTS rows)
     math(EXPR ordinal "${ordinal} + 1")
@@ -36,7 +36,9 @@ foreach(row IN LISTS rows)
     endif()
     list(APPEND ids "${id}")
     if((ordinal LESS 248 AND NOT source STREQUAL "appendix") OR
-       (ordinal GREATER 247 AND NOT source STREQUAL "addendum_2_1_p15"))
+       (ordinal GREATER 247 AND ordinal LESS 251 AND NOT source STREQUAL "addendum_2_1_p15") OR
+       (ordinal GREATER 250 AND (NOT source MATCHES "^summit_(parameters|hapax)$" OR
+        NOT flags STREQUAL "community_mapping" OR NOT status STREQUAL "hardware_verification_required")))
         message(FATAL_ERROR "${id}: unexpected source")
     endif()
     if(NOT status MATCHES "^(officially_documented|hardware_verification_required|unsupported_or_unavailable)$")
@@ -90,7 +92,7 @@ endforeach()
 check_count(cc_ids 56)
 check_count(pair_ids 18)
 check_count(addresses 92)
-check_count(nrpns 115)
+check_count(nrpns 142)
 check_count(missing 60)
 
 file(READ "${CMAKE_CURRENT_LIST_DIR}/matrix.json" matrix)

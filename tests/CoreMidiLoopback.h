@@ -12,8 +12,8 @@ namespace summit {
 class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallback {
     const juce::String tag = "SSCheck" + juce::Uuid().toString().substring(0,10);
     std::atomic<bool> arrived{false};
-    std::atomic<int> patchBytes{0}, noteStage{0}, performanceStage{0};
-    bool switching = false, sentFixture = false;
+    std::atomic<int> panelStage{0}, patchBytes{0}, noteStage{0}, performanceStage{0};
+    bool switching = false, sentFixture = false, panelQueued=false, returned=false;
     std::unique_ptr<juce::MidiInput> receiver;
     std::unique_ptr<juce::MidiOutput> sender;
     Devices devices;
@@ -39,6 +39,31 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             if (stage<0 || stage>=2 || msg.getRawDataSize()!=3 ||
                 !std::equal(msg.getRawData(),msg.getRawData()+3,notes[stage])) noteStage=-1;
             else noteStage=stage+1;
+            return;
+        }
+        if (msg.isController() && msg.getControllerNumber()!=0 && msg.getControllerNumber()!=32) {
+            static constexpr Byte buttons[][3]{
+                {0xb0,99,0},{0xb0,98,14},{0xb0,6,2}, {0xb0,3,65},
+                {0xb0,99,0},{0xb0,98,16},{0xb0,6,1},
+                {0xb0,99,0},{0xb0,98,69},{0xb0,6,3},
+                {0xb0,99,0},{0xb0,98,111},{0xb0,6,2},
+                {0xb0,99,25},{0xb0,98,12},{0xb0,6,2},
+                {0xb0,99,25},{0xb0,98,16},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,20},{0xb0,6,2},
+                {0xb0,99,25},{0xb0,98,27},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,28},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,29},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,24},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,0},{0xb0,6,2},
+                {0xb0,99,25},{0xb0,98,3},{0xb0,6,3},
+                {0xb0,99,25},{0xb0,98,25},{0xb0,6,1},
+                {0xb0,99,25},{0xb0,98,26},{0xb0,6,1},
+                {0xb0,99,0},{0xb0,98,9},{0xb0,6,82}
+            };
+            const int i=panelStage.load();
+            if (i<0 || i>=int(std::size(buttons)) || msg.getRawDataSize()!=3 ||
+                !std::equal(msg.getRawData(),msg.getRawData()+3,buttons[i])) panelStage=-1;
+            else panelStage=i+1;
             return;
         }
         const int count=patchBytes.load();
@@ -96,6 +121,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         }
         using namespace std::chrono;
         const auto now=duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+        if (panelStage<0) return finish(false,"Unexpected panel output or inbound echo");
         if (noteStage<0) return finish(false,"Wrong note bytes or input echoed");
         if (performanceStage<0) return finish(false,"Wrong performance bytes or input echoed");
         const auto wheels=session.indicators(Part::single).wheels;
@@ -140,13 +166,55 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
                 session.get(Part::single,attack).value()!=61)
                 return finish(false,"Invalid Single readback");
+            if (!panelQueued) {
+                for (auto [key,raw]:{std::pair{"oscillator_1_wave",2},{"oscillator_1_range",65},
+                                     {"oscillator_1_shape_source",1},{"lfo_1_wave",3},{"chorus_type",2},
+                                     {"fm_osc3_1_source",2},{"fm_osc1_2_source",1},{"fm_osc2_3_source",2},
+                                     {"amp_envelope_loop",1},{"mod_envelope_1_loop",1},{"mod_envelope_2_loop",1},
+                                     {"lfo_3_4_select",1},{"lfo_3_wave",2},{"lfo_4_wave",3},
+                                     {"lfo_3_sync",1},{"lfo_4_sync",1},{"osc_common_diverge",82}})
+                    if (!session.edit(Part::single,findParameter(key),raw,now))
+                        return finish(false,"Panel edits blocked after patch change");
+                panelQueued=true;
+                return;
+            }
+            if (panelStage!=49) return;
+            if (!returned) {
+                // The virtual instrument picks *different* settings. Check that input
+                // supersedes the unconfirmed edit, with no feedback to the port.
+                for (auto cc:{CC{0xb0,99,0},{0xb0,98,14},{0xb0,6,3},{0xb0,3,64},
+                              {0xb0,99,0},{0xb0,98,16},{0xb0,6,2},
+                              {0xb0,99,0},{0xb0,98,69},{0xb0,6,1},
+                              {0xb0,99,0},{0xb0,98,111},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,12},{0xb0,6,1},
+                              {0xb0,99,25},{0xb0,98,16},{0xb0,6,2},
+                              {0xb0,99,25},{0xb0,98,20},{0xb0,6,1},
+                              {0xb0,99,25},{0xb0,98,27},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,28},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,29},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,24},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,0},{0xb0,6,3},
+                              {0xb0,99,25},{0xb0,98,3},{0xb0,6,2},
+                              {0xb0,99,25},{0xb0,98,25},{0xb0,6,0},
+                              {0xb0,99,25},{0xb0,98,26},{0xb0,6,0},
+                              {0xb0,99,0},{0xb0,98,9},{0xb0,6,53}})
+                    sender->sendMessageNow(juce::MidiMessage(cc.data(),int(cc.size())));
+                returned=true;
+                return;
+            }
+            const auto panel=session.indicators(Part::single);
+            if (panel.pending || panel.wave[0]!=3 || panel.range[0]!=64 || panel.shapeSource[0]!=2 ||
+                panel.lfoType[0]!=1 || panel.chorus!=0 || panel.fmSource!=std::array{1,2,1} ||
+                panel.loop!=std::array{0,0,0} || session.showingLfo4(Part::single) ||
+                panel.lfoType[2]!=3 || panel.lfoType[3]!=2 || panel.lfoSync[2] || panel.lfoSync[3] ||
+                session.get(Part::single,findParameter("osc_common_diverge")).live!=53) return;
             session.configure({true,1,2,3},false,true,true,now);
             sentFixture=false;
             session.enableAutoRead(true,now);
         } else {
             finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
                    session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, parameters, C017 and both current patch requests and responses");
+                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, C017, panel switches in both directions and both current patch requests and responses");
         }
     }
 public:

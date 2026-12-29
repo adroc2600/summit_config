@@ -23,14 +23,24 @@ panel = load("research/panel.csv")
 menus = load("research/menus.csv")
 editors = load("research/editor.csv")
 ids = {r['id'] for r in editors}
-standalone = {r['id'] for r in editors if r['type'] != 'panel'}
-check(len(ids)==len(editors) and len(ids-standalone)==35, "Panel editor coverage changed")
+standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu')}
+switches = {r["id"] for r in editors if r["type"] == "panel"}
+menu_ids = {r["id"] for r in editors if r["type"] == "menu"}
+check(len(ids)==len(editors) and len(switches)==47 and len(menu_ids)==90, "Editor coverage changed")
+check(menu_ids <= {r["id"] for r in load("research/menu_links.csv")}, "Menu editor has no display row")
 local = {r['id'] for r in load('research/local_controls.csv')}
 check(not ids.intersection(local), "Local and MIDI controls must be disjoint")
 for item in panel:
     if item['kind'] in ('knob', 'volume'):
         check(item['implemented_id'] in ids | local, item['control'])
     check((item['remote_access'] == 'local_only') == (item['implemented_id'] in local), item['control'])
+buttons = load("reports/buttons.csv")
+panel_buttons = {(r["section"],r["control"]) for r in panel if r["kind"]=="button"}
+check(len(buttons)==len(panel_buttons)==66 and
+      {(r["section"],r["button"]) for r in buttons}==panel_buttons, "Button reference is incomplete")
+button_ids = {key for r in buttons for key in r["parameter_ids"].split()}
+stages = {f"mod_envelope_{i}_{name}" for i in (1,2) for name in ("attack","decay","sustain","release")}
+check(button_ids == (switches-stages) | {"glide_on"}, "Button parameter list does not match the editors")
 links = [r['implemented_id'] for r in panel if r['implemented_id']]
 check(len(panel) == 131 and len(menus) == 314, "Inventory count changed")
 check({int(r["guide_item"]) for r in panel if r["guide_item"]} == set(range(1, 85)),

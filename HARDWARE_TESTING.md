@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.6.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.8.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## Shapes and performance acceptance
 
@@ -9,10 +9,27 @@
 3. Select an expendable patch with a known nonzero Animate route. Test short presses and latch/release on each pad. Capture CC 114 and 115 with values 1 and 0, checking the audible result independently. Confirm a pad has no lingering effect after the app loses focus.
 4. Check pitch extremes, centre return, modulation retention and reset. Repeat on each part and ensure neutral values go to the original channel. Check no incoming performance events are echoed. Avoid the wheels, keyboard and Animate pads when passive monitoring is required.
 
+## Check all 66 buttons
+
+Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware, mode, channel, direction and the actual MIDI bytes for each control. Leave an unobserved direction unknown. In particular, a requested value and a confirmed change are different observations.
+
+1. Check FM Source in all three oscillator pairs. Check Amp Loop, then Mod 1 and Mod 2 Loop independently. Switch global LFOs and verify both Type and Sync on each. Change the clock division and ensure the Sync switch does not change with it. Test the 27 supplementary mappings with a backed-up patch.
+2. Test Row 2 and Row 3 on the patch display. Confirm that changing a number and bank uses the normal patch confirmation. Verify both octave directions and Compare press and release.
+3. Open Osc, select Diverge and check both Value directions, the encoder and the Menus view. Change Diverge on the Summit and check the app row. Repeat using the menu entries in [the editor list](research/editor.csv). Confirm uneditable rows never send a parameter.
+4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Record what the instrument sends when changing modes itself.
+5. In Multi check Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
+6. Open Save on a received sound and export the frame. Compare it byte for byte with the received data. Repeat after a fresh read. Confirm Initialise only shows instructions. No patch write should appear.
+
+## Two-way switch checks
+
+1. After the passive checks, verify the selected Summit ports and make sure **USB edits on** is visible. Use a backed-up test sound. Test the button, printed choices and enlarged controls for all three oscillators, both local LFOs, filter, Voice Mode and effects. Compare the bytes to [the parameter list](PARAMETER_REFERENCE.md). Check Chorus Type codes 0, 1 and 2 separately on the installed firmware.
+2. Change each setting from the instrument. Check the incoming channel, lamp and display. No edit should echo. With **USB edits off**, reception should continue. Check that a message on the wrong channel gives a routing hint and leaves the active sound unchanged.
+3. Switch patches in both directions with edits on, then repeat with edits off. No old edits should be sent to the new patch. Verify the original output preference. Check the current sound after the instrument has settled with **Read patch**.
+
 ## Panel and keyboard checks
 
 1. After setup below, load a known Single then a Multi. Compare both parts against the panel. Record voice mode, oscillator wave, range and source, FM and filter sources, LFO types and sync, envelope selection and loops, arp, chorus, delay, reverb and bypass. Photograph discrepancies with firmware and slot.
-2. Press the app’s Osc, Env, LFO, Voice, Mod and FX Mod buttons. Compare the initial values, row alignment and page order with the hardware. Check the Mod Envelopes selector. Verify that menu browsing and clicking a route send no messages.
+2. Press the app’s Osc, Env, LFO, Voice, Mod and FX Mod buttons. Compare the initial values, row alignment and page order with the hardware. Check the Mod Envelopes selector. Verify passive browsing and route inspection do not send edits. With output on, stepping a main Mod slot can send the slot selector.
 3. Compare each route on Mod Map with its hardware slot. Include both depth signs, both sources, zero depth, a route using Animate and one FX slot. Check the assignment count separately from the Hold observation and verify a fresh read after a change.
 4. With low monitoring levels, Local On and MIDI echo disabled, press two physical keys. Confirm the sounding notes and highlights, separate releases and no outgoing notes. Check optional Computer note tone separately.
 5. Verify the output destination first. Test a white key, drag onto a black key and release. Compare the pitch and channel in MIDI Monitor, including A and B. Check tab changes and loss of focus while a note is down. Stop if a note sticks. Check computer audio with Simulator and hardware MIDI disconnected.
@@ -20,11 +37,11 @@
 ## Controlled test
 
 1. Read [the capture procedure](docs/TRANSFER_CAPTURE.md). Record OS version and architecture, app version, Summit firmware, port names, channel assignments, PatchCue, mode, Multi type and original MIDI settings. Use a test patch you can share, back up important sounds independently, lower monitoring volume and remove DAW echo routes. Do not press Save or Initialise.
-2. For passive checks clear **Auto-read patches on USB** before connecting. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable parameter output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
+2. For passive checks clear **Auto-read patches on USB** and **Enable edits on Summit USB** before connecting. Use Local On, CC/NRPN Rec+Tran and Bank/Patch Transmit. Match routing in Settings and keep **Enable parameter output** off. Check that moving Amp Attack generates CC 86 on the correct channel. Move a second control and confirm no OUT event. Verify loss of the input on unplug and disarmed reconnect before tests that require captures.
 3. In Single record Attack, Sustain, Resonance and signed Amp Env depth one at a time. Verify the active envelope source on the hardware. Record displayed and transmitted values. For Glide check both states. For FM select manual amount, verify firmware and capture the complete selector, data sequence and channel for each path.
    Repeat for the added rows in the [parameter table](PARAMETER_REFERENCE.md). Use Manual for oscillator shape and turn delay Sync off. Record the three messages for VCA gain and arp rhythm separately. Verify that CC 38 moves only oscillator 2 Mod Env 2 pitch after a prior NRPN. Confirm that purple knobs and patch labels generate no output.
 4. Use **Set reference** on observed values. Change one physically. The pointer should follow the new observation while Ref remains fixed. Check numeric difference. Keep absolute physical position marked unknown. Enable output only after confirming the destination. Move one known value a small amount in the app, observe OUT and verify the result independently on the instrument or by a before/after dump. Check **Restore selected** against that original observation. Neither an OUT row nor a matching echo proves success. Disable output.
-5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and parameter output disarms. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
+5. Record intentional patch changes, with bank/slot and displayed mode. Confirm pending edits disappear and parameter output retains its previous setting. For Multi, verify Part A and Part B separately on distinct channels. Use different initial values and confirm the other part stays unchanged during each operation. Repeat with Layer, Split and Dual. Do not select Both.
 6. Collect the raw examples below. Restore the original MIDI settings when done. Do not send any capture back to the instrument.
 
 ## Automatic current sound

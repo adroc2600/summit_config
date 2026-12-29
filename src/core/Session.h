@@ -20,7 +20,7 @@ struct Routing {
 
 struct State {
     std::optional<int> stored, reference, live, physical, pending, init, local, snapshot;
-    TimeMs lastObservation = -1, lastEdit = -1;
+    TimeMs lastObservation = -1, lastEdit = -1, lastDispatch = -1;
     bool dispatched = false;
     bool restored = false;
     std::optional<int> value() const { return local ? local : live ? live : snapshot; }
@@ -42,12 +42,11 @@ struct PerformanceState {
     int pitch=8192, modulation=0;
     bool operator==(const PerformanceState&) const = default;
 };
-enum class LocalPanel { none, chorus, fm1, fm2, fm3, wave3, wave4, sync3, sync4, ampLoop, mod1Loop, mod2Loop };
 struct PanelReadings {
     PerformanceState wheels;
     bool pending=false;
     bool assignmentsKnown=false;
-    int voice=-1, octave=-1, multiMode=-1;
+    int voice=-1, glide=-1, octave=-1, multiMode=-1, keyboardLayout=-1, splitNote=60;
     std::array<int,3> range{}, wave{}, loop{}, shapeSource{}, fmSource{};
     int modEnvelope=-1;
     std::array<int,4> lfoType{}, lfoSync{};
@@ -77,10 +76,10 @@ public:
     void releasePerformance(TimeMs, const SendPerformance&);
     void clearGesture(Gesture, TimeMs, const SendPerformance&);
     std::optional<int> displayValue(Part part, std::string_view key) const;
-    bool cycleLocal(Part,LocalPanel);
-    bool localIndicator(Part,LocalPanel) const;
-    PanelReadings indicators(Part) const;
+    PanelReadings indicators(Part,bool compare=false) const;
     Routes routes(Part) const;
+    struct PanelInput { std::optional<Part> part; int channel, id; unsigned revision; };
+    std::optional<PanelInput> lastPanelInput() const { return panelInput; }
     using ReadCurrent = std::function<bool(BufferMode)>;
     using SendProgram = std::function<bool(const ProgramChange&)>;
     using Send = std::function<bool(const CC&)>;
@@ -99,13 +98,19 @@ public:
     bool readPending() const { return readState==PatchRead::settling || readState==PatchRead::waiting; }
     bool requestCurrent(TimeMs now);
     bool requestPatch(PatchSlot, TimeMs);
+    bool switchMode(Part source,bool multi,TimeMs,const Send&);
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
     unsigned contextId = 0, backupRevision = 0;
     int importSingles(std::span<const Byte> bytes);
     bool importMulti(std::span<const Byte> bytes);
     const MultiPatch* activeMulti() const { return multi ? &*multi : nullptr; }
-    bool hasCurrent() const { return !preview && (current || multi); }
+    const Bytes* receivedPatch() const {
+        if (preview || simulated) return nullptr;
+        if (multi) return &multi->original;
+        return current ? &current->original : nullptr;
+    }
+    bool hasCurrent() const { return receivedPatch()!=nullptr; }
     bool previewing() const { return preview; }
     bool linkPreview(PatchSlot);
     const SinglePatch* activeSingle() const;
@@ -114,7 +119,8 @@ public:
     std::optional<int> menuValue(Part, const MenuField&) const;
     bool showingLfo4(Part part) const { return fourth[int(part)]; }
     void switchLfo(Part);
-    int simulatedLayout=-1;
+    // App-keyboard routing only. The Multi dump remains the source of the hardware layout.
+    int keyboardLayout=-1, splitNote=60;
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;
     unsigned discarded = 0;
@@ -136,23 +142,24 @@ public:
     void clearLog();
     std::string exportLog() const;
 private:
-    int panelField(Part,int payload,int high) const;
+    unsigned inputRevision=0;
+    std::optional<PanelInput> panelInput;
+    void syncLfo(Part);
     std::array<Keys,16> incomingNotes{};
     std::array<PerformanceState,3> wheels{};
     std::array<std::optional<Performance>,4> gestures{};
-    std::array<std::map<int,int>,3> localFields;
     void observePerformance(Part,Gesture,int value,TimeMs,bool sent);
-    std::optional<Note> playing;
+    std::array<std::optional<Note>,2> playing{};
     std::map<int,SinglePatch> singles;
     std::optional<SinglePatch> current;
     std::optional<MultiPatch> multi;
     std::optional<int> patchValue(Part, int payload, bool pair=false) const;
     bool preview = false;
-    std::array<bool,3> fourth{}, lfoChosen{};
+    std::array<bool,3> fourth{};
     std::array<State,3> otherRate{};
     void useSnapshot(TimeMs replaceBefore = -1);
     void acceptSingle(SinglePatch, TimeMs replaceBefore = -1);
-    struct Selection { PatchSlot slot; int channel; TimeMs started; TimeMs bankSent = -1; };
+    struct Selection { PatchSlot slot; int channel; TimeMs started; bool resumeEdits; TimeMs bankSent = -1; };
     std::optional<Selection> selection;
     bool allowPatches = false;
     bool autoRead = false;
@@ -172,6 +179,7 @@ private:
     std::size_t logBytes = 0;
     void record(Record);
     void invalidate();
+    void enterMode(bool multi,TimeMs);
     void applySimulation(const Intent&, bool movement, TimeMs);
 };
 } // namespace summit

@@ -51,7 +51,7 @@ private:
     std::optional<juce::MidiDeviceListConnection> notifications;
     bool portsChanged = false;
     bool selected = false;
-    std::optional<Note> playing;
+    std::array<std::optional<Note>,16> playing{};
     std::array<std::optional<Performance>,4> gestures{};
 
     void updateConnections();

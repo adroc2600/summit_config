@@ -10,6 +10,17 @@ class MenuBrowser final : public Component, private ListBoxModel {
     StringArray titles{"Voice","Osc","Env","LFO","Arp/Clock","FX","Mod","FX Mod","Single","Multi","Save","Settings"};
     String section{"Osc"}, title, origin;
     TextEditor search, detail;
+    TextButton decrement{"Value -"},increment{"Value +"};
+    const MenuField* selectedField() const {
+        const int index=fields.getSelectedRow();
+        return index>=0 && size_t(index)<rows.size() ? rows[size_t(index)] : nullptr;
+    }
+    void updateButtons() {
+        const auto* f=selectedField();
+        const bool active=f && f->parameter>=0 && session.canEdit(part,f->parameter) && session.menuValue(part,*f).has_value();
+        decrement.setEnabled(active);
+        increment.setEnabled(active);
+    }
     std::vector<const MenuField*> rows;
     ListBox fields{"Summit menu fields",this};
 
@@ -30,6 +41,7 @@ class MenuBrowser final : public Component, private ListBoxModel {
         repaint();
     }
     void updateDetail() {
+        updateButtons();
         const auto i=fields.getSelectedRow();
         if (i<0 || i>=getNumRows()) { detail.setText("Select a row to see the full range and notes.",false); return; }
         const auto& f=*rows[size_t(i)];
@@ -65,7 +77,7 @@ class MenuBrowser final : public Component, private ListBoxModel {
         const auto value=session.menuValue(part,f);
         if (!value) return {str("—"),f.kind=="manual" || f.kind=="action" ? "Hardware" : "No data"};
         const auto* state=session.menuState(part,f);
-        String source=session.simulated ? "Sim" : state && state->live ? "MIDI" :
+        String source=state && state->pending ? "Pending" : session.simulated ? "Sim" : state && state->live ? "MIDI" :
                       state && state->local ? "Local" : session.hasCurrent() ? "Summit" : "Backup";
         auto text=String(*value-f.bias);
         if ((f.menu=="Mod" || f.menu=="FX Mod") && f.field!="Depth") {
@@ -100,12 +112,19 @@ class MenuBrowser final : public Component, private ListBoxModel {
         columns(g,Rect(14,0,w-18,h),rows[size_t(i)]);
     }
 public:
+    std::function<void(const MenuField&,int)> onStep;
     MenuBrowser(const Session& s,const Part& p) : session(s),part(p) {
         for (int i=0;i<titles.size();++i) {
             auto& button=sections[size_t(i)];
             button.setButtonText(titles[i]);
             button.onClick=[this,i]{open(titles[i]);};
             addAndMakeVisible(button);
+        }
+        for (auto* button:{&decrement,&increment}) {
+            addAndMakeVisible(button);
+            button->onClick=[this,button] {
+                if (auto* f=selectedField(); f && onStep) onStep(*f,button==&increment?1:-1);
+            };
         }
         addAndMakeVisible(search);
         search.setTextToShowWhenEmpty("Search all 314 fields",soft);
@@ -129,6 +148,7 @@ public:
         rebuild();
     }
     void update(String name,String source) {
+        updateButtons();
         title=std::move(name);
         origin=std::move(source);
         fields.repaint();
@@ -140,7 +160,12 @@ public:
         const int h=jmin(48,nav.getHeight()/int(sections.size()));
         for (auto& b:sections) b.setBounds(nav.removeFromTop(h).withTrimmedBottom(5).withTrimmedRight(13));
         search.setBounds(r.removeFromTop(44).removeFromRight(244).withHeight(34));
-        detail.setBounds(r.removeFromBottom(jlimit(102,150,getHeight()/5)));
+        auto bottom=r.removeFromBottom(jlimit(102,150,getHeight()/5));
+        auto buttons=bottom.removeFromRight(120).withTrimmedLeft(10);
+        decrement.setBounds(buttons.removeFromTop(36));
+        buttons.removeFromTop(6);
+        increment.setBounds(buttons.removeFromTop(36));
+        detail.setBounds(bottom);
         fields.setBounds(r.withTrimmedTop(32).withTrimmedBottom(9));
     }
     void paint(Graphics& g) override {

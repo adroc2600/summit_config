@@ -1,0 +1,67 @@
+section,button,action,parameter_ids,behavior
+Master,Initialise,Hardware action,,Shows reset instructions. Initialise on the Summit and use Read patch.
+Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
+Master,Single,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
+Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
+Master,Patch -,Patch selection,,Steps the program on Global. Incoming bank and program events change the displayed selection.
+Master,Patch +,Patch selection,,Steps the program on Global. Incoming bank and program events change the displayed selection.
+Menu,Row 2,App display,,Selects a display row. Opens patch details from the home screen.
+Menu,Row 3,App display,,Selects a display row. Opens patch details from the home screen.
+Menu,Row 4,App display,,Selects a display row. Opens patch details from the home screen.
+Menu,Page Previous,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
+Menu,Page Next,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
+Menu,Osc,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Env,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,LFO,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Arp/Clock,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Voice,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,FX,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,FX Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Settings,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Value -,Contextual,,Adjusts an editable row or selected control. Browses matrix slots or changes the selected patch number or bank.
+Menu,Value +,Contextual,,Adjusts an editable row or selected control. Browses matrix slots or changes the selected patch number or bank.
+Menu,Save,File export,,Export the last received current patch unchanged. Store to memory on the Summit.
+Multipart Control,A,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.
+Multipart Control,B,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.
+Multimode,Layer,App keyboard,,Plays both parts. The physical layout stays unchanged.
+Multimode,Split,App keyboard,,Shift-click a key to set the first Part B note. The physical layout stays unchanged.
+Multimode,Dual,App keyboard,,Plays the selected part. The physical layout stays unchanged.
+Oscillator 1,Range,MIDI parameter,oscillator_1_range,Changes the selected part. Received values update its setting.
+Oscillator 1,Wave,MIDI parameter,oscillator_1_wave,Changes the selected part. Received values update its setting.
+Oscillator 1,Source,MIDI parameter,oscillator_1_shape_source,Changes the selector. The amount knob keeps its fixed target.
+Oscillator 2,Range,MIDI parameter,oscillator_2_range,Changes the selected part. Received values update its setting.
+Oscillator 2,Wave,MIDI parameter,oscillator_2_wave,Changes the selected part. Received values update its setting.
+Oscillator 2,Source,MIDI parameter,oscillator_2_shape_source,Changes the selector. The amount knob keeps its fixed target.
+Oscillator 3,Range,MIDI parameter,oscillator_3_range,Changes the selected part. Received values update its setting.
+Oscillator 3,Wave,MIDI parameter,oscillator_3_wave,Changes the selected part. Received values update its setting.
+Oscillator 3,Source,MIDI parameter,oscillator_3_shape_source,Changes the selector. The amount knob keeps its fixed target.
+LFO 1,Type,MIDI parameter,lfo_1_wave,Changes the selected part. Received values update its setting.
+LFO 1,Range,MIDI parameter,lfo_1_range,Changes the selected part. Received values update its setting.
+LFO 2,Type,MIDI parameter,lfo_2_wave,Changes the selected part. Received values update its setting.
+LFO 2,Range,MIDI parameter,lfo_2_range,Changes the selected part. Received values update its setting.
+LFO 3 and 4,Select,MIDI parameter (provisional),lfo_3_4_select,Switches the bank of shared controls and opens the corresponding page.
+LFO 3 and 4,Type,MIDI parameter (provisional),lfo_3_wave lfo_4_wave,Acts on the selected global LFO.
+LFO 3 and 4,Sync,MIDI parameter (provisional),lfo_3_sync lfo_4_sync,Acts on the selected global LFO.
+FM,Osc 3 to Osc 1 Source,MIDI parameter (provisional),fm_osc3_1_source,Changes the selector. The amount knob keeps its fixed target.
+FM,Osc 1 to Osc 2 Source,MIDI parameter (provisional),fm_osc1_2_source,Changes the selector. The amount knob keeps its fixed target.
+FM,Osc 2 to Osc 3 Source,MIDI parameter (provisional),fm_osc2_3_source,Changes the selector. The amount knob keeps its fixed target.
+Amp Envelope,Loop,MIDI parameter (provisional),amp_envelope_loop,Changes the selected part. Received values update its setting.
+Mod Envelopes,Select,MIDI parameter,mod_envelope_select,Switches the bank of shared controls and opens the corresponding page.
+Mod Envelopes,Loop,MIDI parameter (provisional),mod_envelope_1_loop mod_envelope_2_loop,Acts on the selected modulation envelope.
+Voice,Voice Mode,MIDI parameter,voice_mode,Changes the selected part. Received values update its setting.
+Voice,Glide On,MIDI parameter,glide_on,Changes the selected part. Received values update its setting.
+Arp,Arp On,MIDI parameter,arp_clock_on,Changes the selected part. Received values update its setting.
+Arp,Key Latch,MIDI parameter,arp_clock_key_latch,Changes the selected part. Received values update its setting.
+Filter,Shape,MIDI parameter,filter_shape,"Sends LP, BP and HP. A patch can display Dual."
+Filter,Slope,MIDI parameter,filter_slope,Changes the selected part. Received values update its setting.
+Filter,Source,MIDI parameter,filter_env_select,Changes the selector. The amount knob keeps its fixed target.
+Delay,Sync,MIDI parameter,delay_sync,Changes the selected part. Received values update its setting.
+Reverb,Size,MIDI parameter,reverb_type,Changes the selected part. Received values update its setting.
+Chorus,Type,MIDI parameter (provisional),chorus_type,Changes the selected part. Received values update its setting.
+Effects,Bypass,MIDI parameter,effects_master_bypass,Changes the selected part. Received values update its setting.
+Animate,Animate 1,MIDI performance,animate_1_hold,Sends Hold on press and off on release. Shows received Hold and available assignments separately.
+Animate,Animate 2,MIDI performance,animate_2_hold,Sends Hold on press and off on release. Shows received Hold and available assignments separately.
+Animate,Hold,App latch,,Latches app pad commands. Turning off releases the latched pads.
+Performance,Octave -,MIDI parameter,voice_keyboard_octave,Steps the keyboard octave within the range -3 to +3.
+Performance,Octave +,MIDI parameter,voice_keyboard_octave,Steps the keyboard octave within the range -3 to +3.

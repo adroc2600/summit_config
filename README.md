@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.6.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app starts in the simulator and never writes patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.8.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app starts in the simulator and never writes patch memory.
 
 ## Try the development build
 
@@ -8,15 +8,19 @@ Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summ
 
 **macOS** — Open `dist/Summit Studio.app` or double-click **Launch.command**. A clean archive is also built at `dist/Summit Studio.zip`.
 
-Choose **Panel only** for a full-instrument view or use the **Full Summit** menu to enlarge a section. Drag a cyan-marked control, try **Move control**, then **Restore selected**. For hardware, choose **Settings → USB MIDI**, match the instrument's channels and check the input in **MIDI Monitor** before enabling output. See the [user guide](USER_GUIDE.md).
+Choose **Panel only** for a full-instrument view or use the **Full Summit** menu to enlarge a section. Drag a cyan-marked control, try **Move control**, then **Restore selected**. For hardware, set the Summit to **Local On** and **CC/NRPN Rec+Tran**. Match the mode and channels in **Settings**, then click **Connect USB**. Check both ports. With an open Summit-named pair the header shows **USB edits on**. Click it to turn parameter output off. For other interfaces enable parameter output in Settings after verifying the destination. See the [user guide](USER_GUIDE.md).
+
+**Editing the panel** — Click the button, label or lamp to set a switch. Use **Page** to browse an open menu. Select the row beside the display and use **Value −/+** or drag the encoder. The 27 [supplementary mappings](research/MIDI_INVENTORY.md) include FM Source, Loop and global LFO controls. They need hardware checks. Opening an app menu changes the app display. Use the corresponding button on the instrument to open its own menu.
 
 **Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. You can also use **Patch −/+**. The first USB change requires confirmation. Use **Lock patches** to stop further switches.
 
 **Patch names** — All 1,024 Single and Multi titles load automatically at startup from a built-in copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 
-**Populate the panel** — In **Settings**, choose **USB MIDI** and match the Summit’s **Single** or **Multi** mode. With both Summit ports open, **Auto-read patches on USB** requests the sound on connection and on each patch change. A valid reply can fill 55 controls and both modulation envelopes per part. In Multi, select A or B to view its settings. Master Volume is hardware only. Disable Auto-read before connecting for passive monitoring. For other port names, verify the ports and enable Auto-read explicitly. If there is no reply, click **Retry read**, send **PCurrent** or **Mcurrent** from the Summit Backup menu or use **Import .syx**. Click **Osc**, **Env**, **LFO** or **Mod** on the on-screen panel to browse the four-line display. **Menus** searches all 314 entries.
+**Populate the panel** — In **Settings**, choose **USB MIDI** and match the Summit’s **Single** or **Multi** mode. With both Summit ports open, **Auto-read patches on USB** requests the sound on connection and on each patch change. A valid reply can fill 55 controls and both modulation envelopes per part. In Multi, select A or B to view its settings. Master Volume is hardware only. For passive monitoring, clear **Auto-read patches on USB** and **Enable edits on Summit USB** before connecting. Avoid performance gestures and patch selection. For other port names, verify the ports and enable Auto-read explicitly. If there is no reply, click **Retry read**, send **PCurrent** or **Mcurrent** from the Summit Backup menu or use **Import .syx**. Click **Osc**, **Env**, **LFO** or **Mod** on the on-screen panel to browse the four-line display. **Menus** searches all 314 entries.
 
-**Explore a sound** — Click a lit control to see its setting. Open **Mod Map** to search both modulation matrices by source or destination. Select a row to jump to its slot on the panel.
+**Edit a switch** — Click Wave, Range, Shape Source or LFO 1/2 Type to cycle. Click a lamp or printed option to select it directly. Larger choices appear under the panel. The lamps and display follow incoming settings for the selected part. Patch changes clear old edits and retain the USB edits setting. Use **Read patch** to refresh the current settings if the instrument does not transmit a change.
+
+**Explore a sound** — Open **Mod Map** to search both modulation matrices by source or destination. Select a row to jump to its slot on the panel.
 
 **Play notes** — Click or drag on the keyboard. Simulator plays a simple tone. In USB mode the keys play the connected instrument on Global or the chosen Multi part even when parameter output is disabled. Use the Summit’s audio outputs to hear the patch. Physical keys light the display. **Settings → Computer note tone** adds an optional pitch reference. See the [user guide](USER_GUIDE.md).
 
@@ -24,7 +28,7 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Performance controls** — Drag either wheel. Pitch returns to centre. Press and release an Animate pad, or click Hold first to latch it. These gestures send to the selected part even when parameter output is off. Look for Animate assignments in Mod Map.
 
-Every knob has a readout. The 68 MIDI editor mappings include the original 28 knobs, four amp faders and Glide On, plus 35 panel functions including both Mod envelopes. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM transmission requires user confirmation of firmware 2.1 or later. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
+Every knob has a readout. There are 170 MIDI mappings for 28 knobs, four amp faders, Glide On, 47 other panel functions and 90 menu parameters. See [all 66 buttons](reports/buttons.csv) for the behavior and limits of each one. Another 23 knobs support local edits only. See the [mapping list](PARAMETER_REFERENCE.md). FM amounts and tuning selection require confirmation of firmware 2.1 or later. The Single and Multi buttons can request mode changes on firmware 2.2 or later. Save your edits before switching. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
 
 ## Build on Windows 11 x64
 

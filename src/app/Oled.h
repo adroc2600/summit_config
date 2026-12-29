@@ -38,6 +38,8 @@ class Oled {
     int page=0, row=1;
 public:
     bool active() const {return section.isNotEmpty();}
+    bool patchPage() const {return (section=="Single" || section=="Multi") && page==0;}
+    bool patchSelection() const {return patchPage() && row<=2;}
     bool matrix() const {return section=="Mod" || section=="FX Mod";}
     String name() const {return section;}
     int index() const {return page;}
@@ -61,6 +63,10 @@ public:
                 while (count-->0 && next<fields.size()) p.rows.push_back(fields[next++]);
                 if (!p.rows.empty()) pages.push_back(std::move(p));
             };
+            if (menu=="Single" || menu=="Multi") {
+                // The name occupies the heading. Row 2 selects the patch number.
+                if (!fields.empty() && fields.front()->field=="Name") ++next;
+            }
             if (menu=="Osc") {
                 add("OSC COMN 1",3);
                 add("OSC COMN 2",3);
@@ -87,6 +93,25 @@ public:
         if (size()) page=jlimit(0,size()-1,position);
         else close();
     }
+    const MenuField* selectedField() const {
+        if (!active() || matrix()) return nullptr;
+        const auto& rows=pages[size_t(page)].rows;
+        return row<=int(rows.size()) ? rows[size_t(row-1)] : nullptr;
+    }
+    bool follow(int id) {
+        if (id<0) return false;
+        for (const auto& field:menuFields) if (field.parameter==id) {
+            open(str(field.menu));
+            for (size_t i=0;i<pages.size();++i)
+                for (size_t j=0;j<pages[i].rows.size();++j)
+                    if (pages[i].rows[j]==&field) {
+                        page=int(i);
+                        row=int(j)+1;
+                        return true;
+                    }
+        }
+        return false;
+    }
     Screen render(const Session& session,Part part,const String& title) const {
         Screen result{};
         if (!active()) return result;
@@ -101,7 +126,7 @@ public:
         } else {
             auto& p=pages[size_t(page)];
             auto number=String(page+1)+"/"+String(size());
-            result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
+            result[0]=patchPage() ? title : p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
             for (int i=0;i<int(p.rows.size());++i) {
                 auto& f=*p.rows[size_t(i)];
                 auto value=oledValue(session,part,f);
@@ -122,6 +147,7 @@ public:
                     if (session.routing.multi && f.field=="PartA Chan") value=String(session.routing.a)+" app";
                     if (session.routing.multi && f.field=="PartB Chan") value=String(session.routing.b)+" app";
                 }
+                if (const auto* s=session.menuState(part,f); s && s->pending) value="~"+value;
                 auto label=str(f.field).substring(0,11);
                 if (f.field=="Name" && value.length()>13) label.clear();
                 result[i+1]=label.isEmpty() ? value : label.paddedRight(' ',jmax(18-value.length(),label.length()+1))+value;

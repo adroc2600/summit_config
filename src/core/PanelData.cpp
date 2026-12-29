@@ -68,39 +68,6 @@ std::optional<int> Session::displayValue(Part part,std::string_view key) const {
     return state.pending ? state.pending : state.value();
 }
 
-int Session::panelField(Part part,int offset,int high) const {
-    const auto& local=localFields[int(part)];
-    if (auto entry=local.find(offset);entry!=local.end()) return entry->second;
-    if (simulated && connected) return (offset+program.value_or(0)+int(part))%(high+1);
-    const auto raw=patchValue(part,offset);
-    return raw && *raw<=high ? *raw : -1;
-}
-
-static int localOffset(LocalPanel key) {
-    static constexpr int offsets[]{-1,230,360,364,368,348,351,373,374,375,376,377};
-    return size_t(key)<std::size(offsets)?offsets[int(key)]:-1;
-}
-
-bool Session::localIndicator(Part part,LocalPanel key) const {
-    const int offset=localOffset(key);
-    return localFields[int(part)].contains(offset);
-}
-
-bool Session::cycleLocal(Part part,LocalPanel key) {
-    const int offset=localOffset(key);
-    if (!routing.channel(part) || preview || selection || !connected) return false;
-    int high=0;
-    switch (offset) {
-        case 348: case 351: high=3; break;
-        case 360: case 364: case 368: case 230: high=2; break;
-        case 373: case 374: case 375: case 376: case 377: high=1; break;
-        default: return false;
-    }
-    const int prior=panelField(part,offset,high);
-    localFields[int(part)][offset]=(prior+1)%(high+1);
-    return true;
-}
-
 Routes Session::routes(Part part) const {
     Routes result{};
     if (!routing.channel(part)) return result;
@@ -125,32 +92,33 @@ Routes Session::routes(Part part) const {
     return result;
 }
 
-PanelReadings Session::indicators(Part part) const {
+PanelReadings Session::indicators(Part part,bool compare) const {
     PanelReadings r;
     r.wheels=wheels[int(part)];
     const auto value=[&](std::string_view name) {
         const int id=findParameter(name);
+        if (id>=0 && compare && get(part,id).reference) return *get(part,id).reference;
         if (id>=0 && get(part,id).pending) r.pending=true;
         return displayValue(part,name).value_or(-1);
     };
-    // Additional dump-only flags have no CC/NRPN writer. See TRANSFER_RESEARCH.
-    const auto field=[&](int offset,int high) {
-        return panelField(part,offset,high);
-    };
     r.voice=value("voice_mode");
+    r.glide=value("glide_on");
     r.octave=value("voice_keyboard_octave");
     if (multi && multi->original[429]<=2) r.multiMode=multi->original[429];
-    if (simulated && connected && routing.multi) r.multiMode=simulatedLayout>=0 ? simulatedLayout : program.value_or(0)%3;
+    r.keyboardLayout=keyboardLayout;
+    r.splitNote=splitNote;
+    if (simulated && connected && routing.multi) r.multiMode=keyboardLayout>=0 ? keyboardLayout : program.value_or(0)%3;
     for (int i=0;i<3;++i) {
         const auto prefix="oscillator_"+std::to_string(i+1)+"_";
         r.range[i]=value(prefix+"range");
         r.wave[i]=value(prefix+"wave");
         r.shapeSource[i]=value(prefix+"shape_source");
-        r.fmSource[i]=field(360+4*i,2);
-        r.loop[i]=field(375+i,1);
     }
-    r.lfoType={value("lfo_1_wave"),value("lfo_2_wave"),field(348,3),field(351,3)};
-    r.lfoSync={value("lfo_1_range"),value("lfo_2_range"),field(373,1),field(374,1)};
+    r.fmSource={value("fm_osc3_1_source"),value("fm_osc1_2_source"),value("fm_osc2_3_source")};
+    r.loop={value("amp_envelope_loop"),value("mod_envelope_1_loop"),value("mod_envelope_2_loop")};
+    r.lfoType={value("lfo_1_wave"),value("lfo_2_wave"),value("lfo_3_wave"),value("lfo_4_wave")};
+    r.lfoSync={value("lfo_1_range"),value("lfo_2_range"),value("lfo_3_sync"),value("lfo_4_sync")};
+    value("lfo_3_4_select");
     r.slope=value("filter_slope");
     r.shape=value("filter_shape");
     r.env=value("filter_env_select");
@@ -159,7 +127,7 @@ PanelReadings Session::indicators(Part part) const {
     r.latch=value("arp_clock_key_latch");
     r.delay=value("delay_sync");
     r.reverb=value("reverb_type");
-    r.chorus=simulated || localIndicator(part,LocalPanel::chorus) ? field(230,2) : value("chorus_type");
+    r.chorus=value("chorus_type");
     r.bypass=value("effects_master_bypass");
     r.animate={value("animate_1_hold"),value("animate_2_hold")};
     r.attack={value("animate_1_att"),value("animate_2_att")};

@@ -7,11 +7,13 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Keyboard | [MIDI 1.0 channel voice messages](https://midi.org/summary-of-midi-1-0-messages) and Summit Settings, MIDI channels and Local | Play and release the single pointer-owned note on Global in Single or the selected part in Multi. No MIDI through. |
 | Single CC | Officially documented | Bn cc value, n = channel minus one. Only the editor registry subset is writable. See the [per-knob table](PARAMETER_REFERENCE.md) for the exact CCs and display ranges. Check each inclusive range. |
 | Mixer VCA gain and arp rhythm | Summit appendix MIDI implementation table, firmware 2.1 reference | Send complete NRPN 0:42 or 0:118 plus seven-bit Data Entry MSB. Rhythm is limited to 0–32. |
-| FM NRPN | Officially documented | Standard 7-bit Data Entry. Require explicit 2.1+ selection for hardware output. Confirm on actual firmware. |
+| Manual FM amount NRPN | Officially documented | Standard 7-bit Data Entry. Require explicit 2.1+ selection for hardware output. Confirm on actual firmware. |
 | Paired CC | Hardware verification required for packing | Display the halves and their generic 14-bit concatenation. For cutoff and LFO 1/2 rate, show the normalized position on exact 64-unit grid points. No paired CC transmission. |
-| Panel buttons and Mod envelope sliders | [Summit appendix, MIDI parameter table](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix), firmware 2.1 reference | Use only the [listed panel addresses](PARAMETER_REFERENCE.md) and the documented output ranges. Filter Shape stops at 2. |
+| Panel buttons and Mod envelope sliders | [Summit appendix, MIDI parameter table](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix), firmware 2.1 reference | Use only the [listed panel addresses](PARAMETER_REFERENCE.md) and the listed ranges. Filter Shape stops at 2. Chorus Type has a separately checked provisional range. |
+| Supplementary controls | [27 community mappings](research/MIDI_INVENTORY.md), hardware confirmation required | Separate NRPN selectors for FM Source, Loop, LFO 3/4 controls and 16 sound menu parameters. |
+| Sound menu | [Editor allowlist](research/editor.csv) | Value edits a linked parameter on the explicit part. Gate tuning table selection on 2.1 or later. |
 | Other NRPNs and enumerations | Per inventory | Decode complete selector sequences, display numeric data and documented names. No writes or implied option order. |
-| Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. No mode switch or part-specific program is sent. |
+| Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. Loading a program leaves the mode unchanged. No part-specific program is sent. |
 | Single/Multi channel assignment | Officially documented | Explicit Global in Single and either A or B in Multi. Require distinct channels in Multi. No Both or Global edits in Multi. |
 | Absolute physical position or instantaneous modulation | Unsupported or unavailable | A CC is a parameter observation only. |
 | Backup menu to USB | Officially documented | Preserve all frames. Apply only supported Single and current Multi layouts to the read-only snapshot layer. |
@@ -20,9 +22,25 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Unknown dump fields, category codes, checksums and other layouts | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
 | Global configuration writes, wavetable transfers, patch/bank writes, all other SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
 
+## Panel switches and readback
+
+For the 2.1 firmware reference see the [Summit appendix, MIDI parameters list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) and [Summit in detail, Settings menu, MIDI Control data](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail). Use Local On and CC/NRPN Rec+Tran. Oscillator 1 Wave uses NRPN 0/14, Range uses CC 3 and Shape Source uses NRPN 0/16. LFO 1 Wave uses NRPN 0/69. See [the switch list](PARAMETER_REFERENCE.md) for the remaining addresses. Chorus Type uses NRPN 0/111. The address comes from the appendix, the permitted values 0–2 from [Summit-specific field evidence](docs/TRANSFER_RESEARCH.md). Verify these three codes physically.
+
+Selecting USB MIDI enables parameter output by default for an open Summit-named pair and a valid route. Users can opt out before opening USB. Other ports require manual activation. A normal program change retains the edit setting and clears old intents. During an explicit patch selection no edits can enter the queue. An interrupted selection or transport failure leaves editing disabled. Input does not trigger an edit or a part change.
+
+A pending intent is visible immediately. A valid later observation on that part supersedes it. An explicit current read can replace a submitted value only when the request came after submission and the field is available. Stored files, absent fields and replies to older reads cannot confirm a send. Switching an individual control never requests a dump.
+
+## Single and Multi buttons
+
+The [Summit 2.2 release notes, Switching to Multi Mode via MIDI](https://keyboardchronicles.com/2023/08/13/novation-peak-and-summit-2-2-firmware-release-notes/) describe NRPN 62/0. The [Summit Exchange](https://github.com/digbys202/summit_exchange) implementation also records this selector. On explicit confirmation with valid channels and edits enabled, send CC 99 = 62, CC 98 = 0 and CC 6 = 1 on Global to enter Multi. To return to Single, send the same selector and CC 6 = 0 on the selected A or B channel. This uses decimal bytes. A standalone CC 62 is part of the LFO rate pair and cannot select a mode.
+
+A matching incoming NRPN on the source route changes the active context without sending a mode command back. There is no general query for the starting mode. Successful submission provisionally changes the app route. Verify the mode on the display. A mode change clears old sound state and schedules the corresponding current sound read when enabled. Any partial send disables output. This operation can discard unsaved edits.
+
 ## Keyboard and panel
 
 For firmware 2.1 the reference is the [Summit guide, Settings menu, MIDI channels and Local](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail). In USB mode a deliberate pointer press requires valid routing and open input and output. This operation is independent of parameter and patch permissions. Preview, a pending program selection and invalid notes block new notes. On channel 1 the virtual fixture checks MIDI note 60 at velocity 96 as `90 3C 60`, then `80 3C 00`. Dragging releases the original pitch before starting the next one. Release, focus loss, leaving the panel and device close attempt the matching Note Off. There is no delivery acknowledgement.
+
+Multi uses explicit part channels. Layer sends the app note to A and B and releases the first note if the second send fails. Split sends notes below the chosen boundary to A and all others to B. Dual uses the selected part. The app does not change the instrument’s own keyboard layout.
 
 Receive Note Off and velocity-zero Note On as releases. Merge active channel states for the keyboard. CC 120 and CC 123 clear received keys on their channel. Input never triggers a note transmission. Local On allows direct playing on the instrument. Computer monitoring is an independent audio option.
 
@@ -32,7 +50,7 @@ The [MIDI Association voice messages](https://midi.org/summary-of-midi-1-0-messa
 
 The Summit chart lists Filter Frequency CC 29 and 61 and the two LFO rate pairs. The display accepts both halves on one channel within 100 ms and uses the upper eight bits when all six trailing bits are zero. This normalized preview is provisional. Incomplete and off-grid pairs stay diagnostic. The app never sends these pairs.
 
-The [Summit hardware overview, Menu buttons](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes local menu toggles. No reviewed MIDI chart entry opens an arbitrary OLED page or streams the LCD. Mod Matrix Selection NRPN 0/125 selects a main slot 0–15. Browsing that slot on the panel can send the selection when armed. It does not edit a modulation route or prove that the hardware has opened Mod.
+For page navigation, Value edits the selected eligible sound field and Page changes pages. On a matrix page both browse slots. The [Summit hardware overview, Menu buttons](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes local menu toggles. No reviewed MIDI chart entry opens an arbitrary OLED page or streams the LCD. Mod Matrix Selection NRPN 0/125 selects a main slot 0–15. Browsing that slot on the panel can send the selection when armed. It does not edit a modulation route or prove that the hardware has opened Mod.
 
 ## Current buffer read
 

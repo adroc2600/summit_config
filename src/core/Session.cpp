@@ -5,11 +5,9 @@
 namespace summit {
 using std::to_string;
 
-// The appendix omits the Chorus Type range and the fourth filter shape.
-// These two extra display ranges are read-only. They never authorize edits.
+// The fourth filter shape is display only. The chart stops at HP.
 static bool acceptsObservation(const Parameter& p,int value) {
-    return p.accepts(value) || (p.id=="chorus_type" && value>=0 && value<=2)
-        || (p.id=="filter_shape" && value==3);
+    return p.accepts(value) || (p.id=="filter_shape" && value==3);
 }
 
 bool Routing::valid() const {
@@ -59,13 +57,12 @@ void Session::invalidate() {
     decoder.clear();
     incomingNotes={};
     wheels={};
-    simulatedLayout=-1;
-    localFields={};
+    keyboardLayout=-1;
+    panelInput.reset();
     enable(false);
     states = {};
     otherRate={};
     fourth={};
-    lfoChosen={};
     program.reset();
     programChannel = 0;
     observedSlot.reset();
@@ -88,7 +85,7 @@ void Session::invalidate() {
 void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
     invalidate();
     autoRead=false;
-    playing.reset();
+    playing={};
     gestures={};
     capture.reset();
     singles.clear();
@@ -106,26 +103,36 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
 
 // Only pointer gestures enter this path. Incoming MIDI never calls the sender.
 bool Session::playKey(Part part, int number, int velocity, TimeMs now, const SendNote& send) {
-    const Note note{routing.channel(part),number,velocity};
-    if (!connected || selection || preview || !note.valid() || !velocity) return false;
+    if (!connected || selection || preview || !routing.channel(part) || number<0 || number>127 ||
+        velocity<=0 || velocity>127) return false;
     releaseKey(now,send);
-    if (!simulated && (!send || !send(note))) return false;
-    playing=note;
-    const auto bytes=note.bytes();
-    record({now,"OUT",note.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note on "+to_string(number)});
+    const bool layer=routing.multi && keyboardLayout==0;
+    if (routing.multi && keyboardLayout==1) part=number<splitNote ? Part::a : Part::b;
+    const std::array targets{layer ? Part::a : part,Part::b};
+    for (int i=0;i<(layer?2:1);++i) {
+        const Note note{routing.channel(targets[i]),number,velocity};
+        if (!simulated && (!send || !send(note))) {
+            releaseKey(now,send); // Roll back the first Note On if a layered send fails.
+            return false;
+        }
+        playing[i]=note;
+        const auto bytes=note.bytes();
+        record({now,"OUT",note.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note on "+to_string(number)});
+    }
     return true;
 }
 
 void Session::releaseKey(TimeMs now, const SendNote& send) {
-    if (!playing) return;
-    const Note off{playing->channel,playing->number,0};
-    playing.reset();
-    const auto bytes=off.bytes();
-    if (!simulated && (!send || !send(off))) {
-        record({now,"WARN",off.channel,{},"Keyboard release failed / check output"});
-        return;
+    for (auto& active:playing) if (active) {
+        const Note off{active->channel,active->number,0};
+        active.reset();
+        const auto bytes=off.bytes();
+        if (!simulated && (!send || !send(off))) {
+            record({now,"WARN",off.channel,{},"Keyboard release failed / check output"});
+            continue;
+        }
+        record({now,"OUT",off.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note off "+to_string(off.number)});
     }
-    record({now,"OUT",off.channel,Bytes(bytes.begin(),bytes.end()),"Keyboard / note off "+to_string(off.number)});
 }
 
 Session::Keys Session::keys() const {
@@ -135,13 +142,14 @@ Session::Keys Session::keys() const {
         for (size_t n=0;n<visible.size();++n)
             visible[n]=std::max(visible[n],incomingNotes[ch-1][n]);
     }
-    if (playing) visible[playing->number]=Byte(playing->velocity);
+    for (const auto& note:playing) if (note) visible[note->number]=Byte(note->velocity);
     return visible;
 }
 
 void Session::enable(bool on) {
     armed = on && connected && routing.valid() && !selection && !preview;
     if (!armed) {
+        if (selection) selection->resumeEdits=false;
         outgoing.clear();
         replies.clear();
         for (auto& part : states)
@@ -149,6 +157,7 @@ void Session::enable(bool on) {
                 state.pending.reset();
                 state.dispatched = false;
             }
+        for (auto part:{Part::single,Part::a,Part::b}) syncLfo(part);
     }
 }
 
@@ -181,6 +190,7 @@ bool Session::edit(Part part, int id, int raw, TimeMs now) {
     std::erase_if(replies, same);
     state.lastEdit = now;
     state.pending = raw;
+    if (registry[id].id=="lfo_3_4_select") syncLfo(part);
     state.dispatched = false;
     return true;
 }
@@ -230,20 +240,18 @@ void Session::useSnapshot(TimeMs replaceBefore) {
     auto merge=[&](State& s,std::optional<int> value) {
         s.snapshot=value;
         if (stored) s.stored=value;
-        // Keep explicit references, newer MIDI, in-flight edits and local overrides.
+        // Only a current read started after submission can supersede that intent.
+        // Preserve unsent edits, explicit references and newer input.
+        if (value && hasCurrent() && s.pending && s.dispatched && s.lastDispatch>=0 && s.lastDispatch<replaceBefore) {
+            s.pending.reset();
+            s.dispatched=false;
+        }
         if (hasCurrent() && !s.reference) s.reference=value;
         if (s.lastObservation<replaceBefore && !s.pending) s.live.reset();
     };
     for (const auto part:{Part::single,Part::a,Part::b}) {
         if (!routing.channel(part)) continue;
         auto& controls=states[int(part)];
-        if (!lfoChosen[int(part)]) {
-            auto selected=patchValue(part,372);
-            if (selected && *selected<=1 && (*selected==1)!=showingLfo4(part)) {
-                std::swap(controls[findParameter("local_global_rate")],otherRate[int(part)]);
-                fourth[int(part)]=*selected==1;
-            }
-        }
         // Each part has two free rates sharing one panel control.
         for (const auto& field:menuFields) {
             if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
@@ -256,6 +264,7 @@ void Session::useSnapshot(TimeMs replaceBefore) {
             if (value && !acceptsObservation(registry[field.parameter],*value)) value.reset();
             merge(controls[field.parameter],value);
         }
+        syncLfo(part);
     }
 }
 
@@ -323,7 +332,10 @@ void Session::switchLfo(Part part) {
     const auto i=int(part);
     std::swap(states[i][rate],otherRate[i]);
     fourth[i]=!fourth[i];
-    lfoChosen[i]=true;
+}
+
+void Session::syncLfo(Part part) {
+    if (showingLfo4(part)!=(displayValue(part,"lfo_3_4_select")==1)) switchLfo(part);
 }
 
 const State* Session::menuState(Part part, const MenuField& field) const {
@@ -347,15 +359,7 @@ std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
         if (fx && field.group=="Slot 1") slot={8,0,95,8};
         return slot[field.field=="sA" ? 0 : field.field=="sB" ? 1 : field.field=="Depth" ? 2 : 3];
     }
-    if (simulated && connected && field.menu=="LFO" &&
-        (field.field=="L3RateSync" || field.field=="L4RateSync"))
-        return (program.value_or(0)+int(part)+field.payload)%35;
-    if (field.menu=="LFO" && (field.field=="L3Waveform" || field.field=="L4Waveform")) {
-        const int v=panelField(part,field.payload,3);
-        if (v>=0) return v;
-        return {};
-    }
-    if (auto s=menuState(part,field)) return s->value();
+    if (auto s=menuState(part,field)) return s->pending ? s->pending : s->value();
     if (field.menu=="Mod" && field.group=="Slot 1") {
         const auto id=findParameter(field.field=="sA" ? "mod_matrix_1_source1" :
                                     field.field=="sB" ? "mod_matrix_1_source2" : "mod_matrix_1_destination");
@@ -420,11 +424,22 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             }
         }
     }
-    if (decoded.type == Event::reset || (decoded.type == Event::program &&
+    if (decoded.type==Event::mode) {
+        // Never treat a bare CC 62 as a mode change. It is also an LFO rate byte.
+        const bool nextMulti=decoded.value==1;
+        const bool source=nextMulti ? decoded.channel==routing.global : target.has_value();
+        auto next=routing;
+        next.multi=nextMulti;
+        if (source && !preview && routing.valid() && next.valid() && nextMulti!=routing.multi)
+            enterMode(nextMulti,now);
+        else decoded.text+=" / unchanged or outside route";
+    } else if (decoded.type == Event::reset || (decoded.type == Event::program &&
         (target || decoded.channel == routing.global))) {
         const bool browsing = allowPatches && !selection;
+        const bool resumeEdits = armed && !selection;
         invalidate();
         if (decoded.type == Event::program) {
+            enable(resumeEdits);
             program = decoded.value;
             programChannel = decoded.channel;
             if (decoded.channel == routing.global && routing.valid()) {
@@ -437,8 +452,12 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         decoded.text += " / context cleared";
     } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn) && decoded.index>=0) {
         const int id = decoded.index;
-        if (!target) decoded.text += " / outside route";
-        else if (acceptsObservation(registry[id],decoded.value)) {
+        const bool isPanel=!simulated && (registry[id].control==Control::panel || registry[id].control==Control::toggle || registry[id].control==Control::menu);
+        if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
+        else if (!target) {
+            decoded.text += " / outside route";
+            if (isPanel) panelInput=PanelInput{target,decoded.channel,id,++inputRevision};
+        } else {
             auto& state = states[int(*target)][id];
             if (now < state.lastObservation || now < state.lastEdit) decoded.text += " / stale";
             else {
@@ -451,6 +470,8 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
                 state.pending.reset();
                 state.dispatched = false;
                 state.lastObservation = now;
+                if (registry[id].id=="lfo_3_4_select") syncLfo(*target);
+                if (isPanel) panelInput=PanelInput{target,decoded.channel,id,++inputRevision};
             }
         }
     }
@@ -536,6 +557,35 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
     }
 }
 
+void Session::enterMode(bool nextMulti,TimeMs now) {
+    const bool editing=armed;
+    invalidate();
+    routing.multi=nextMulti;
+    enable(editing);
+    // The selected sound has changed. Keep any outstanding old reply retired.
+    if (autoRead) requestCurrent(now);
+}
+
+bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {
+    auto next=routing;
+    next.multi=nextMulti;
+    const int channel=routing.channel(source);
+    if (simulated || !connected || !armed || !send || selection || preview || lastPartial>=0 ||
+        !channel || !next.valid() || nextMulti==routing.multi) return false;
+    for (auto cc:modeMessages(channel,nextMulti)) {
+        if (!send(cc)) {
+            invalidate();
+            record({now,"WARN",channel,{},"Mode switch interrupted / check instrument / output disabled"});
+            return false;
+        }
+        record({now,"OUT",channel,Bytes(cc.begin(),cc.end()),
+                nextMulti ? "Request Multi / unconfirmed" : "Request Single / unconfirmed"});
+    }
+    enterMode(nextMulti,now);
+    sentAt=now;
+    return true;
+}
+
 void Session::enablePatches(bool on) {
     allowPatches = on && !simulated && connected && routing.valid();
     if (!allowPatches) selection.reset();
@@ -548,8 +598,9 @@ bool Session::requestPatch(PatchSlot slot, TimeMs now) {
         return true;
     }
     if (!allowPatches || selection || (sentAt >= 0 && now-sentAt < 80)) return false;
-    enable(false); // Retire knob edits before the first bank byte.
-    selection = Selection{slot, routing.global, now};
+    const bool resumeEdits=armed;
+    enable(false); // Retire edits before the first bank byte.
+    selection = Selection{slot, routing.global, now, resumeEdits};
     return true;
 }
 
@@ -578,6 +629,7 @@ void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sen
     const ProgramChange pc{Byte(0xc0 + ch - 1),Byte(job.slot.number)};
     if (!sendProgram(pc)) return abort();
     invalidate();
+    enable(job.resumeEdits);
     sentSlot = job.slot;
     useSnapshot();
     if (autoRead) requestCurrent(now);
@@ -605,6 +657,7 @@ void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram,
     auto& state = states[int(item.part)][item.id];
     if (!canEdit(item.part, item.id) || now - item.time > 1500) {
         state.pending.reset();
+        if (registry[item.id].id=="lfo_3_4_select") syncLfo(item.part);
         record({now, "WARN", 0, {}, "Queued edit expired"});
         return;
     }
@@ -621,6 +674,7 @@ void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram,
                 + " = " + to_string(item.raw) + " / unconfirmed"});
     }
     state.dispatched = true;
+    state.lastDispatch = now;
     nextSend = now + 20;
     if (simulated) replies.push_back({item.part, item.id, item.raw, now + delayMs});
 }
@@ -670,7 +724,7 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
                     states[int(part)][id].live=p.low+(seed+id*17)%(p.high-p.low+1);
                 continue;
             }
-            if (p.control==Control::panel) {
+            if (p.control==Control::panel || p.control==Control::menu) {
                 auto& state=states[int(part)][id];
                 const int value=p.id=="mod_matrix_selection" || p.id=="animate_1_hold" || p.id=="animate_2_hold" ? 0 :
                     p.low+(seed+id*17)%(p.high-p.low+1);
@@ -688,6 +742,7 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
             s.stored = s.reference = s.live = value;
             s.lastObservation = now;
         }
+        syncLfo(part);
     }
     record({now, "INFO", 0, {}, "Synthetic patch loaded / generated values only"});
 }
