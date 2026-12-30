@@ -19,24 +19,25 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     Devices devices;
     Session session;
     int attempts = 0;
-    bool started = false;
+    bool started = false, backToSingle=false;
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& msg) override {
         if (msg.isController() && msg.getChannel() == 1 && msg.getControllerNumber() == 79
             && msg.getControllerValue() == 42) { arrived = true; return; }
         if (msg.isPitchWheel() || (msg.isController() && (msg.getControllerNumber()==1 ||
             msg.getControllerNumber()==114 || msg.getControllerNumber()==115))) {
-            constexpr Byte gestures[][3]{{0xe0,127,127},{0xb0,1,99},{0xb0,114,1},{0xb0,115,1},
-                                        {0xe0,0,64},{0xb0,1,0},{0xb0,114,0},{0xb0,115,0}};
+            constexpr Byte gestures[][3]{{0xe0,127,127},{0xb0,1,99},{0xb0,114,127},{0xb0,115,127},
+                                        {0xe0,0,64},{0xb0,1,0},{0xb0,114,0},{0xb0,115,0},
+                                        {0xb1,114,127},{0xb1,114,0},{0xb2,115,127},{0xb2,115,0}};
             const int i=performanceStage.load();
-            if (i<0 || i>=8 || msg.getRawDataSize()!=3 ||
+            if (i<0 || i>=int(std::size(gestures)) || msg.getRawDataSize()!=3 ||
                 !std::equal(msg.getRawData(),msg.getRawData()+3,gestures[i])) performanceStage=-1;
             else performanceStage=i+1;
             return;
         }
         if (msg.isNoteOnOrOff()) {
-            static constexpr Byte notes[][3]{{0x90,60,96},{0x80,60,0}};
+            static constexpr Byte notes[][3]{{0x90,60,96},{0x80,60,0},{0x90,67,102},{0x80,67,0}};
             const int stage=noteStage.load();
-            if (stage<0 || stage>=2 || msg.getRawDataSize()!=3 ||
+            if (stage<0 || stage>=int(std::size(notes)) || msg.getRawDataSize()!=3 ||
                 !std::equal(msg.getRawData(),msg.getRawData()+3,notes[stage])) noteStage=-1;
             else noteStage=stage+1;
             return;
@@ -61,7 +62,8 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb0,99,0},{0xb0,98,9},{0xb0,6,82},
                 {0xb0,29,77},{0xb0,61,127}, {0xb0,14,64},{0xb0,46,0},
                 {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0},
-                {0xb0,99,62},{0xb0,98,0},{0xb0,6,1}
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,1},
+                {0xb1,99,62},{0xb1,98,0},{0xb1,6,0}
             };
             const int i=panelStage.load();
             if (i<0 || i>=int(std::size(buttons)) || msg.getRawDataSize()!=3 ||
@@ -73,7 +75,8 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
             0xb0,0,0,0xb0,32,2,0xc0,8,
-            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7};
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7};
         const auto size=msg.getRawDataSize();
         if (count<0 || count+size>int(std::size(expected)) || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
             patchBytes=-1;
@@ -88,7 +91,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     }
     void timerCallback() override {
         if (!sender || !receiver) return finish(false,"Could not create JUCE virtual ports");
-        if (++attempts > 100) return finish(false, started ? "Loopback data timeout" : "Virtual port discovery timeout");
+        if (++attempts > 140) return finish(false, started ? "Loopback data timeout" : "Virtual port discovery timeout");
         if (!started) {
             juce::String in, out;
             for (const auto& endpoint : juce::MidiInput::getAvailableDevices())
@@ -144,6 +147,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         if (patchBytes<0) return finish(false,"Unexpected bank, program or read request data");
         const bool multi=session.routing.multi;
         if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
+                             (backToSingle && !multi && panelStage==63 && patchBytes==61) ||
                              (multi && panelStage==60 && patchBytes==46 && session.sentSlot==PatchSlot{2,8}))) {
             // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
             Bytes response(multi ? 1039 : 527);
@@ -170,6 +174,11 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
                 session.get(Part::single,attack).value()!=61)
                 return finish(false,"Invalid Single readback");
+            if (backToSingle) {
+                finish(noteStage==4 && performanceStage==12 && panelStage==63 && patchBytes==61,
+                       "CoreMIDI loopback checked Single C017 to Multi B008 and back to Single, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies");
+                return;
+            }
             if (!panelQueued) {
                 for (auto [key,raw]:{std::pair{"oscillator_1_wave",2},{"oscillator_1_range",65},
                                      {"oscillator_1_shape_source",1},{"lfo_1_wave",3},{"chorus_type",2},
@@ -226,9 +235,23 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             if (!session.requestPatch({2,8},now)) return finish(false,"Could not queue Multi B008");
             sentFixture=false;
         } else {
-            finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
-                   session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, Single C017, the switch to Multi B008, panel switches and paired knobs in both directions and both current patch requests and responses");
+            if (!session.activeMulti() || session.get(Part::a,attack).value()!=61 ||
+                session.get(Part::b,attack).value()!=33)
+                return finish(false,"Invalid Multi readback");
+            auto play=[this](Note n){return devices.sendNote(n);};
+            if (!session.playKey(Part::b,67,102,now,play) ||
+                session.voiceActivity(Part::b)!=std::array{1,1}) return finish(false,"Multi note failed");
+            session.releaseKey(now,play);
+            auto pad=[this](Performance p){return devices.perform(p);};
+            for (auto side:{Part::a,Part::b}) {
+                const auto gesture=side==Part::a ? Gesture::animate1 : Gesture::animate2;
+                if (!session.perform(side,gesture,1,now,pad) || !session.perform(side,gesture,0,now,pad))
+                    return finish(false,"Multi Animate failed");
+            }
+            if (!session.switchMode(Part::a,false,now,[this](CC cc){return devices.send(cc);}))
+                return finish(false,"Could not return to Single on part A");
+            backToSingle=true;
+            sentFixture=false;
         }
     }
 public:

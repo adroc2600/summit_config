@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.1 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.2 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -13,7 +13,7 @@
 
 1. With low monitoring levels, check a Single and both Multi parts. Compare the three envelopes, LFO waveforms and free or sync codes. Turn the Summit cutoff knob slowly. Log both CC halves at minimum, adjacent steps, centre and maximum. Compare normalized positions and the next current dump. Check the moving marker, passband, slope and resonance separately. The plot is an illustrative model.
 2. Inspect all new [panel mappings](PARAMETER_REFERENCE.md) on a test patch. Arm after checking the route. Compare one switch or envelope stage at a time and record the hardware value, MIDI bytes and an independent read. Repeat in both directions. A main slot change can send NRPN 0/125 when armed. Ordinary menu keys send no menu-change commands.
-3. Select an expendable patch with a known nonzero Animate route. Test short presses and latch/release on each pad. Capture CC 114 and 115 with values 1 and 0, checking the audible result independently. Confirm a pad has no lingering effect after the app loses focus.
+3. Select an expendable patch with a known nonzero Animate route. Test short presses and latch/release on each pad. Capture CC 114 and 115 with 127 and 0, then clear Animate press 127 and repeat with 1 and 0. Check the audible result and record the value sent by each physical pad. While holding a mouse note, press computer keys 1 and 2 and verify releases on mouse-up and focus loss. Confirm a pad has no lingering effect after the app loses focus.
 4. Check pitch extremes, centre return, modulation retention and reset. Repeat on each part and ensure neutral values go to the original channel. Check no incoming performance events are echoed. Avoid the wheels, keyboard and Animate pads when passive monitoring is required.
 
 ## Check all 66 buttons
@@ -23,8 +23,8 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 1. Check FM Source in all three oscillator pairs. Check Amp Loop, then Mod 1 and Mod 2 Loop independently. Switch global LFOs and verify both Type and Sync on each. Change the clock division and ensure the Sync switch does not change with it. Test the 27 supplementary mappings with a backed-up patch.
 2. Test Row 2 and Row 3 on the patch display. Confirm that changing a number and bank uses the normal patch confirmation. Verify both octave directions and Compare press and release.
 3. Open Osc, select Diverge and check both Value directions, the encoder and the Menus view. Change Diverge on the Summit and check the app row. Repeat using the menu entries in [the editor list](research/editor.csv). Confirm uneditable rows never send a parameter.
-4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Repeat with Settings → App patch mode followed by Send Multi or Send Single. Check that the menu alone can schedule a read but never emits a mode NRPN. Record what the instrument sends when changing modes itself.
-5. In Multi check Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
+4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Repeat with Settings → Patch mode. App only may schedule a read but must never emit a mode NRPN. On the confirmed path check the Global switch, then the return to Single on A. Repeat the Single request via B on a fresh Multi. Record what the instrument sends when changing modes itself.
+5. In Multi first verify one Global note and its matching release with no layout override. Check the audio in Layer, Split and Dual and verify no doubled notes. Then check explicit Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
 6. Open Save on a received sound and export the frame. Compare it byte for byte with the received data. Repeat after a fresh read. Confirm Initialise only shows instructions. No patch write should appear.
 
 ## Two-way switch checks
@@ -36,9 +36,9 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 ## Panel and keyboard checks
 
 1. After setup below, load a known Single then a Multi. Compare both parts against the panel. Record voice mode, oscillator wave, range and source, FM and filter sources, LFO types and sync, envelope selection and loops, arp, chorus, delay, reverb and bypass. Photograph discrepancies with firmware and slot.
-2. Press the app’s Osc, Env, LFO, Voice, Mod and FX Mod buttons. Compare the initial values, row alignment and page order with the hardware. Check the Mod Envelopes selector. Verify passive browsing and route inspection do not send edits. With output on, stepping a main Mod slot can send the slot selector.
-3. Compare each route on Mod Map with its hardware slot. Include both depth signs, both sources, zero depth, a route using Animate and one FX slot. Check the assignment count separately from the Hold observation and verify a fresh read after a change.
-4. With low monitoring levels, Local On and MIDI echo disabled, press two physical keys. Confirm the sounding notes and highlights, separate releases and no outgoing notes. Check optional Computer note tone separately.
+2. Press the app’s Osc, Env, LFO, Voice, Mod and FX Mod buttons. Compare the initial values, row alignment and page order with the hardware. Check the home Patch, Bank and Category labels and the four Multi pages. Verify incoming linked parameter edits select the matching row. Record any MIDI observed when opening a menu without making an edit. Check the Mod Envelopes selector. Verify passive browsing and route inspection do not send edits. With output on, stepping a main Mod slot can send the slot selector.
+3. Compare each route on Mod Map with its hardware slot. Include both depth signs, both sources, zero depth, a route using Animate and one FX slot. Check the two front-panel assignment summaries, click each to open the filtered list, compare the assignment count separately from the Hold observation and verify a fresh read after a change.
+4. With low monitoring levels, Local On and MIDI echo disabled, press two physical keys. Confirm the sounding notes, highlights, Active Voices count, separate releases and no outgoing notes. Compare Multi row colours and note that held notes cannot identify the hardware voice allocator. Check optional Computer note tone separately.
 5. Verify the output destination first. Test a white key, drag onto a black key and release. Compare the pitch and channel in MIDI Monitor, including A and B. Check tab changes and loss of focus while a note is down. Stop if a note sticks. Check computer audio with Simulator and hardware MIDI disconnected.
 
 ## Controlled test

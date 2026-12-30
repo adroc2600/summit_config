@@ -39,7 +39,32 @@ class Oled {
 public:
     bool active() const {return section.isNotEmpty();}
     bool patchPage() const {return (section=="Single" || section=="Multi") && page==0;}
-    bool patchSelection() const {return patchPage() && row<=2;}
+    bool patchSelection() const {return patchPage() && (section=="Multi" ? row>=2 : row<=2);}
+    static Screen home(const Session& session,const String& title,int selected=0) {
+        // Novation's Patch Information screens. Category is the browser filter,
+        // independent of the category tag stored with a sound.
+        const bool multi=session.routing.multi;
+        const auto slot=session.displayedSlot();
+        String number=str("—"), bank=str("—");
+        if (slot) {
+            number=String(slot->number).paddedLeft('0',3);
+            bank=String::charToString("ABCD"[slot->bank-1]);
+        } else if (session.program && session.programChannel==session.routing.global) {
+            number=String(*session.program).paddedLeft('0',3);
+        }
+        Screen lines{title.substring(0,16).paddedRight(' ',17)+(multi?"1/4":"1/1"),{},{},{}};
+        if (multi) {
+            lines[2]="MultiPatch "+number;
+            lines[3]="MultiBank  "+bank;
+        } else {
+            lines[1]="Patch      "+number;
+            lines[2]="Bank       "+bank;
+            lines[3]="Category   All";
+        }
+        if (selected==0) selected=multi?2:1;
+        if (lines[selected].isNotEmpty()) lines[selected]=lines[selected].paddedRight(' ',19)+">";
+        return lines;
+    }
     bool matrix() const {return section=="Mod" || section=="FX Mod";}
     String name() const {return section;}
     int index() const {return page;}
@@ -47,7 +72,7 @@ public:
     void rowSelect(int r) {row=jlimit(1,3,r);}
     int size() const {return matrix() ? (section=="Mod" ? 16 : 4) : int(pages.size());}
     void step(int delta) {
-        if (auto n=size()) { page=(page+delta+n)%n; row=1; }
+        if (auto n=size()) { page=(page+delta+n)%n; row=section=="Multi" && page==0 ? 2 : 1; }
     }
     void open(String menu,int position=0) {
         section=menu;
@@ -67,7 +92,17 @@ public:
                 // The name occupies the heading. Row 2 selects the patch number.
                 if (!fields.empty() && fields.front()->field=="Name") ++next;
             }
-            if (menu=="Osc") {
+            if (menu=="Multi") {
+                row=2;
+                // Patch, selected part, levels/split and octaves. Part A and
+                // B share the second page and follow the A/B buttons.
+                pages={{"MULTI",{nullptr}},{"PART",{}},{"MULTI LEVELS",{}},{"MULTI OCTAVES",{}}};
+                for (auto* f:fields) {
+                    if (f->group=="Patch" && f->field!="Name") pages[0].rows.push_back(f);
+                    if (f->group=="Levels and split") pages[2].rows.push_back(f);
+                    if (f->group=="Octaves") pages[3].rows.push_back(f);
+                }
+            } else if (menu=="Osc") {
                 add("OSC COMN 1",3);
                 add("OSC COMN 2",3);
                 for (int n=1;n<=3;++n) for (int i=0;i<2;++i) add("OSCILLATOR "+String(n),3);
@@ -115,7 +150,15 @@ public:
     Screen render(const Session& session,Part part,const String& title) const {
         Screen result{};
         if (!active()) return result;
-        if (matrix()) {
+        if (patchPage()) return home(session,title,row);
+        if (section=="Multi" && page==1) {
+            const auto* m=session.activeMulti();
+            const auto partName=m ? str(m->partNames[part==Part::b]) : str("—");
+            result[0]=partName.substring(0,16).paddedRight(' ',17)+"2/4";
+            result[1]=String(part==Part::b ? "Part B     " : "Part A     ")+str("—");
+            result[2]=str("Bank       —");
+            result[3]="Category   All";
+        } else if (matrix()) {
             const bool fx=section=="FX Mod";
             const auto slot=session.routes(part)[page+(fx?16:0)];
             auto name=[](const std::string& s){return s.empty()?str("—"):str(s);};
@@ -126,21 +169,10 @@ public:
         } else {
             auto& p=pages[size_t(page)];
             auto number=String(page+1)+"/"+String(size());
-            result[0]=patchPage() ? title : p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
+            result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
             for (int i=0;i<int(p.rows.size());++i) {
                 auto& f=*p.rows[size_t(i)];
                 auto value=oledValue(session,part,f);
-                const bool patch=(f.menu=="Single" || f.menu=="Multi") && f.group=="Patch";
-                if (patch && (f.menu=="Multi")==session.routing.multi) {
-                    if (f.field=="Name") value=title;
-                    if (auto slot=session.displayedSlot()) {
-                        if (f.field=="Number") value=String(slot->number).paddedLeft('0',3);
-                        if (f.field=="Bank") value=String::charToString("ABCD"[slot->bank-1]);
-                    }
-                }
-                if (auto* multi=session.activeMulti(); multi && f.field=="Name" && f.menu=="Multi" &&
-                    (f.group=="Part A selection" || f.group=="Part B selection"))
-                    value=str(multi->partNames[f.group=="Part B selection"]);
                 if (f.field=="Name" && f.menu=="Save") value=title;
                 if (f.menu=="Settings" && f.group=="MIDI" && session.routing.valid()) {
                     if (f.field=="Globl Chan") value=String(session.routing.global)+" app";

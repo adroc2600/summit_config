@@ -1,4 +1,4 @@
-Summit Studio 0.9.1 | Windows 11 x64 development preview
+Summit Studio 0.9.2 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -28,6 +28,8 @@ or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound. Match three distinct channels.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.
+Return via Single > Switch via A. If it stays in Multi, try Settings >
+Send Single > Switch via B. Use App only to match the current hardware mode.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
 Select a row and use Value -/+ to edit, or Page to browse. Mod Map shows
@@ -37,14 +39,18 @@ Mode changes require Summit firmware 2.2 or later. Layer, Split and Dual
 route the app keys only. Save can export the last received .syx file.
 Click or drag on the keys for a simulator tone. In USB mode the keys play
 the selected MIDI output even with parameter output off. Monitor the
-Summit for patch audio. Physical notes light the keys. Settings includes
+Summit for patch audio. Multi notes use Global unless you select an app
+layout override. Active Voices estimates held notes. Settings includes
 an optional Computer note tone.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Front Panel graphs estimate filter, envelope and LFO movement from the
 patch and performance. Drag the filter graph for cutoff. Shift-drag for resonance. Wheels and Animate pads
 use the selected output independently of parameter output. Use Hold for
-latched Animate. Select menus on the physical Summit separately.
+latched Animate or hold an on-screen note and press 1 or 2 on your keyboard.
+Click either assignment below the keyboard for its Mod Map routes.
+Animate presses use 127 by default. Clear Animate press 127 to send 1.
+Incoming mapped edits select app menu rows. Open hardware menus separately.
 
 Optional check: Close the app and run Check.cmd in this folder. This runs
 offline protocol, capture and panel checks and prints a path to temporary

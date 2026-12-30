@@ -60,6 +60,10 @@ struct ModRoute {
     std::string a, b, destination;
     std::optional<int> depth;
     bool active() const { return depth && *depth!=0; }
+    bool usesAnimate(int index) const {
+        const auto pad=index==0 ? "Animate1" : "Animate2";
+        return a==pad || b==pad;
+    }
     bool operator==(const ModRoute&) const = default;
 };
 using Routes=std::array<ModRoute,20>;
@@ -71,6 +75,10 @@ public:
     bool playKey(Part, int number, int velocity, TimeMs, const SendNote&);
     void releaseKey(TimeMs, const SendNote&);
     Keys keys(std::optional<Part> part={}) const;
+    // Counts of held notes for the two LED rows, not hardware voice IDs.
+    std::array<int,2> voiceActivity(Part selected) const;
+    int multiMode() const;
+    bool fullScalePads=true;
     PerformanceState wheelPositions(Part part) const { return wheels[int(part)]; }
     using SendPerformance=std::function<bool(Performance)>;
     bool perform(Part, Gesture, int value, TimeMs, const SendPerformance&);
@@ -121,7 +129,7 @@ public:
     int knobTarget(Part part,int id) const;
     bool showingLfo4(Part part) const { return fourth[int(part)]; }
     void switchLfo(Part);
-    // App-keyboard routing only. The Multi dump remains the source of the hardware layout.
+    // -1 uses Global so the Summit can apply its layout. 0, 1 and 2 override the note route.
     int keyboardLayout=-1, splitNote=60;
     bool simulated = false, connected = false, armed = false, firmware21 = false;
     int delayMs = 100;

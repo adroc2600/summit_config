@@ -33,7 +33,7 @@ class Panel final : public Component, public SettableTooltipClient {
 public:
     Panel();
     void setView(int);
-    void setDisplay(const Session&, Part, int selected, const String& title, const String& program);
+    void setDisplay(const Session&, Part, int selected, const String& title);
     void resized() override;
     void paint(Graphics&) override;
     void mouseMove(const MouseEvent&) override;
@@ -41,11 +41,15 @@ public:
     void mouseDrag(const MouseEvent&) override;
     void mouseUp(const MouseEvent&) override;
     void focusLost(FocusChangeType) override;
+    bool keyPressed(const KeyPress&) override;
+    bool keyStateChanged(bool) override;
     void visibilityChanged() override;
     void releaseKey();
     void closeDisplay();
     void openMenu(String,int page=0);
     bool showingMenu() const {return oled.active() || inspected;}
+    bool inspectingAnimate() const {return inspected && inspected->section=="Animate";}
+    std::array<int,2> activeLights() const {return voices;}
     bool saving() const { return oled.name()=="Save"; }
     int inspectedSwitch() const;
     bool patchSelection() const { return oled.patchSelection(); }
@@ -85,11 +89,13 @@ private:
     const PanelItem* inspected=nullptr;
     PanelReadings lights;
     Session::Keys keys{};
+    std::array<int,2> voices{};
     unsigned context=0, inputRevision=0;
     int held=-1;
     bool keyGesture=false, latch=false, comparing=false;
     const PanelItem* dragging=nullptr;
-    std::array<bool,2> latched{};
+    std::array<bool,2> latched{}, shortcut{};
+    bool releaseShortcuts(bool all);
     int alternateId=-1, slot=-1;
     void stepPage(int delta);
     void dragController(const MouseEvent&);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 · Multi performance and patch display
+
+- Play Multi notes over Global by default. Keep Layer, Split and Dual as explicit note-routing overrides. Drive Active Voices from held MIDI notes.
+- Offer a hardware switch from the Settings mode menu. Return to Single via Part A or retry via Part B.
+- Restore the four-line Single and Multi patch pages, with a local All category filter. Follow incoming mapped menu values in the panel and Menus list.
+- Show each Animate assignment under the keyboard. Jump to its Mod Map slots or use computer keys 1 and 2 while holding an app note.
+- Accept Animate presses with values 1 and 127. The pads default to 127 with the chart value available in Settings. Physical behavior needs a Summit check.
+
 ## 0.9.1 · Patch navigation and Multi mode
 
 - Switch patches with Patch −/+ on the toolbar or panel without a confirmation. Lock patches blocks stepping and Load until you click Unlock. Load and hardware mode changes keep their own confirmations.

@@ -53,7 +53,7 @@ The [Summit appendix MIDI table](https://userguides.novationmusic.com/hc/en-gb/a
 | Chorus type | NRPN 0/111 | 0–2 for 2 Tap, 4 Tap, Ensemble. [Provisional range](docs/TRANSFER_RESEARCH.md) |
 | Arp On and Key Latch | NRPN 0/121 and 0/122 | 0–1 |
 | Mod matrix selection | NRPN 0/125 | 0–15 displayed as 1–16 |
-| Animate 1 and 2 Hold | CC 114 and 115 | 0–1 |
+| Animate 1 and 2 Hold | CC 114 and 115 | 0–1 for parameter edits. The [performance pad option](MIDI_PROTOCOL.md#keyboard-and-panel) can send 127 on press. |
 
 The next 11 panel addresses come from [supplementary Summit references](research/MIDI_INVENTORY.md). Their codes require physical confirmation.
 

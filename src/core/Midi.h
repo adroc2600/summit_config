@@ -17,6 +17,7 @@ enum class Gesture { pitch, modulation, animate1, animate2 };
 struct Performance {
     Gesture kind;
     int channel, value;
+    bool fullScalePad=false; // Performance press only. Parameter edits stay in the published 0..1 range.
     int neutral() const { return kind==Gesture::pitch ? 8192 : 0; }
     bool valid() const;
     CC bytes() const;

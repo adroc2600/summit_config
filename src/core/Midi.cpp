@@ -74,7 +74,10 @@ CC Performance::bytes() const {
     if (kind==Gesture::modulation) return {Byte(0xb0+channel-1),1,Byte(value)};
     const auto id=findParameter(kind==Gesture::animate1 ? "animate_1_hold" : "animate_2_hold");
     auto messages=encode(id,channel,value);
-    return messages.size()==1 ? messages.front() : CC{};
+    if (messages.size()!=1) return {};
+    auto cc=messages.front();
+    if (fullScalePad && value) cc[2]=127;
+    return cc;
 }
 
 static constexpr Byte modeMsb=62, modeLsb=0;
@@ -174,6 +177,9 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
     }
     for (int i = 0; i < int(registry.size()); ++i) {
         const auto& p = registry[i];
+        if (p.kind == Kind::cc && p.first == cc && value==127 &&
+            (p.id=="animate_1_hold" || p.id=="animate_2_hold"))
+            return {Event::cc,ch,i,1,description+" / "+std::string(p.name)+" / pressed"};
         if (p.kind == Kind::cc && p.first == cc)
             return {Event::cc, ch, i, value, description + " / " + std::string(p.name)
                 + (p.low >= 0 && !p.accepts(value) ? " / outside range" : "")};

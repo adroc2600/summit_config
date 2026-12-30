@@ -1,4 +1,4 @@
-# Development verification · 0.9.1
+# Development verification · 0.9.2
 
 Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -11,7 +11,7 @@ Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
-| coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception, exact Single C017 bytes, the Global mode NRPN, Multi B008 bank and program bytes, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
+| coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception, exact Single C017 bytes, the Global mode NRPN, Multi B008 bank and program bytes, one Global Multi note, Animate on A and B, return to Single via A, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
 
@@ -28,6 +28,8 @@ The virtual CoreMIDI test checks 57 controller messages after C017. It sends Osc
 Literal fixtures cover the 47 panel and 90 menu mappings. The core exercises all pitch values and modulation wheel values on all 16 channels, both pad messages, cleanup, simulator isolation, 256 normalized filter positions and off-grid rejection. Curve tests cover the three basic responses, dual combinations, slope, resonance, cutoff movement and four LFO families. Desktop checks include graph dragging, menu slot stepping, pitch spring return, modulation retention and reset, Animate Hold and release, Voice Mode, LFO Type and simulator layout selection. Virtual ports check the outgoing wheel and Animate bytes, resets and incoming wheels without echo. Physical controller, acoustic and OLED behavior remain unverified.
 
 ### Keyboard, indicator and modulation checks
+
+The 0.9.2 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, the two Animate shortcuts, the filtered Mod Map buttons and selection of incoming linked menu parameters. Interactive mode dialog choices and physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 

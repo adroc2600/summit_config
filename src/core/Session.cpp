@@ -113,11 +113,14 @@ bool Session::playKey(Part part, int number, int velocity, TimeMs now, const Sen
     if (!connected || selection || preview || !routing.channel(part) || number<0 || number>127 ||
         velocity<=0 || velocity>127) return false;
     releaseKey(now,send);
+    // In the default Multi route let the Summit apply its own split, layer
+    // or selected Dual part. Explicit app layouts still send on part channels.
+    const bool global=routing.multi && keyboardLayout<0;
     const bool layer=routing.multi && keyboardLayout==0;
     if (routing.multi && keyboardLayout==1) part=number<splitNote ? Part::a : Part::b;
     const std::array targets{layer ? Part::a : part,Part::b};
     for (int i=0;i<(layer?2:1);++i) {
-        const Note note{routing.channel(targets[i]),number,velocity};
+        const Note note{global ? routing.global : routing.channel(targets[i]),number,velocity};
         if (!simulated && (!send || !send(note))) {
             releaseKey(now,send); // Roll back the first Note On if a layered send fails.
             return false;
@@ -149,7 +152,7 @@ Session::Keys Session::keys(std::optional<Part> part) const {
         for (size_t n=0;n<visible.size();++n)
             visible[n]=std::max(visible[n],incomingNotes[ch-1][n]);
     }
-    for (const auto& note:playing) if (note && (!part || routing.destination(note->channel)==part))
+    for (const auto& note:playing) if (note && (!part || note->channel==routing.global || routing.destination(note->channel)==part))
         visible[note->number]=Byte(note->velocity);
     return visible;
 }
@@ -486,7 +489,10 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn ||
                            (decoded.type==Event::pair && decoded.value>=0)) && decoded.index>=0) {
         const int id = decoded.index;
-        const bool isPanel=!simulated && (registry[id].control==Control::panel || registry[id].control==Control::toggle || registry[id].control==Control::menu);
+        const auto& parameter=registry[id];
+        const bool isPanel=!simulated && (parameter.control==Control::panel || parameter.control==Control::toggle ||
+            parameter.control==Control::menu || parameter.id.starts_with("mod_matrix_1_") ||
+            std::any_of(std::begin(menuFields),std::end(menuFields),[id](const MenuField& f){return f.parameter==id;}));
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
         else if (!target) {
             decoded.text += " / outside route";

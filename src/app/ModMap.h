@@ -11,6 +11,7 @@ class ModMap final : public Component,private ListBoxModel {
     std::vector<int> rows;
     String title;
     int active=0;
+public:
     static String full(const std::string& code) {
         if (code.empty()) return str("—");
         static const std::map<std::string,String> names{
@@ -38,6 +39,14 @@ class ModMap final : public Component,private ListBoxModel {
         if (auto it=names.find(code); it!=names.end()) return it->second;
         return str(code).replace("ModEnv","Mod Env ").replace("LFO","LFO ").replace("+/-",str("±"));
     }
+    void showAnimate(int pad) {
+        filtered.setToggleState(false,dontSendNotification);
+        search.setText("Animate "+String(pad+1),false);
+        rebuild();
+        list.setVerticalPosition(0);
+    }
+    int visibleRoutes() const { return int(rows.size()); }
+private:
     void rebuild() {
         rows.clear();
         auto term=search.getText().trim().removeCharacters(" ");

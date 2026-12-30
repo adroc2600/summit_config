@@ -26,7 +26,7 @@ void Session::observePerformance(Part part,Gesture kind,int value,TimeMs now,boo
 }
 
 bool Session::perform(Part part,Gesture kind,int value,TimeMs now,const SendPerformance& send) {
-    const Performance event{kind,routing.channel(part),value};
+    const Performance event{kind,routing.channel(part),value,fullScalePads};
     if (!connected || preview || selection || !event.valid()) return false;
     auto& active=gestures[int(kind)];
     if (active && active->channel!=event.channel) clearGesture(kind,now,send);
@@ -92,6 +92,36 @@ Routes Session::routes(Part part) const {
     return result;
 }
 
+int Session::multiMode() const {
+    if (multi && multi->original[429]<=2) return multi->original[429];
+    if (simulated && connected && routing.multi) return keyboardLayout>=0 ? keyboardLayout : program.value_or(0)%3;
+    return -1;
+}
+
+std::array<int,2> Session::voiceActivity(Part selected) const {
+    if (!routing.valid()) return {};
+    // Coalesce local notes and their MIDI echoes by pitch. Global Layer
+    // notes use both parts. Without the hardware split or Dual selection,
+    // attribute a Global note to the selected editor part.
+    auto held=[&](int ch,int note) {
+        if (incomingNotes[ch-1][note]) return true;
+        for (const auto& key:playing) if (key && key->channel==ch && key->number==note) return true;
+        return false;
+    };
+    const bool layer=multiMode()==0;
+    int a=0, b=0;
+    for (int note=0;note<128;++note) {
+        const bool global=held(routing.global,note);
+        if (!routing.multi) a+=global;
+        else {
+            a+=held(routing.a,note) || (global && (layer || selected==Part::a));
+            b+=held(routing.b,note) || (global && (layer || selected==Part::b));
+        }
+    }
+    if (!routing.multi) b=a>8 ? a-8 : 0;
+    return {a>8?8:a,b>8?8:b};
+}
+
 PanelReadings Session::indicators(Part part,bool compare) const {
     PanelReadings r;
     r.wheels=wheels[int(part)];
@@ -104,10 +134,9 @@ PanelReadings Session::indicators(Part part,bool compare) const {
     r.voice=value("voice_mode");
     r.glide=value("glide_on");
     r.octave=value("voice_keyboard_octave");
-    if (multi && multi->original[429]<=2) r.multiMode=multi->original[429];
+    r.multiMode=multiMode();
     r.keyboardLayout=keyboardLayout;
     r.splitNote=splitNote;
-    if (simulated && connected && routing.multi) r.multiMode=keyboardLayout>=0 ? keyboardLayout : program.value_or(0)%3;
     for (int i=0;i<3;++i) {
         const auto prefix="oscillator_"+std::to_string(i+1)+"_";
         r.range[i]=value(prefix+"range");
@@ -134,8 +163,7 @@ PanelReadings Session::indicators(Part part,bool compare) const {
     r.release={value("animate_1_rel"),value("animate_2_rel")};
     r.assignmentsKnown=activeSingle() || multi || (simulated && connected);
     for (auto& slot:routes(part)) if (slot.active()) {
-        if (slot.a=="Animate1" || slot.b=="Animate1") ++r.assignments[0];
-        if (slot.a=="Animate2" || slot.b=="Animate2") ++r.assignments[1];
+        for (int i=0;i<2;++i) if (slot.usesAnimate(i)) ++r.assignments[i];
     }
     return r;
 }

@@ -66,6 +66,9 @@ class MenuBrowser final : public Component, private ListBoxModel {
         }
         if ((single || f.menu=="Multi") && f.group=="Patch" && single!=session.routing.multi) {
             if (f.field=="Name") return {title,origin};
+            if (f.field=="Category") return {"All","App filter"};
+            if (f.field=="Number" && !session.displayedSlot() && session.program && session.programChannel==session.routing.global)
+                return {String(*session.program).paddedLeft('0',3),"MIDI"};
             if (auto slot=session.displayedSlot()) {
                 if (f.field=="Bank") return {String::charToString("ABCD"[slot->bank-1]),origin};
                 if (f.field=="Number") return {String(slot->number).paddedLeft('0',3),origin};
@@ -146,6 +149,19 @@ public:
         if (titles.contains(name)) section=name;
         search.setText({},false);
         rebuild();
+    }
+    bool follow(int id) {
+        if (id<0 || search.getText().trim().isNotEmpty()) return false;
+        for (const auto& field:menuFields) if (field.parameter==id) {
+            const auto menu=str(field.menu);
+            if (section!=menu) open(menu);
+            for (int i=0;i<int(rows.size());++i) if (rows[i]==&field) {
+                fields.selectRow(i);
+                fields.scrollToEnsureRowIsOnscreen(i);
+                return selectedField()==&field;
+            }
+        }
+        return false;
     }
     void update(String name,String source) {
         updateButtons();

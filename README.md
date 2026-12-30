@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.1 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.2 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
 
 ## Try the development build
 
@@ -14,7 +14,7 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. **Patch −/+** on the toolbar and panel switches immediately, even after edits. The first **Load** still asks for confirmation. **Lock patches** blocks both actions until you click **Unlock**.
 
-**Multi patches** — Match Global, Part A and Part B to three distinct channels in **Settings**. On Summit firmware 2.2 or later, click **Multi** on the app panel and confirm. If the app already shows Multi and the Summit is still in Single, choose **Settings → Send Multi**. Check the Summit display, then step through whole Multi patches. The part selector changes which sound you inspect and edit.
+**Multi patches** — Match Global, Part A and Part B to three distinct channels in **Settings**. On Summit firmware 2.2 or later, click **Multi** on the app panel and confirm. If the app already shows Multi and the Summit is still in Single, choose **Settings → Send Multi**. Check the Summit display, then step through whole Multi patches. The part selector changes which sound you inspect and edit. To return to Single, choose **Single → Switch via A**. If the Summit remains in Multi, try **Settings → Send Single → Switch via B**.
 
 **Patch names** — All 1,024 Single and Multi titles load automatically at startup from a built-in copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The app checks Novation for a newer list over HTTPS once per launch. It keeps the cached or built-in titles if offline. The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 
@@ -24,11 +24,11 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Explore a sound** — Open **Mod Map** to search both modulation matrices by source or destination. Select a row to jump to its slot on the panel.
 
-**Play notes** — Click or drag on the keyboard. Simulator plays a simple tone. In USB mode the keys play the connected instrument on Global or the chosen Multi part even when parameter output is disabled. Use the Summit’s audio outputs to hear the patch. Physical keys light the display. **Settings → Computer note tone** adds an optional pitch reference. See the [user guide](USER_GUIDE.md).
+**Play notes** — Click or drag on the keyboard. Simulator plays a simple tone. USB notes use Global by default so the Summit can apply its own Multi layout. The Layer, Split and Dual buttons override note routing. Keys work even when parameter output is disabled. Use the Summit’s audio outputs to hear the patch. Active Voices estimates activity from held notes. **Settings → Computer note tone** adds an optional pitch reference. See the [user guide](USER_GUIDE.md).
 
 **Front Panel** shows estimated modulation from patch settings, note gates, Animate, wheels and supported matrix routes. Drag across the filter graph for cutoff or Shift-drag vertically for resonance. These edits use MIDI when enabled. The graphs cannot measure instantaneous hardware modulation or audio. Use the instrument to open its own OLED menus.
 
-**Performance controls** — Drag either wheel. Pitch returns to centre. Press and release an Animate pad, or click Hold first to latch it. These gestures send to the selected part even when parameter output is off. Look for Animate assignments in Mod Map.
+**Performance controls** — Drag either wheel. Pitch returns to centre. Press and release an Animate pad, or click Hold first to latch it. These gestures send to the selected part even when parameter output is off. Click either assignment below the keyboard to see the related Mod Map slots. Hold an on-screen key and press **1** or **2** on your computer to audition the pads. If necessary, clear **Settings → Animate press 127** to send the documented Hold value of 1.
 
 Every knob has a readout. There are 208 MIDI mappings for 49 knobs, four amp faders, Glide On, 47 other panel functions, 17 alternate knob targets and 90 menu parameters. See [all 66 buttons](reports/buttons.csv) for the behavior and limits of each one. Master Volume and Arp Tempo are the two local markers. See the [mapping list](PARAMETER_REFERENCE.md). FM amounts and tuning selection require confirmation of firmware 2.1 or later. The Single and Multi buttons can request mode changes on firmware 2.2 or later. Save your edits before switching. The app separates observed values from unconfirmed edits. The [read-only request](MIDI_PROTOCOL.md) still needs physical verification. Capture can preserve and compare complete SysEx frames. The [hardware procedure](HARDWARE_TESTING.md) explains how to collect the evidence needed for additional layouts.
 

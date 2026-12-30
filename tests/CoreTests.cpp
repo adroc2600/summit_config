@@ -926,6 +926,47 @@ Bytes multiFixture() {
     return a;
 }
 
+void testPerformanceRouting() {
+    Session s;
+    std::vector<Bytes> sent;
+    auto play=[&](Note key){auto bytes=key.bytes(); sent.emplace_back(bytes.begin(),bytes.end()); return true;};
+    s.configure({false,5,6,10},false,true,true,0);
+    for (int n=0;n<18;++n) s.receive(Bytes{0x94,Byte(43+n),81},1);
+    CHECK(s.voiceActivity(Part::single)==std::array{8,8});
+    s.receive(CC{0xb4,123,0},2);
+    CHECK(s.voiceActivity(Part::single)==std::array{0,0});
+    s.configure({true,5,6,10},false,true,true,3);
+    auto patch=multiFixture();
+    patch[429]=0;
+    s.receive(patch,4);
+    CHECK(s.playKey(Part::a,60,92,5,play));
+    CHECK(s.keys(Part::a)[60]==92 && s.keys(Part::b)[60]==92);
+    CHECK(s.voiceActivity(Part::a)==std::array{1,1});
+    s.receive(Bytes{0x94,60,92},6);
+    CHECK(s.voiceActivity(Part::a)==std::array{1,1});
+    s.releaseKey(7,play);
+    CHECK(sent==std::vector<Bytes>{{0x94,60,92},{0x84,60,0}});
+    s.receive(Bytes{0x94,60,0},8);
+    s.receive(Bytes{0x95,68,87},9);
+    s.receive(Bytes{0x99,72,108},9);
+    CHECK(s.voiceActivity(Part::b)==std::array{1,1});
+    s.receive(Bytes{0x85,68,0},10);
+    CHECK(s.voiceActivity(Part::b)==std::array{0,1});
+    s.receive(CC{0xb9,120,0},11);
+    CHECK(s.voiceActivity(Part::a)==std::array{0,0});
+    s.fullScalePads=false;
+    CHECK(s.perform(Part::b,Gesture::animate1,1,12,[&](Performance p){
+        CHECK(p.bytes()==CC{0xb9,114,1}); return true;
+    }));
+    s.releasePerformance(13,[&](Performance p){ CHECK(p.bytes()==CC{0xb9,114,0}); return true; });
+    s.enable(true);
+    CHECK(s.switchMode(Part::a,false,14,[](CC){return true;}));
+    CHECK(s.playKey(Part::single,64,99,15,play));
+    CHECK(s.voiceActivity(Part::single)==std::array{1,0});
+    s.releaseKey(16,play);
+    CHECK(s.voiceActivity(Part::single)==std::array{0,0});
+}
+
 void testMultiSelection() {
     Session s;
     s.configure({false,7,4,15},false,true,true,0);
@@ -1084,7 +1125,7 @@ void testPerformanceAndCurves() {
     CHECK(!s.get(p,parameter("animate_1_hold")).live);
     s.releasePerformance(6,send);
     s.releasePerformance(7,send);
-    CHECK(wire==std::vector<CC>{{0xe2,127,127},{0xb2,1,99},{0xb2,114,1},{0xb2,115,1},
+    CHECK(wire==std::vector<CC>{{0xe2,127,127},{0xb2,1,99},{0xb2,114,127},{0xb2,115,127},
         {0xe2,0,64},{0xb2,1,0},{0xb2,114,0},{0xb2,115,0}});
     CHECK(s.indicators(p).wheels==PerformanceState{});
     for (int ch=1;ch<=16;++ch) {
@@ -1098,7 +1139,22 @@ void testPerformanceAndCurves() {
     }
     s.receive(CC{0xe2,1,32},8);
     s.receive(CC{0xb1,1,123},9);
+    s.receive(CC{0xb2,114,127},10);
+    s.receive(CC{0xb2,115,127},10);
+    CHECK(s.indicators(p).animate==std::array<int,2>{1,1});
+    s.receive(CC{0xb2,115,0},10);
+    CHECK(s.indicators(p).animate[1]==0);
     s.receive(CC{0xb2,114,1},10);
+    for (int channel=1;channel<=16;++channel) for (auto kind:{Gesture::animate1,Gesture::animate2}) {
+        for (int v=0;v<=127;++v) {
+            const Performance pad{kind,channel,v,true};
+            CHECK(pad.valid()==(v<=1));
+            if (v>1) continue;
+            const Byte id=kind==Gesture::animate1 ? 114 : 115;
+            CHECK(pad.bytes()==CC{Byte(0xaf+channel),id,Byte(v?127:0)});
+            CHECK(Performance{kind,channel,v,false}.bytes()==CC{Byte(0xaf+channel),id,Byte(v)});
+        }
+    }
     CHECK(s.indicators(p).wheels.pitch==4097 && s.indicators(Part::a).wheels.modulation==123);
     CHECK(s.indicators(p).animate[0]==1 && !s.get(p,parameter("animate_1_hold")).pending);
     s.tick(11,noOutput);
@@ -1259,7 +1315,7 @@ void testKeyboardAndIndicators() {
     CHECK(s.playKey(Part::a,65,90,13,send));
     s.releaseKey(14,send);
     s.releaseKey(15,send);
-    CHECK(sent==std::vector<std::array<Byte,3>>{{0x92,63,80},{0x82,63,0},{0x91,65,90},{0x81,65,0}});
+    CHECK(sent==std::vector<std::array<Byte,3>>{{0x90,63,80},{0x80,63,0},{0x90,65,90},{0x80,65,0}});
     sent.clear();
     s.keyboardLayout=0;
     CHECK(s.playKey(Part::b,61,81,15,send) && s.keys()[61]==81);
@@ -1637,6 +1693,7 @@ int main(int argc, char** argv) {
         testCurrentReads();
         testMulti();
         testMultiSelection();
+        testPerformanceRouting();
         testPatchSelection();
         testSnapshots();
         testButtonSync();

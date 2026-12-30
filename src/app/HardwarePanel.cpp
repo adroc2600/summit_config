@@ -555,8 +555,30 @@ void Panel::dragKey(const MouseEvent& e) {
     const int velocity=jlimit(44,120,44+roundToInt((p.y-1218)*.27f));
     if (onKey) onKey(number,velocity);
 }
+// Keep the mouse available to sustain a note while auditioning a pad.
+// Only own a shortcut while this panel owns the on-screen key.
+bool Panel::keyPressed(const KeyPress& key) {
+    const int pad=key.getKeyCode()-'1';
+    if (!keyGesture || held<0 || pad<0 || pad>1 || key.getModifiers().isAnyModifierKeyDown()) return false;
+    if (!shortcut[pad] && !latched[pad]) {
+        shortcut[pad]=true;
+        onGesture(pad ? Gesture::animate2 : Gesture::animate1,1);
+    }
+    return true;
+}
+bool Panel::releaseShortcuts(bool all) {
+    bool released=false;
+    for (int i=0;i<2;++i) if (shortcut[i] && (all || !KeyPress::isKeyCurrentlyDown('1'+i))) {
+        shortcut[i]=false;
+        onGesture(i ? Gesture::animate2 : Gesture::animate1,0);
+        released=true;
+    }
+    return released;
+}
+bool Panel::keyStateChanged(bool down) {return !down && releaseShortcuts(false);}
 void Panel::releaseKey() {
     keyGesture=false;
+    releaseShortcuts(true);
     if (held<0) return;
     held=-1;
     if (onKey) onKey(-1,0);
@@ -661,7 +683,7 @@ void Panel::cancelHold() {
 void Panel::focusLost(FocusChangeType) { releaseControls(); }
 void Panel::visibilityChanged() { if (!isShowing()) releaseControls(); }
 void Panel::mouseUp(const MouseEvent&) { releaseControls(); }
-void Panel::setDisplay(const Session& session, Part target, int selected, const String& title, const String& program) {
+void Panel::setDisplay(const Session& session, Part target, int selected, const String& title) {
     const bool changed=context!=session.contextId || target!=part;
     if (context!=session.contextId) {
         latch=false;
@@ -687,9 +709,9 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
             if (registry[input->id].id=="mod_matrix_selection" && slot>=0) openMenu("Mod",slot);
             else if (registry[input->id].id=="mod_envelope_select") openMenu("Env",secondEnvelope?4:2);
             else if (registry[input->id].id=="lfo_3_4_select") openMenu("LFO",fourthLfo?8:6);
-            else if (registry[input->id].control==Control::menu) {
-                if (oled.follow(input->id)) inspected=nullptr;
-            } else for (const auto& c:panelItems) {
+            else if (registry[input->id].id.starts_with("mod_matrix_1_")) openMenu("Mod",0);
+            else if (oled.follow(input->id)) inspected=nullptr;
+            else for (const auto& c:panelItems) {
                 if (c.shape!=Shape::button || parameterId(c)!=input->id) continue;
                 oled.close();
                 inspected=&c;
@@ -698,21 +720,17 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
         }
     }
     auto noteState=session.keys();
-    const bool redraw=indications!=lights || noteState!=keys || lfoChanged;
+    const auto activity=session.voiceActivity(target);
+    const bool redraw=indications!=lights || noteState!=keys || activity!=voices || lfoChanged;
+    voices=activity;
     lights=indications;
     keys=noteState;
     const auto& p=registry[selected];
     const auto& s=session.get(target,selected);
     auto value = valueText(p,s.pending ? s.pending : s.value());
     auto colour = s.pending ? orange : p.localOnly() ? purple : cyan;
-    std::array<String,4> next {
-        title,
-        program+(target==Part::single?"   SINGLE":target==Part::a?"   PART A":"   PART B"),
-        str(p.label), String(s.fromPatch()?"Patch ":p.localOnly()?"Local ":"Live ")+valueText(p,s.value())
-            + (s.pending ? "  Edit "+value : "  Ref "+valueText(p,s.reference))
-    };
-    if (oled.active()) next=oled.render(session,target,title);
-    else if (inspected) {
+    auto next=oled.active() ? oled.render(session,target,title) : Oled::home(session,title);
+    if (!oled.active() && inspected) {
         next={str(inspected->section).toUpperCase(),str(inspected->name),setting(*inspected),title};
         const int id=parameterId(*inspected);
         if (id>=0 && session.get(target,id).pending) next[3]=session.simulated ? "Simulator" : "Edit / unconfirmed";
@@ -723,7 +741,7 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
         }
         if (inspected->section=="Multimode" && target!=Part::single) {
             next={"MULTI   KEYBOARD","Summit  "+setting(*inspected),
-                "App     "+(lights.keyboardLayout<0 ? String("Part") : choice(lights.keyboardLayout,{"Layer","Split","Dual"})),
+                "App     "+(lights.keyboardLayout<0 ? String("Global") : choice(lights.keyboardLayout,{"Layer","Split","Dual"})),
                 lights.keyboardLayout==1 ? "Split   MIDI "+String(lights.splitNote) : "App keys only"};
         }
         if (inspected->section=="Animate" && inspected->name=="Hold") next[1]=latch ? "Latch on" : "Latch off";
@@ -732,6 +750,12 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
             auto num=[](int v){return v<0 ? str("—"):String(v);};
             next={str(inspected->name).toUpperCase(),setting(*inspected),
                   "Attack     "+num(lights.attack[i]),"Release    "+num(lights.release[i])};
+            int row=2;
+            for (const auto& route:session.routes(target)) if (route.usesAnimate(i) && route.active()) {
+                next[row++]=str(route.destination).paddedRight(' ',11)+signedText(*route.depth);
+                if (row==4) break;
+            }
+            if (row==3) next[3]="Atk "+num(lights.attack[i])+"   Rel "+num(lights.release[i]);
         }
     }
     static const int ids[2][4]{
@@ -784,7 +808,8 @@ void Panel::paint(Graphics& g) {
             case Shape::led:
                 for(int i=0;i<16;++i) {
                     int x=232+(i%8)*14;
-                    lamp(g,x,1047+(i/8)*9);
+                    const auto tint=part!=Part::single && i<8 ? blue : amber;
+                    lamp(g,x,1047+(i/8)*9,i%8<voices[i/8],tint);
                     print(g,x,i<8 ? 1039:1063,String(i+1),7.8f,12);
                 }
                 break;
@@ -912,7 +937,8 @@ String Panel::describe(const PanelItem& c) const {
     if (c.section=="Menu" && c.context=="Navigation") return title+" / Browse the on-panel display.";
     if (c.shape==Shape::wheel) return title+"   /   Drag vertically. Double-click to reset.";
     if (c.section=="Multimode") return "Route app keys in Multi. Shift-click a key to set the app split. The Summit layout stays unchanged.";
-    if (c.section=="Animate") return c.name=="Hold" ? "Toggle latching. Turn Hold off to release both pads." : "Press to animate. Use Hold to latch.";
+    if (c.section=="Animate") return c.name=="Hold" ? "Toggle latching. Turn Hold off to release both pads." :
+        "Hold while playing, or use Hold to latch. Click the assignment below the keyboard to inspect its routes.";
     if (auto value=setting(c); value.isNotEmpty()) return title+"   /   "+value+
         (parameterId(c)>=0 ? "   /   Click to change" : "   /   Inspect");
     if (isLfoSelect(c)) return "Choose LFO 3 or 4 for the editor Rate knob.";
@@ -923,18 +949,19 @@ String Panel::describe(const PanelItem& c) const {
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";
     if (c.shape==Shape::encoder) return "Drag to change the selected control.";
-    if (c.shape==Shape::led) return "Active voice indicators are unavailable over this connection.";
+    if (c.shape==Shape::led) return "Estimated from held MIDI notes. In Multi, the blue row shows A and the orange row shows B.";
     return title+"   /   Hardware only in this build"+(c.context.empty()?String():"   /   "+str(c.context));
 }
 void Panel::mouseMove(const MouseEvent& e) {
     auto* c=itemAt(e.getPosition());
     const int note=keyAt(e.getPosition());
-    setTooltip(note>=0 ? "Play MIDI "+String(note) : c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
+    setTooltip(note>=0 ? "Play MIDI "+String(note)+". Hold 1 or 2 on the computer keyboard to trigger Animate." : c ? describe(*c):"Double-click a section to zoom. Double-click again for the full Summit.");
     setMouseCursor(c && (note>=0 || c->section=="Master" || setting(*c).isNotEmpty() || c->section=="Menu" || isPatchButton(*c) || opensMenu(*c) || isModSelect(*c) || isLfoSelect(*c) || c->shape==Shape::display || c->shape==Shape::encoder ||
                     (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
 void Panel::stepPage(int delta) {
+    if (!oled.active() && !inspected) openMenu(part==Part::single?"Single":"Multi");
     if (!oled.active()) { onInfo("Choose a menu first to browse its pages."); return; }
     oled.step(delta);
     onMenu(oled.name());
@@ -1022,7 +1049,10 @@ void Panel::mouseDown(const MouseEvent& e) {
         }
         else if (c->name=="Value +" || c->name=="Value -") {
             if (inspected && inspectedSwitch()<0) onInfo("Use this control directly or select a menu row.");
-            else onStep(c->name=="Value +"?1:-1);
+            else {
+                if (!inspected) openMenu(part==Part::single ? "Single" : "Multi");
+                onStep(c->name=="Value +"?1:-1);
+            }
         }
         else if (isLfoSelect(*c)) {
             if (raw<0 || raw!=int(fourthLfo)) onLfo();
