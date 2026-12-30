@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.5 · Shared MIDI channel and Init checks
+
+- Start USB MIDI on Global 1, Part A 1, Part B 1. Remember valid channel changes locally. Keep the simulator on separate channels.
+- Allow mode requests, whole-patch changes, current reads and Global notes on a shared channel. Keep Multi parts separate in the editor by using their patch data. Independent live part edits require distinct channels.
+- Mark a Single request as pending and retry once on its original part channel after a failed read if the connection stays idle. Report when a Single response is missing.
+- Prefer known Init slots. Check the returned sound name and skip mismatches on the next confirmed Initialise. Keep the factory name out of the current title while waiting for a reply.
+
 ## 0.9.4 · Unison and the Value encoder
 
 - Active Voices estimates each part’s voice use from Unison and Voice Mode. A held key at Unison 4 lights four lamps.

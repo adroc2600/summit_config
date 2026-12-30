@@ -111,7 +111,7 @@ private:
     String setting(const PanelItem&) const;
     std::array<State,4> modulation{};
     bool secondEnvelope=false, fourthLfo=false;
-    bool simulated=false, draggingPatch=false;
+    bool simulated=false, draggingPatch=false, retrySingle=false;
     int adjustment=-1;
     TimeMs adjustmentUntil=0;
     std::optional<PatchSlot> currentSlot;

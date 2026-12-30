@@ -185,6 +185,7 @@ class Studio final : public Component, private Timer {
     TextButton setA{"Set A"}, setB{"Set B"}, exportPair{"Export pair"}, sample{"Test frame"}, partial{"Partial frame"};
     TextEditor notes, differences;
     ComboBox mode, endpoint, inputs, outputs, global, chA, chB;
+    Routing usbChannels{false,1,1,1};
     TextButton sendMode{"Send Single"};
     ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable parameter output"};
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"}, usbEdits{"Connect USB"};
@@ -299,7 +300,8 @@ public:
             if (id==findParameter("mod_matrix_selection") && !session.armed) return;
             auto& param=registry[id];
             if (!session.canEdit(part,id)) {
-                message(!session.firmware21 && param.firmware=="2.1" ?
+                message(session.routing.sharedMulti() ? "Part edits need different Global, A and B channels on both devices." :
+                    !session.firmware21 && param.firmware=="2.1" ?
                     "Confirm Summit firmware 2.1 or later in Settings before using this control." :
                     session.previewing() ? "File preview is read only." :
                     "Check USB edits, MIDI ports and channels in Settings. Set Summit CC/NRPN to Rec+Tran.");
@@ -326,7 +328,8 @@ public:
         };
         instrument.onGesture=[this](Gesture kind,int value) {
             if (!session.perform(part,kind,value,nowMs(),[this](Performance p){return devices.perform(p);}))
-                message("Performance control unavailable. Leave preview and check the selected Summit input and output.");
+                message(session.routing.sharedMulti() ? "Use distinct channels on both devices for part wheels and Animate." :
+                    "Performance control unavailable. Leave preview and check the selected Summit input and output.");
             else if (value && (kind==Gesture::animate1 || kind==Gesture::animate2)) {
                 const auto lamps=session.indicators(part);
                 const int index=kind==Gesture::animate2;
@@ -371,25 +374,18 @@ public:
         };
         modMap.onEdit=instrument.onEdit;
         instrument.onInitialise=[this] {
-            const String init=session.routing.multi ? "Init Multi" : "Init Patch";
-            for (int number=0;number<128;++number) {
-                const PatchSlot slot{4,number};
-                if (!simulated) {
-                    const auto* saved=session.savedSingle(slot);
-                    if (saved && str(saved->name)!=init) continue;
-                    if (names.custom(session.routing.multi,slot) && names.lookup(session.routing.multi,slot)!=init) continue;
-                    if (session.displayedSlot()==slot && session.hasCurrent() && currentName()!=init) continue;
-                }
-                choosePatch(slot,PatchAction::initialise);
-                return;
-            }
-            message("Bank D has no known Init slot. Use Initialise on the Summit.");
+            if (auto slot=initialSlot()) choosePatch(*slot,PatchAction::initialise);
+            else message("Bank D has no known Init slot. Use Initialise on the Summit.");
         };
         instrument.onMode=[this](bool multi) {
             if (simulated) mode.setSelectedId(multi?2:1,sendNotificationSync);
             else chooseMode(multi);
         };
         instrument.onLayout=[this](int layout) {
+            if (session.routing.sharedMulti()) {
+                message("Shared MIDI channel. The Summit handles the keyboard layout.");
+                return;
+            }
             if (!session.routing.multi || !session.routing.valid() || session.previewing()) {
                 message("Select Multi and match both part channels to route the app keyboard.");
                 return;
@@ -538,10 +534,11 @@ private:
     void refreshPrograms();
     PatchSlot destination() const { return {bank.getSelectedId(),programs.getSelectedId()-1}; }
     void stepField(const MenuField&,int);
+    std::optional<PatchSlot> initialSlot() const;
     void chooseMode(bool,bool fromMenu=false);
     bool confirmPatch(PatchAction) const;
     void choosePatch(PatchSlot,PatchAction=PatchAction::load);
-    void sendPatch(PatchSlot);
+    void sendPatch(PatchSlot,PatchAction);
     String currentName() const;
     String patchPosition() const;
     String patchText() const;
@@ -637,7 +634,7 @@ void Studio::chooseBackup() {
             if (s.routing.multi) {
                 safe->message(s.importMulti(bytes) ?
                     "Multi file preview. Select A or B to inspect each part. Change patches to resume MIDI." :
-                    "No changes. Check that the three MIDI channels differ and use one Mcurrent export.");
+                    "Check the MIDI channels and use one Mcurrent export.");
                 safe->sync();
                 return;
             }
@@ -663,7 +660,9 @@ void Studio::refreshPrograms() {
         auto name=simulated ? str(Session::simulatedName(slot,session.routing.multi)) : names.lookup(session.routing.multi,slot);
         if (simulated && session.displayedSlot()==slot && !session.patchName.empty())
             name=str(session.patchName);
-        if (!simulated && !names.custom(session.routing.multi,slot)) {
+        if (session.initCheck()!=InitCheck::none && session.displayedSlot()==slot)
+            name=currentName();
+        else if (!simulated && !names.custom(session.routing.multi,slot)) {
             if (session.observedSlot==slot && session.hasCurrent()) name=currentName();
             else if (const auto* saved=session.savedSingle(slot)) name=str(saved->name);
         }
@@ -675,6 +674,9 @@ void Studio::refreshPrograms() {
 
 String Studio::currentName() const {
     if (simulated || !session.patchName.empty()) return str(session.patchName);
+    if (session.initCheck()==InitCheck::sent && !session.hasCurrent()) return {};
+    if (session.initCheck()==InitCheck::different && session.hasCurrent())
+        return str(session.routing.multi ? session.activeMulti()->name : session.activeSingle()->name);
     const auto slot=session.displayedSlot();
     if (slot && names.custom(session.routing.multi,*slot)) return names.lookup(session.routing.multi,*slot);
     if (const auto* patch=session.activeMulti()) return str(patch->name);
@@ -723,6 +725,23 @@ void Studio::stepField(const MenuField& field,int delta) {
     instrument.onEdit(id,jlimit(p.low,p.high,*value+delta));
 }
 
+std::optional<PatchSlot> Studio::initialSlot() const {
+    if (simulated) return PatchSlot{4,0};
+    const bool multi=session.routing.multi;
+    const String init=multi ? "Init Multi" : "Init Patch";
+    // Prefer an imported Init or a local Init label over a factory title.
+    // Skip known replacements and slots that already failed the name check.
+    for (bool known:{true,false}) for (int number=127;number>=0;--number) {
+        const PatchSlot slot{4,number};
+        if (!session.canInitialiseFrom(slot)) continue;
+        const bool labelled=names.custom(multi,slot);
+        if (labelled && names.lookup(multi,slot)!=init) continue;
+        if (known && !session.savedSingle(slot) && !labelled) continue;
+        return slot;
+    }
+    return {};
+}
+
 void Studio::chooseMode(bool multi,bool fromMenu) {
     if (simulated) return;
     if (!session.armed || !devices.inputOpen() || !devices.outputOpen()) {
@@ -733,7 +752,7 @@ void Studio::chooseMode(bool multi,bool fromMenu) {
     const auto source=multi ? Part::single : (part==Part::b ? Part::b : Part::a);
     const int channel=route.modeChannel(source,multi);
     if (!channel) {
-        message("Match Global, A and B to three distinct channels in Settings first.");
+        message("Match the Summit channels in Settings. Use three distinct channels or one shared channel.");
         return;
     }
     if (!multi) {
@@ -793,13 +812,13 @@ void Studio::choosePatch(PatchSlot slot,PatchAction action) {
         return;
     }
     if (!session.routing.valid()) { message("Check the MIDI channels in Settings."); return; }
-    if (!confirmPatch(action)) return sendPatch(slot);
+    if (!confirmPatch(action)) return sendPatch(slot,action);
     const bool initialise=action==PatchAction::initialise;
     const auto title=String("Load ")+(initialise ? (session.routing.multi ? "Init Multi from " : "Init Patch from ") :
                                             (session.routing.multi ? "Multi " : "Single "))+str(slot.code())+"?";
     String detail="Match the mode on Summit and set Bank/Patch to Rec+Tran. Switching patches can discard unsaved edits.";
     if (initialise) {
-        detail="This loads a factory Init slot. If you replaced it, your saved sound will load instead. ";
+        detail="Set Bank/Patch to Rec+Tran. This loads a factory Init slot. If you replaced it, your saved sound will load instead. ";
         detail+=session.routing.multi ? "Both parts will change. " : "";
         detail+="Unsaved edits will be lost. Nothing is saved to the Summit.";
     }
@@ -808,20 +827,21 @@ void Studio::choosePatch(PatchSlot slot,PatchAction action) {
         +"\n\n"+detail+
          "\n\nLoad enables further patch changes until you lock patches or change the connection or routing.",
         "Load", "Cancel", this, ModalCallbackFunction::create(
-            [safe=Component::SafePointer<Studio>(this),context=session.contextId,slot](int ok){
+            [safe=Component::SafePointer<Studio>(this),context=session.contextId,slot,action](int ok){
                 if (ok && safe && safe->session.contextId==context && !safe->simulated
                     && !safe->patchesLocked && safe->devices.inputOpen() && safe->devices.outputOpen()) {
                     safe->loadConfirmed=true;
-                    safe->sendPatch(slot);
+                    safe->sendPatch(slot,action);
                 }
             }));
 }
 
-void Studio::sendPatch(PatchSlot slot) {
+void Studio::sendPatch(PatchSlot slot,PatchAction action) {
     releasePerformance();
     const bool enabled=session.patchOutput();
     if (!simulated) session.enablePatches(true);
-    if (!session.requestPatch(slot,nowMs())) {
+    const bool queued=action==PatchAction::initialise ? session.requestInitialise(slot,nowMs()) : session.requestPatch(slot,nowMs());
+    if (!queued) {
         session.enablePatches(enabled);
         message("Patch was not queued. Wait for MIDI to settle and try again.");
     } else noticeUntil=0;
@@ -871,7 +891,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.4\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.9.5\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -898,10 +918,30 @@ void Studio::prepareSettings() {
     mode.addItemList({"Single","Multi"},1);
     endpoint.setSelectedId(2, dontSendNotification);
     mode.setSelectedId(1, dontSendNotification);
+    const auto channelFile=testingOnly ? File{} : File::getSpecialLocation(File::userApplicationDataDirectory)
+        .getChildFile("Summit Studio").getChildFile("usb-channels.txt");
+    if (channelFile.existsAsFile() && channelFile.getSize()<=32) {
+        auto values=StringArray::fromTokens(channelFile.loadFileAsString().trim()," ","");
+        if (values.size()==3 && values[0].containsOnly("0123456789") &&
+            values[1].containsOnly("0123456789") && values[2].containsOnly("0123456789")) {
+            Routing saved{true,values[0].getIntValue(),values[1].getIntValue(),values[2].getIntValue()};
+            if (saved.valid()) usbChannels=saved;
+        }
+    }
     for (auto* box : {&global,&chA,&chB}) {
         for (int i=1;i<=16;++i) box->addItem(String(i),i);
-        box->setSelectedId(box==&global ? 1 : box==&chA ? 2 : 3, dontSendNotification);
-        box->onChange = [this] { configure(); };
+        box->setSelectedId(box==&global ? usbChannels.global : box==&chA ? usbChannels.a : usbChannels.b, dontSendNotification);
+        box->onChange = [this,channelFile] {
+            configure();
+            if (simulated) return;
+            auto channels=session.routing;
+            channels.multi=true;
+            if (!channels.valid()) return;
+            usbChannels=channels;
+            if (channelFile!=File{} && (channelFile.getParentDirectory().createDirectory().failed() ||
+                !channelFile.replaceWithText(String(channels.global)+" "+String(channels.a)+" "+String(channels.b))))
+                message("USB channels changed for this session. Could not save the channel settings.");
+        };
     }
     mode.setTooltip("With USB edits on, Single switches immediately. Save any edits first.");
     mode.onChange = [this] {
@@ -947,6 +987,10 @@ void Studio::prepareSettings() {
     endpoint.onChange = [this] {
         releasePerformance();
         simulated = endpoint.getSelectedId() == 1;
+        const auto channels=simulated ? Routing{} : usbChannels;
+        global.setSelectedId(channels.global,dontSendNotification);
+        chA.setSelectedId(channels.a,dontSendNotification);
+        chB.setSelectedId(channels.b,dontSendNotification);
         fm.setToggleState(false, dontSendNotification);
         if (simulated) { devices.close(); configure(); }
         else refreshDevices(true);
@@ -1390,7 +1434,8 @@ void Studio::paint(Graphics& g) {
     const auto& p = registry[selectedTarget()];
     const auto& state = session.get(part,selectedTarget());
     const auto routeName = String(route.multi ? part == Part::a ? "Multi A" : "Multi B" : "Single")
-        + str("   ·   Ch ") + (route.channel(part) ? String(route.channel(part)) : str("—"));
+        + str("   ·   Ch ") + (route.channel(part) ? String(route.channel(part)) : str("—"))
+        + (route.sharedMulti() ? " shared" : "") + (session.singleCheck()!=SingleCheck::none ? " ?" : "");
     const auto program = patchPosition();
     int changes=0, pending=0;
     for (int id=0;id<int(registry.size());++id) {
@@ -1399,7 +1444,17 @@ void Studio::paint(Graphics& g) {
         pending += session.get(part,id).pending ? 1 : 0;
     }
     String readInfo;
-    if (session.readPending() && !session.backgroundRead()) readInfo="Reading the current patch from Summit...";
+    if (session.singleCheck()==SingleCheck::retrying && session.readPending())
+        readInfo="Retrying Single. Waiting for the Summit to return a Single sound.";
+    else if (session.singleCheck()==SingleCheck::failed && !session.readPending())
+        readInfo="Single unconfirmed. Check the Summit mode, part channels and CC/NRPN Rec+Tran. Click Single to retry.";
+    else if (session.singleCheck()==SingleCheck::sent || session.singleCheck()==SingleCheck::retrying)
+        readInfo=session.autoReading() ? "Single requested. Waiting for the Summit..." : "Single requested. Check the Summit or use Read patch.";
+    else if (session.initCheck()==InitCheck::sent && !session.autoReading() && !session.readPending())
+        readInfo="Init requested. Click Read patch to check the sound returned by the Summit.";
+    else if (session.initCheck()==InitCheck::different && !session.readPending())
+        readInfo="Summit returned a different sound. Check Bank/Patch Rec+Tran. Initialise will try another Bank D slot.";
+    else if (session.readPending() && !session.backgroundRead()) readInfo="Reading the current patch from Summit...";
     else if (session.readStatus()==PatchRead::wrongMode)
         readInfo=route.multi ? "Received a Single. Select Multi on the Summit or use Settings > Send Multi, then retry." :
                                "Received a Multi. Select Single on the Summit or use Settings > Send Single, then retry.";
@@ -1429,6 +1484,9 @@ void Studio::paint(Graphics& g) {
     }
     else if (page==0 && !detailed() && instrument.showingMenu()) {
         label(g,bottom,instrument.displaySummary(),14,mint,true);
+    }
+    else if (page==0 && route.sharedMulti()) {
+        label(g,bottom,"Shared channel. Reads, notes and patch changes use Global. Use distinct channels on both devices for part edits.",14,soft);
     }
     else if (page==0 && !selectionVisible()) {
         label(g,bottom,"Double-click the panel background to return to the full Summit.",14,soft);
@@ -1572,7 +1630,9 @@ void Studio::paint(Graphics& g) {
                           "Export pinned frames before changing settings."})
             label(g,info.removeFromTop(24),line,14,soft);
         info = right.reduced(24,0).withTrimmedTop(392);
-        label(g,info.removeFromTop(24),route.valid() ? "FM amounts and tuning selection require firmware 2.1 confirmation." : "Use three distinct MIDI channels.",14,orange,true);
+        label(g,info.removeFromTop(24),route.shared() ? "Shared channel. Use distinct channels to edit Multi parts." :
+            route.valid() ? "FM amounts and tuning selection require firmware 2.1 confirmation." :
+            "Match all three channels or give each one a different number.",14,orange,true);
         label(g,info.removeFromTop(24),"USB keys play even with parameter output off.",14,soft);
         label(g,info.removeFromTop(24),"For patch changes set Bank/Patch to Rec+Tran.",14,soft);
     }
@@ -1580,10 +1640,21 @@ void Studio::paint(Graphics& g) {
 
 bool Studio::smoke(const File& directory) {
     stopTimer();
+    if (!session.routing.shared() || global.getSelectedId()!=1 || chA.getSelectedId()!=1 || chB.getSelectedId()!=1) return false;
     if (simulated || endpoint.getSelectedId()!=2 || !arm.getToggleState() || !autoRead.getToggleState() ||
         session.armed || session.autoReading() || names.loading()) return false;
+    if (initialSlot()!=PatchSlot{4,127}) return false;
+    chA.setSelectedId(2,sendNotificationSync);
+    chB.setSelectedId(3,sendNotificationSync);
+    if (usbChannels.shared() || usbChannels.a!=2 || usbChannels.b!=3) return false;
+    chA.setSelectedId(1,sendNotificationSync);
+    chB.setSelectedId(1,sendNotificationSync);
+    if (!usbChannels.shared()) return false;
+    mode.setSelectedId(2,sendNotificationSync);
+    if (!session.routing.sharedMulti() || !session.routing.valid() || initialSlot()!=PatchSlot{4,127}) return false;
+    mode.setSelectedId(1,sendNotificationSync);
     endpoint.setSelectedId(1,sendNotificationSync);
-    if (!menus.checkInventory() || !NoteMonitor::checkPitch()) return false;
+    if (session.routing.shared() || !menus.checkInventory() || !NoteMonitor::checkPitch()) return false;
     setVisible(true); // JUCE hit testing skips invisible roots, even offscreen.
     if (!directory.createDirectory()) return false;
     TemporaryFile scratch;

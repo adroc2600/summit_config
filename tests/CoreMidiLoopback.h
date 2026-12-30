@@ -19,7 +19,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
     Devices devices;
     Session session;
     int attempts = 0;
-    bool started = false, backToSingle=false;
+    bool started = false, backToSingle=false, shared=false, initialising=false;
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& msg) override {
         if (msg.isController() && msg.getChannel() == 1 && msg.getControllerNumber() == 79
             && msg.getControllerValue() == 42) { arrived = true; return; }
@@ -63,7 +63,8 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb0,29,77},{0xb0,61,127}, {0xb0,14,64},{0xb0,46,0},
                 {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,1},
-                {0xb1,99,62},{0xb1,98,0},{0xb1,6,0}
+                {0xb1,99,62},{0xb1,98,0},{0xb1,6,0},
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,0}
             };
             const int i=panelStage.load();
             if (i<0 || i>=int(std::size(buttons)) || msg.getRawDataSize()!=3 ||
@@ -76,6 +77,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
             0xb0,0,0,0xb0,32,2,0xc0,8,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
+            0xb0,0,0,0xb0,32,4,0xc0,127,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7};
         const auto size=msg.getRawDataSize();
         if (count<0 || count+size>int(std::size(expected)) || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
@@ -147,13 +151,14 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         if (patchBytes<0) return finish(false,"Unexpected bank, program or read request data");
         const bool multi=session.routing.multi;
         if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
-                             (backToSingle && !multi && panelStage==63 && patchBytes==61) ||
+                             (backToSingle && !shared && !multi && panelStage==63 && patchBytes==61) ||
+                             (shared && !multi && panelStage==66 && patchBytes==(initialising?99:76)) ||
                              (multi && panelStage==60 && patchBytes==46 && session.sentSlot==PatchSlot{2,8}))) {
             // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
             Bytes response(multi ? 1039 : 527);
             constexpr Byte header[]{0xf0,0,0x20,0x29,1,0x11,1,0x33};
             std::copy(std::begin(header),std::end(header),response.begin());
-            constexpr std::string_view name="Virtual sound   ";
+            const std::string_view name=initialising ? "Init Patch      " : "Virtual sound   ";
             std::copy(name.begin(),name.end(),response.begin()+16);
             response[144]=82;
             response[160]=61;
@@ -170,13 +175,32 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         if (!sentFixture || !session.hasCurrent()) return;
         const int attack=findParameter("amp_envelope_attack");
         if (!multi) {
-            if (!session.activeSingle() || session.activeSingle()->name!="Virtual sound" ||
+            if (!session.activeSingle() || session.activeSingle()->name!=(initialising ? "Init Patch" : "Virtual sound") ||
                 session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
                 session.get(Part::single,attack).value()!=61)
                 return finish(false,"Invalid Single readback");
             if (backToSingle) {
-                finish(noteStage==4 && performanceStage==12 && panelStage==63 && patchBytes==61,
-                       "CoreMIDI loopback checked Single C017 to Multi B008 and back to Single, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies");
+                if (session.singleCheck()!=SingleCheck::none) return finish(false,"Missing Single readback");
+                if (!shared) {
+                    shared=true;
+                    session.configure({true,1,1,1},false,true,true,now);
+                    session.enable(true);
+                    session.enableAutoRead(true,now);
+                    if (!session.switchMode(Part::b,false,now,[this](CC cc){return devices.send(cc);}))
+                        return finish(false,"Could not request Single on shared channel 1");
+                    sentFixture=false;
+                    return;
+                }
+                if (!initialising) {
+                    initialising=true;
+                    session.enablePatches(true);
+                    if (!session.requestInitialise({4,127},now)) return finish(false,"Could not queue Init");
+                    sentFixture=false;
+                    return;
+                }
+                finish(noteStage==4 && performanceStage==12 && panelStage==66 && patchBytes==99 &&
+                       session.initCheck()==InitCheck::matched,
+                       "CoreMIDI loopback checked Single C017, Multi B008, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies, Single return on distinct and shared channels, D127 and Init Patch reply");
                 return;
             }
             if (!panelQueued) {

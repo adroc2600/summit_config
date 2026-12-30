@@ -722,6 +722,9 @@ void Panel::mouseUp(const MouseEvent&) {
     if (move) onStep(move); // One selection on release, never a burst of programs.
 }
 void Panel::setDisplay(const Session& session, Part target, const String& title,TimeMs now) {
+    retrySingle=session.singleCheck()==SingleCheck::failed ||
+        (!session.routing.multi && (session.readStatus()==PatchRead::wrongMode ||
+                                   (session.readStatus()==PatchRead::timedOut && !session.hasCurrent())));
     const bool changed=context!=session.contextId || target!=part;
     if (now>=adjustmentUntil && dragField!=adjustment) adjustment=-1;
     if (changed) {
@@ -1016,7 +1019,8 @@ String Panel::describe(const PanelItem& c) const {
     if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Drag the selected envelope slider";
     if (isPatchButton(c)) return title+"   /   Switch patches immediately. Save edits on the Summit first.";
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
-        return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
+        return retrySingle && c.name=="Single" ? "Retry Single on the Summit. Save any changes first." :
+            title+"   /   Select mode or open its patch page. Save any changes first.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";
     if (c.shape==Shape::encoder) return "Value   /   "+encoderValue+
         (adjusting() ? "   /   Drag to edit this value." : oled.patchSelection() || !showingMenu() ? "   /   Drag to browse. Release to select a patch or bank." :
@@ -1102,7 +1106,8 @@ void Panel::mouseDown(const MouseEvent& e) {
             onInitialise();
         }
         else if (opensMenu(*c)) {
-            if (c->section=="Master" && (c->name=="Single")!=(part==Part::single)) {
+            if (c->section=="Master" && ((c->name=="Single")!=(part==Part::single) ||
+                                          (c->name=="Single" && retrySingle))) {
                 onMode(c->name=="Multi");
                 if (!simulated) return;
             }

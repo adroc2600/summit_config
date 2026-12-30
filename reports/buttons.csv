@@ -1,7 +1,7 @@
 section,button,action,parameter_ids,behavior
-Master,Initialise,Patch selection,,Load factory Init from Bank D after confirmation. Multi replaces both parts.
+Master,Initialise,Patch selection,,Confirm a Bank D program and check the returned name with Auto-read. Multi replaces both parts.
 Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
-Master,Single,Mode request,,"With firmware 2.2 or later, return via the selected part without prompting or open the current mode page. Follows routed mode messages."
+Master,Single,Mode request,,"With firmware 2.2 or later, request Single on the selected part channel or open the current page. Supports a shared channel and a single idle retry. Follows routed mode messages."
 Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
 Master,Patch -,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Master,Patch +,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.

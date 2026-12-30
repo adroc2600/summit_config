@@ -1134,6 +1134,126 @@ void testPerformanceRouting() {
     CHECK(s.voiceActivity(Part::single)==std::array{0,0});
 }
 
+void testSharedChannels() {
+    Session s;
+    std::vector<Bytes> sent;
+    auto send=[&](auto bytes){sent.emplace_back(bytes.begin(),bytes.end());return true;};
+    int reads=0;
+    auto tick=[&](TimeMs t) {
+        s.tick(t,send,send,[&](BufferMode m){
+            CHECK((m==BufferMode::multi)==s.routing.multi);
+            ++reads;
+            return true;
+        });
+    };
+    for (int ch=1;ch<=16;++ch) {
+        Routing shared{true,ch,ch,ch};
+        CHECK(shared.valid() && shared.sharedMulti() && !shared.destination(ch));
+        CHECK(shared.modeChannel(Part::a,false)==ch && shared.modeChannel(Part::b,false)==ch);
+        CHECK(shared.modeChannel(Part::single,true)==ch);
+        shared.multi=false;
+        CHECK(shared.destination(ch)==Part::single);
+    }
+    s.configure({true,1,1,1},false,true,true,0);
+    s.enable(true);
+    s.enableAutoRead(true,0);
+    tick(200);
+    auto multi=multiFixture();
+    multi[429]=1; // Split, not a Layer
+    s.receive(multi,201);
+    CHECK(s.activeMulti() && s.get(Part::a,attack).value()==0 && s.get(Part::b,attack).value()==127);
+    s.receive(CC{0xb0,79,112},202);
+    CHECK(!s.lastPanelInput());
+    for (auto p:{Part::a,Part::b}) {
+        CHECK(!s.get(p,resonance).live && !s.edit(p,resonance,61,203));
+        CHECK(!s.perform(p,Gesture::animate1,1,204,[](auto){return false;}));
+    }
+    s.keyboardLayout=0;
+    CHECK(s.playKey(Part::b,60,88,205,[](Note n){return n.bytes()==std::array<Byte,3>{0x90,60,88};}));
+    CHECK(s.voiceActivity(Part::a)[1]==0);
+    s.releaseKey(206,[](Note){return true;});
+    CHECK(s.switchMode(Part::b,false,207,send));
+    CHECK(sent==std::vector<Bytes>{{0xb0,99,62},{0xb0,98,0},{0xb0,6,0}});
+    CHECK(s.singleCheck()==SingleCheck::sent);
+    tick(400);
+    s.receive(singleFixture(0,0,"Test Single"),401);
+    CHECK(!s.routing.multi && s.singleCheck()==SingleCheck::none && s.hasCurrent());
+    CHECK(s.edit(Part::single,resonance,61,402));
+    tick(403);
+    CHECK(sent.back()==Bytes{0xb0,79,61});
+    s.enablePatches(true);
+    sent.clear();
+    CHECK(!s.requestInitialise({1,17},405));
+    CHECK(s.requestInitialise({4,127},405));
+    tick(410);
+    tick(418);
+    CHECK(sent==std::vector<Bytes>{{0xb0,0,0},{0xb0,32,4},{0xc0,127}});
+    CHECK(s.initCheck()==InitCheck::sent && !s.hasCurrent());
+    s.receive(CC{0xb0,32,4},419);
+    s.receive(ProgramChange{0xc0,127},420);
+    tick(605);
+    s.receive(singleFixture(0,0,"Saved sound"),606);
+    CHECK(s.initCheck()==InitCheck::different && !s.canInitialiseFrom({4,127}));
+    CHECK(!s.requestInitialise({4,127},607) && s.requestInitialise({4,126},608));
+    tick(610);
+    tick(620);
+    tick(810);
+    s.receive(singleFixture(0,0,"Init Patch"),811);
+    CHECK(s.initCheck()==InitCheck::matched && s.activeSingle()->name=="Init Patch");
+    CHECK(s.switchMode(Part::single,true,820,send));
+    CHECK(sent.back()==Bytes{0xb0,6,1});
+    s.enablePatches(true);
+    CHECK(s.requestInitialise({4,127},830)); // The Multi bank is independent.
+    tick(905);
+    tick(912);
+    tick(1100);
+    std::copy_n("Init Multi      ",16,multi.begin()+411);
+    s.receive(multi,1101);
+    CHECK(s.initCheck()==InitCheck::matched && s.activeMulti()->name=="Init Multi");
+    CHECK(reads==5);
+    // One retry on the same explicit route. Never repeat indefinitely.
+    sent.clear();
+    CHECK(s.switchMode(Part::a,false,1200,send));
+    tick(1380);
+    tick(3180);
+    CHECK(s.singleCheck()==SingleCheck::retrying && sent.size()==6 && sent.back()==Bytes{0xb0,6,0});
+    tick(3360);
+    tick(5160);
+    tick(9000);
+    CHECK(s.singleCheck()==SingleCheck::failed && sent.size()==6);
+    CHECK(s.switchMode(Part::a,false,9100,send));
+    tick(9300);
+    s.receive(CC{0xb0,79,20},9400); // further control activity cancels retry
+    tick(11100);
+    CHECK(sent.size()==9 && s.get(Part::single,resonance).live==20);
+    CHECK(s.switchMode(Part::a,false,11200,send));
+    tick(11400);
+    s.receive(CC{0xb0,99,62},11401);
+    s.receive(CC{0xb0,98,0},11402);
+    s.receive(CC{0xb0,6,0},11403);
+    tick(13200);
+    CHECK(sent.size()==12 && s.singleCheck()==SingleCheck::none);
+    CHECK(s.switchMode(Part::a,false,13300,send));
+    tick(13500);
+    s.configure({true,1,2,3},false,true,true,13520);
+    tick(15800);
+    CHECK(sent.size()==15 && s.singleCheck()==SingleCheck::none && s.initCheck()==InitCheck::none);
+    s.enable(true);
+    CHECK(s.switchMode(Part::b,false,15810,send));
+    s.receive(CC{0xb2,99,62},15811);
+    s.receive(CC{0xb2,98,0},15812);
+    s.receive(CC{0xb2,6,0},15813);
+    CHECK(s.singleCheck()==SingleCheck::none && sent.size()==18);
+    tick(15830); // Drain the retired Single read before a fresh manual transfer.
+    s.enablePatches(true);
+    CHECK(s.requestInitialise({4,127},16000));
+    tick(16010);
+    tick(16020);
+    CHECK(s.initCheck()==InitCheck::sent && !s.readPending());
+    s.receive(singleFixture(0,0,"Manual"),16021);
+    CHECK(s.initCheck()==InitCheck::none && s.activeSingle()->name=="Manual");
+}
+
 void testMultiSelection() {
     Session s;
     s.configure({false,7,4,15},false,true,true,0);
@@ -1986,6 +2106,7 @@ int main(int argc, char** argv) {
         testSnapshots();
         testButtonSync();
         testModes();
+        testSharedChannels();
         testTransfersAndLoss();
         std::ofstream evidence(argv[1]);
         for (int id : summit::editorIds)

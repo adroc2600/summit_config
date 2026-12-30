@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.4 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.5 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -26,6 +26,13 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Repeat with Settings → Patch mode. App only may schedule a read but must never emit a mode NRPN. Check a confirmed Global Multi switch. Select A and return to Single with one click. Repeat with B. Neither return should prompt. Record the hardware Single indication and channel. Verify the app returns to Single and reads the new sound without sending the mode command back. Sweep LFO 1 rate and confirm it cannot change mode.
 5. In Multi first verify one Global note and its matching release with no layout override. Check the audio in Layer, Split and Dual and verify no doubled notes. Then check explicit Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
 6. Open Save on a received sound and export the frame. Compare it byte for byte with the received data. Repeat after a fresh read. Save any work and confirm that the target Bank D slot is still an Init sound before testing. Lock patches and check that Initialise is blocked. Unlock, cancel Initialise and check for no program change. Confirm Initialise and verify the named Global bank and program, then the current reply. Repeat for Init Multi with two expendable parts. No patch write should appear.
+
+## Shared channel 1 and Init readback
+
+1. Save work first. Record the instrument build and the firmware release shown by Components. Match Global, Part A and Part B to 1 on both sides. Use CC/NRPN and Bank/Patch Rec+Tran. Compare the two Multi parts with the current reply. Play one note and verify one Note On and one release.
+2. From Multi press Single and monitor `B0 63 3E`, `B0 62 00`, `B0 06 00`. Check the physical Single lamp and a fresh Single reply. On a silent test port verify at most one retry, and none after an edit, disarm or channel change.
+3. Confirm that the offered destination still contains a factory Init sound. On a factory bank expect D127, `B0 00 00`, `B0 20 04`, then `C0 7F`. Check the received name and sound on the instrument. A non-Init response should display the returned name and exclude that slot on the next explicit attempt. With patch lock on, verify zero selection messages.
+4. Verify that a shared-channel incoming knob message cannot change either part directly. Confirm a subsequent Multi read updates the correct part. Restore separate channels on both devices and verify independent A and B editing.
 
 ## Two-way switch checks
 

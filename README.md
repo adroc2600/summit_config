@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.4 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.5 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
 
 ## Try the development build
 
@@ -14,7 +14,7 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. **Patch −/+** on the toolbar and panel switches immediately, even after edits. The first **Load** still asks for confirmation. **Lock patches** blocks both actions until you click **Unlock**.
 
-**Multi patches** — Match Global, Part A and Part B to three distinct channels in **Settings**. On Summit firmware 2.2 or later, click **Multi** on the app panel and confirm. If the app already shows Multi and the Summit is still in Single, choose **Settings → Send Multi**. Check the Summit display, then step through whole Multi patches. The part selector changes which sound you inspect and edit. Click **Single** once to return using the selected part. Save any edits before switching. The app also follows incoming mode messages.
+**Multi patches** — Match **Global**, **Part A** and **Part B** to the Summit in **Settings**. USB starts at **1 / 1 / 1** and remembers valid channel changes. With one shared channel the app can request modes, change patches, play Global notes and read both parts. To edit Multi parts independently, use distinct channels on both devices, for example **1 / 2 / 3**. On Summit firmware 2.2 or later, click **Multi** on the app panel and confirm. If the app already shows Multi and the Summit is still in Single, choose **Settings → Send Multi**. Check the Summit display, then step through whole Multi patches. The part selector changes which sound you inspect and edit. Click **Single** once to request a return on the selected part’s channel. A question mark indicates that the request is unconfirmed. Save any edits before switching. The app also follows incoming mode messages.
 
 **Patch names** — All 1,024 Single and Multi titles load automatically at startup from a built-in copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The app checks Novation for a newer list over HTTPS once per launch. It keeps the cached or built-in titles if offline. The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 
@@ -22,7 +22,7 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Edit a switch** — Click Wave, Range, Shape Source or LFO 1/2 Type to cycle. Click a lamp or printed option to select it directly. Larger choices appear under the panel. The lamps and display follow incoming settings for the selected part. Patch changes clear old edits and retain the USB edits setting. Use **Read patch** to refresh the current settings if the instrument does not transmit a change.
 
-**Initialise** loads a factory Init slot in Bank D after confirmation. Check the named slot first if you have replaced factory sounds. In Multi this loads both parts. Use the hardware Initialise button to reset one part.
+**Initialise** requests a Bank D program after confirmation. It prefers a known Init slot and otherwise starts at D127. With Auto-read on it checks the returned patch name. If the sound differs, the next click offers another slot. Save your work before switching. In Multi this loads both parts. Use the hardware Initialise button to reset one part.
 
 **Edit modulation** in **Mod Map**. Select a slot and choose both sources, a destination and signed depth. Double-click the row to see the panel display. Matrix MIDI mappings need physical verification.
 

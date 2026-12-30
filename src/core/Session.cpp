@@ -13,7 +13,7 @@ static bool acceptsObservation(const Parameter& p,int value) {
 
 bool Routing::valid() const {
     auto inRange = [](int ch) { return ch > 0 && ch <= 16; };
-    return inRange(global) && (!multi || (inRange(a) && inRange(b) && a != b && global != a && global != b));
+    return inRange(global) && (!multi || shared() || (inRange(a) && inRange(b) && a != b && global != a && global != b));
 }
 
 int Routing::channel(Part part) const {
@@ -31,6 +31,8 @@ int Routing::modeChannel(Part source, bool nextMulti) const {
 }
 
 std::optional<Part> Routing::destination(int ch) const {
+    // A shared channel identifies the instrument, never an individual Multi part.
+    if (sharedMulti()) return {};
     for (auto part : {Part::single, Part::a, Part::b})
         if (ch != 0 && channel(part) == ch) return part;
     return {};
@@ -76,6 +78,9 @@ void Session::invalidate() {
     observedSlot.reset();
     sentSlot.reset();
     selection.reset();
+    singleResult=SingleCheck::none;
+    retrySingle.reset();
+    initResult=InitCheck::none;
     allowPatches = false;
     sentAt = -1;
     // Retain only the in-flight deadline so a late untagged reply is discarded.
@@ -99,6 +104,7 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
     gestures={};
     capture.reset();
     singles.clear();
+    failedInit={};
     ++backupRevision;
     routing = config;
     simulated = simulation;
@@ -107,7 +113,7 @@ void Session::configure(Routing config, bool simulation, bool online, bool firmw
     record({now, "INFO", 0, {}, (online ? std::string("Online") : "Disconnected")
         + (routing.multi ? " / Multi" : " / Single") + " / Global " + to_string(config.global)
         + " / A " + to_string(config.a) + " / B " + to_string(config.b)
-        + (config.valid() ? "" : " / invalid routing")});
+        + (!config.valid() ? " / invalid routing" : config.sharedMulti() ? " / shared Multi, part edits unavailable" : "")});
     if (simulated && online && routing.valid()) simulatePatch(0, now);
 }
 
@@ -118,8 +124,9 @@ bool Session::playKey(Part part, int number, int velocity, TimeMs now, const Sen
     releaseKey(now,send);
     // In the default Multi route let the Summit apply its own split, layer
     // or selected Dual part. Explicit app layouts still send on part channels.
-    const bool global=routing.multi && keyboardLayout<0;
-    const bool layer=routing.multi && keyboardLayout==0;
+    retrySingle.reset();
+    const bool global=routing.multi && (keyboardLayout<0 || routing.sharedMulti());
+    const bool layer=routing.multi && !global && keyboardLayout==0;
     if (routing.multi && keyboardLayout==1) part=number<splitNote ? Part::a : Part::b;
     const std::array targets{layer ? Part::a : part,Part::b};
     for (int i=0;i<(layer?2:1);++i) {
@@ -163,6 +170,7 @@ Session::Keys Session::keys(std::optional<Part> part) const {
 void Session::enable(bool on) {
     armed = on && connected && routing.valid() && !selection && !preview;
     if (!armed) {
+        retrySingle.reset();
         if (selection) selection->resumeEdits=false;
         outgoing.clear();
         replies.clear();
@@ -178,6 +186,7 @@ void Session::enable(bool on) {
 bool Session::canEdit(Part part, int id) const {
     if (preview || selection || !connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
     if (registry[id].localOnly()) return true;
+    if (routing.sharedMulti()) return false;
     return armed && writable(id)
         && (firmware21 || registry[id].firmware != "2.1");
 }
@@ -188,6 +197,7 @@ const State& Session::get(Part part, int id) const {
 
 bool Session::edit(Part part, int id, int raw, TimeMs now) {
     if (!canEdit(part, id) || !registry[id].accepts(raw)) return false;
+    retrySingle.reset();
     auto& state = states[int(part)][id];
     if (registry[id].localOnly()) {
         if (state.local == raw) return false;
@@ -412,6 +422,8 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         return;
     }
     auto decoded = decoder.decode(bytes, now);
+    // Never issue a delayed mode request over subsequent performance or control activity.
+    if (!bytes.empty() && bytes[0]<0xf0) retrySingle.reset();
     if (!bytes.empty() && bytes[0]<0xf8) lastActivity=now;
     if (!bytes.empty() && bytes[0] == 0xf0) {
         lastPartial = -1;
@@ -437,6 +449,11 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         // A return to Single can be reported on Global or the active part.
         const bool nextMulti=decoded.value==1;
         const bool source=decoded.channel==routing.global || (!nextMulti && target.has_value());
+        // After transmission the provisional route is Single. An indication
+        // on either configured part is still relevant to that pending switch.
+        if (!nextMulti && !routing.multi && singleResult!=SingleCheck::none &&
+            (source || decoded.channel==routing.a || decoded.channel==routing.b))
+            singleResult=SingleCheck::none;
         auto next=routing;
         next.multi=nextMulti;
         if (source && !preview && routing.valid() && next.valid() && nextMulti!=routing.multi)
@@ -450,7 +467,11 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         const auto lastObserved=observedSlot;
         const auto lastSent=sentSlot;
         const auto submitted=sentAt;
+        const bool initEcho=initResult==InitCheck::sent && lastSent && decoded.type==Event::program &&
+            decoded.channel==routing.global && decoded.value==lastSent->number && now-submitted<=500 &&
+            (decoded.bank ? decoded.bank==lastSent->bank : !decoded.bankSelected);
         invalidate();
+        if (initEcho) initResult=InitCheck::sent;
         if (decoded.type == Event::program) {
             enable(resumeEdits);
             program = decoded.value;
@@ -485,7 +506,9 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         const bool isPanel=!simulated && (parameter.editable() ||
             std::any_of(std::begin(menuFields),std::end(menuFields),[id](const MenuField& f){return f.parameter==id;}));
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
-        else if (!target) {
+        else if (routing.sharedMulti() && decoded.channel==routing.global) {
+            decoded.text += " / shared Multi, part unknown, use current patch read";
+        } else if (!target) {
             decoded.text += " / outside route";
             if (isPanel) panelInput=PanelInput{target,decoded.channel,id,++inputRevision};
         } else {
@@ -515,7 +538,7 @@ static constexpr TimeMs settleMs=180, readTimeoutMs=1800;
 
 void Session::enableAutoRead(bool on, TimeMs now) {
     autoRead=on && !simulated && connected && routing.valid();
-    if (!autoRead) readState=PatchRead::idle;
+    if (!autoRead) {readState=PatchRead::idle; retrySingle.reset();}
     else if (!hasCurrent() || lastRead<0) requestCurrent(now);
 }
 
@@ -624,6 +647,21 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
         }
         readState=PatchRead::idle;
         if (requested) lastRead=now;
+        if (single) {
+            singleResult=SingleCheck::none;
+            retrySingle.reset();
+        }
+        if (initResult==InitCheck::sent && !requested) initResult=InitCheck::none;
+        if (initResult==InitCheck::sent && requested) {
+            const auto& name=both ? both->name : single->name;
+            const bool match=name==(both ? "Init Multi" : "Init Patch");
+            initResult=match ? InitCheck::matched : InitCheck::different;
+            if (auto slot=displayedSlot(); slot && slot->bank==4) {
+                failedInit[routing.multi][slot->number]=!match;
+                record({now,match?"INFO":"WARN",routing.global,{},"Initialise "+slot->code()+
+                    (match ? " / received Init name" : " / unexpected current sound: "+name)});
+            }
+        }
         // Keep an unchanged read out of the program browser. Merge it so
         // the hardware can confirm edits even if the value did not change.
         if (requested && checking && receivedPatch() &&
@@ -668,7 +706,30 @@ bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send)
     }
     enterMode(nextMulti,now);
     sentAt=now;
+    if (!nextMulti) {
+        singleResult=SingleCheck::sent;
+        if (autoRead) retrySingle=source;
+    }
     return true;
+}
+
+// A successful MIDI submission proves only that the host accepted the bytes.
+// One retry is tied to the original button press and its exact part channel.
+void Session::checkSingleRead(TimeMs now,const Send& send) {
+    if (singleResult!=SingleCheck::sent && singleResult!=SingleCheck::retrying) return;
+    if (readState!=PatchRead::timedOut && readState!=PatchRead::wrongMode && readState!=PatchRead::failed) return;
+    const auto source=retrySingle;
+    retrySingle.reset();
+    singleResult=SingleCheck::failed;
+    if (!source || !armed || !autoRead || routing.multi || readState==PatchRead::failed ||
+        lastPartial>=0 || now-sentAt>4000 || !outgoing.empty()) return;
+    if (!switchMode(*source,false,now,send)) {
+        singleResult=SingleCheck::failed;
+        return;
+    }
+    retrySingle.reset();
+    singleResult=SingleCheck::retrying;
+    record({now,"INFO",routing.modeChannel(*source,false),{},"Retry Single once / no matching readback"});
 }
 
 void Session::enablePatches(bool on) {
@@ -686,6 +747,19 @@ bool Session::requestPatch(PatchSlot slot, TimeMs now) {
     const bool resumeEdits=armed;
     enable(false); // Retire edits before the first bank byte.
     selection = Selection{slot, routing.global, now, resumeEdits};
+    return true;
+}
+
+bool Session::canInitialiseFrom(PatchSlot slot) const {
+    if (!slot.valid() || slot.bank!=4 || failedInit[routing.multi][slot.number]) return false;
+    if (const auto* saved=savedSingle(slot); saved && saved->name!="Init Patch") return false;
+    if (displayedSlot()!=slot || !hasCurrent()) return true;
+    return routing.multi ? multi->name=="Init Multi" : current->name=="Init Patch";
+}
+
+bool Session::requestInitialise(PatchSlot slot,TimeMs now) {
+    if (!canInitialiseFrom(slot) || !requestPatch(slot,now)) return false;
+    if (selection) selection->initialise=true;
     return true;
 }
 
@@ -718,6 +792,7 @@ void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sen
     invalidate();
     enable(job.resumeEdits);
     sentSlot = job.slot;
+    if (job.initialise) initResult=InitCheck::sent;
     useSnapshot();
     if (autoRead) requestCurrent(now);
     sentAt = now;
@@ -732,6 +807,7 @@ void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram,
         record({now, "WARN", 0, {}, "Incomplete SysEx / timeout"});
     }
     tickRead(now,read);
+    checkSingleRead(now,send);
     if (!armed || !connected) return;
     while (!replies.empty() && replies.front().time <= now) {
         const auto reply = replies.front();

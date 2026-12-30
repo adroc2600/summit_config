@@ -8,12 +8,16 @@
 
 namespace summit {
 enum class Part { single, a, b };
+enum class InitCheck { none, sent, matched, different };
+enum class SingleCheck { none, sent, retrying, failed };
 enum class PatchRead { idle, settling, waiting, timedOut, wrongMode, failed };
 
 struct Routing {
     bool multi = false;
     int global = 1, a = 2, b = 3;
     bool valid() const;
+    bool shared() const {return global==a && a==b;}
+    bool sharedMulti() const {return multi && shared();}
     int channel(Part) const;
     int modeChannel(Part source, bool nextMulti) const;
     std::optional<Part> destination(int ch) const;
@@ -111,6 +115,10 @@ public:
     void checkForSilentChanges(TimeMs now);
     bool backgroundRead() const { return checking && readPending(); }
     bool requestPatch(PatchSlot, TimeMs);
+    bool requestInitialise(PatchSlot, TimeMs);
+    bool canInitialiseFrom(PatchSlot) const;
+    InitCheck initCheck() const {return initResult;}
+    SingleCheck singleCheck() const {return singleResult;}
     bool switchMode(Part source,bool multi,TimeMs,const Send&);
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
@@ -173,8 +181,13 @@ private:
 
     void useSnapshot(TimeMs replaceBefore = -1);
     void acceptSingle(SinglePatch, TimeMs replaceBefore = -1);
-    struct Selection { PatchSlot slot; int channel; TimeMs started; bool resumeEdits; TimeMs bankSent = -1; };
+    struct Selection { PatchSlot slot; int channel; TimeMs started; bool resumeEdits; TimeMs bankSent = -1; bool initialise=false; };
     std::optional<Selection> selection;
+    InitCheck initResult=InitCheck::none;
+    std::array<std::array<bool,128>,2> failedInit{};
+    SingleCheck singleResult=SingleCheck::none;
+    std::optional<Part> retrySingle;
+    void checkSingleRead(TimeMs,const Send&);
     bool allowPatches = false;
     bool autoRead = false;
     PatchRead readState = PatchRead::idle;

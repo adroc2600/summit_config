@@ -31,7 +31,7 @@ struct Note {
     }
 };
 
-// Firmware 2.2 mode selection uses a different channel depending on direction.
+// Firmware 2.2 uses Global for Multi and a part channel for Single.
 std::array<CC,3> modeMessages(int channel,bool multi);
 
 struct PatchSlot {

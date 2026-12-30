@@ -28,7 +28,8 @@ void Session::observePerformance(Part part,Gesture kind,int value,TimeMs now,boo
 
 bool Session::perform(Part part,Gesture kind,int value,TimeMs now,const SendPerformance& send) {
     const Performance event{kind,routing.channel(part),value,fullScalePads};
-    if (!connected || preview || selection || !event.valid()) return false;
+    if (!connected || preview || selection || routing.sharedMulti() || !event.valid()) return false;
+    retrySingle.reset();
     auto& active=gestures[int(kind)];
     if (active && active->channel!=event.channel) clearGesture(kind,now,send);
     if (active && active->channel!=event.channel) return false;
@@ -130,8 +131,8 @@ std::array<int,2> Session::voiceActivity(Part selected) const {
         const bool global=held(routing.global,note);
         if (!routing.multi) a+=global;
         else {
-            a+=held(routing.a,note) || (global && (layer || selected==Part::a));
-            b+=held(routing.b,note) || (global && (layer || selected==Part::b));
+            a+=(!routing.sharedMulti() && held(routing.a,note)) || (global && (layer || selected==Part::a));
+            b+=(!routing.sharedMulti() && held(routing.b,note)) || (global && (layer || selected==Part::b));
         }
     }
     auto voices=[this](Part part,int notes,int limit) {

@@ -1,4 +1,4 @@
-Summit Studio 0.9.4 | Windows 11 x64 development preview
+Summit Studio 0.9.5 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -26,13 +26,18 @@ works with parameter output off. Enable it manually for other port names.
 Master Volume shows HW. M indicates a manual estimate only.
 If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
-select Part A or Part B to inspect each sound. Match three distinct channels.
+select Part A or Part B to inspect each sound. USB starts at 1/1/1.
+Match the three channels to the Summit. One shared channel supports mode
+changes, whole patches, reads and Global notes. Use three distinct channels
+on both devices for live Multi part edits, wheels and Animate.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.
-Click Single to return immediately via the selected part. Save edits first.
+Save edits first. Click Single to request a return via the selected part.
+The app can retry once if Auto-read gets no reply and the route stays idle.
 On Summit USB, automatic reads also check for changes while idle.
-Initialise loads a Bank D slot after confirmation. Check it still holds
-the Init sound. This replaces both parts in Multi. No patch is saved.
+Initialise requests a confirmed Bank D slot, normally D127. Auto-read
+checks the returned name. A mismatch lets you choose another slot on the
+next attempt. Both parts change in Multi. No patch is saved.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
 Select a row and use Value -/+ to edit, or Page to browse. In Mod Map
