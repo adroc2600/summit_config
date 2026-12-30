@@ -926,6 +926,68 @@ Bytes multiFixture() {
     return a;
 }
 
+void testMultiSelection() {
+    Session s;
+    s.configure({false,7,4,15},false,true,true,0);
+    CHECK(s.importSingles(singleFixture(2,8,"Single B008"))==1);
+    s.enable(true);
+    s.enableAutoRead(true,10);
+    std::vector<BufferMode> reads;
+    auto read=[&](BufferMode m){ reads.push_back(m); return true; };
+    std::vector<Bytes> sent;
+    auto send=[&](auto bytes){ sent.emplace_back(bytes.begin(),bytes.end()); return true; };
+    auto tick=[&](TimeMs now){ s.tick(now,send,send,read); };
+    tick(200);
+    CHECK(reads==std::vector{BufferMode::single});
+    CHECK(s.switchMode(Part::single,true,201,send));
+    CHECK(!s.savedSingle({2,8}) && !s.activeSingle());
+    s.enablePatches(true);
+    CHECK(s.requestPatch({2,8},202));
+    tick(220);
+    CHECK(sent.size()==3);
+    tick(281);
+    tick(301);
+    CHECK(sent==std::vector<Bytes>{{0xb6,99,62},{0xb6,98,0},{0xb6,6,1},
+                                   {0xb6,0,0},{0xb6,32,2},{0xc6,8}});
+    s.receive(ProgramChange{0xc6,8},303);
+    CHECK(s.sentSlot==PatchSlot{2,8} && !s.observedSlot);
+    s.receive(ProgramChange{0xc3,71},305);
+    s.receive(ProgramChange{0xce,6},309);
+    CHECK(s.sentSlot==PatchSlot{2,8} && !s.observedSlot && s.armed && s.patchOutput());
+    tick(500);
+    CHECK(reads==std::vector{BufferMode::single,BufferMode::multi});
+    s.receive(singleFixture(0,0,"Late Single"),501);
+    CHECK(s.readPending() && !s.hasCurrent() && s.capture.latest().empty());
+    s.receive(multiFixture(),505);
+    CHECK(s.activeMulti() && s.activeMulti()->name=="Virtual Multi" && !s.readPending());
+    CHECK(s.get(Part::a,attack).value()==0 && s.get(Part::b,attack).value()==127);
+    CHECK(s.requestPatch(s.displayedSlot()->step(-1),510));
+    tick(511);
+    tick(517);
+    CHECK(s.sentSlot==PatchSlot{2,7} && !s.hasCurrent() && s.armed);
+    tick(720);
+    s.receive(singleFixture(0,0,"Wrong mode"),725);
+    tick(2600);
+    CHECK(s.readStatus()==PatchRead::wrongMode && !s.hasCurrent() && s.routing.multi);
+    CHECK(!s.switchMode(Part::b,true,2601,send));
+    CHECK(s.switchMode(Part::single,true,2602,send)); // Explicit retry on Global
+    CHECK(sent.back()==Bytes{0xb6,6,1});
+    tick(2800);
+    CHECK(reads.size()==4 && reads.back()==BufferMode::multi);
+    CHECK(s.switchMode(Part::b,false,2801,send));
+    tick(3000);
+    CHECK(reads.size()==5 && reads.back()==BufferMode::single);
+    CHECK(s.switchMode(Part::single,true,3001,send));
+    tick(3200);
+    CHECK(reads.size()==5); // Original Multi request must drain before a new one.
+    s.receive(multiFixture(),3201);
+    CHECK(!s.hasCurrent() && s.readPending());
+    tick(3210);
+    CHECK(reads.size()==6 && reads.back()==BufferMode::multi);
+    s.receive(multiFixture(),3221);
+    CHECK(s.hasCurrent() && s.activeMulti() && s.armed);
+}
+
 void testMulti() {
     const Routing route{true,1,2,3};
     auto frame=multiFixture();
@@ -973,6 +1035,7 @@ void testMulti() {
     CHECK(s.get(Part::b,attack).reference==127);
     s.receive(ProgramChange{0xc1,9},221);
     CHECK(!s.activeMulti() && s.readPending() && !s.get(Part::b,attack).value());
+    CHECK(!s.displayedSlot()); // A part number alone cannot establish the parent slot.
     s.tick(430,noOutput,{},read);
     CHECK(reads==2);
     s.receive(frame,431);
@@ -1468,7 +1531,26 @@ void testPatchSelection() {
     CHECK(sent.back()==Bytes{0xcf,17});
     s.receive(CC{0xb1,32,3},21);
     s.receive(ProgramChange{0xc1,17},22);
-    CHECK(!s.displayedSlot() && !s.patchOutput() && s.programChannel==2);
+    CHECK(s.sentSlot==c17 && !s.observedSlot && s.patchOutput() && s.programChannel==2);
+    CHECK(s.displayedSlot()->step(1)==PatchSlot{3,18});
+    s.receive(CC{0xbf,32,4},24);
+    s.receive(ProgramChange{0xcf,52},25);
+    s.receive(CC{0xb2,32,1},26);
+    s.receive(ProgramChange{0xc2,7},27);
+    CHECK(s.observedSlot==PatchSlot{4,52} && !s.sentSlot && s.programChannel==3);
+    CHECK(s.displayedSlot()->step(-1)==PatchSlot{4,51});
+    s.receive(ProgramChange{0xcf,5},28);
+    CHECK(!s.displayedSlot() && s.program==5);
+    for (int conflicting:{0,1}) {
+        s.configure({true,16,2,3},false,true,true,100);
+        s.enablePatches(true);
+        CHECK(s.requestPatch(c17,101));
+        s.tick(103,send,send);
+        s.tick(118,send,send);
+        if (conflicting) s.receive(CC{0xbf,32,77},120);
+        s.receive(ProgramChange{0xcf,17},conflicting ? 121 : 650);
+        CHECK(!s.displayedSlot()); // Conflict or too late to retain a submitted location.
+    }
     for (int reason=0;reason<9;++reason) {
         s.configure({},false,true,true,0);
         s.enablePatches(true);
@@ -1554,6 +1636,7 @@ int main(int argc, char** argv) {
         testKeyboardAndIndicators();
         testCurrentReads();
         testMulti();
+        testMultiSelection();
         testPatchSelection();
         testSnapshots();
         testButtonSync();

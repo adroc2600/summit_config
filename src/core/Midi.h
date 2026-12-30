@@ -73,6 +73,7 @@ struct Decoded {
     int value = -1;
     std::string text;
     int bank = 0; // Only a fresh, same-channel bank selection preceding a program.
+    bool bankSelected = false; // Also true for invalid or expired bank bytes.
 };
 
 class Decoder {

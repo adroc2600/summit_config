@@ -115,7 +115,7 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
         const int bank = b.high <= 0 && b.low >= 1 && b.low <= 4 && now >= b.time && now-b.time <= 500
             ? b.low : 0;
         return {Event::program, ch, -1, bytes[1],
-                "Program " + (bank ? PatchSlot{bank,bytes[1]}.code() : to_string(bytes[1])), bank};
+                "Program " + (bank ? PatchSlot{bank,bytes[1]}.code() : to_string(bytes[1])), bank, b.high>=0 || b.low>=0};
     }
     if (kind==14) {
         const int bend=bytes[1]+128*bytes[2];

@@ -1,4 +1,4 @@
-Summit Studio 0.9.0 | Windows 11 x64 development preview
+Summit Studio 0.9.1 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -15,8 +15,9 @@ local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
 Summit. Match mode and Global channel. Select a bank and program and click
-Load. Use Patch -/+ to step and Lock patches when finished. Factory names work
-offline. Click the title to override a name locally.
+Load. Patch -/+ switches immediately without confirmation, even after edits.
+Lock patches blocks Load and stepping until you click Unlock.
+Factory names work offline. Click the title to override a name locally.
 Sent is an unconfirmed request. Check the display on the instrument.
 
 In USB MIDI select both Summit ports. Match Single or Multi and the channels.
@@ -24,7 +25,9 @@ Auto-read requests the current sound on connection and patch changes. It
 works with parameter output off. Enable it manually for other port names.
 Master Volume is hardware only. If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
-select Part A or Part B to inspect each sound.
+select Part A or Part B to inspect each sound. Match three distinct channels.
+If the app shows Multi and the Summit is still in Single, use Settings >
+Send Multi with parameter output enabled on Summit firmware 2.2 or later.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
 Select a row and use Value -/+ to edit, or Page to browse. Mod Map shows

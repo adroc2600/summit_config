@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.1 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -23,7 +23,7 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 1. Check FM Source in all three oscillator pairs. Check Amp Loop, then Mod 1 and Mod 2 Loop independently. Switch global LFOs and verify both Type and Sync on each. Change the clock division and ensure the Sync switch does not change with it. Test the 27 supplementary mappings with a backed-up patch.
 2. Test Row 2 and Row 3 on the patch display. Confirm that changing a number and bank uses the normal patch confirmation. Verify both octave directions and Compare press and release.
 3. Open Osc, select Diverge and check both Value directions, the encoder and the Menus view. Change Diverge on the Summit and check the app row. Repeat using the menu entries in [the editor list](research/editor.csv). Confirm uneditable rows never send a parameter.
-4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Record what the instrument sends when changing modes itself.
+4. With firmware 2.2 or later and distinct channels, cancel a mode change, then confirm it. Check NRPN 62/0 with value 1 on Global for Multi and 0 on a part for Single. Verify the display, new read and old note releases. Repeat with Settings → App patch mode followed by Send Multi or Send Single. Check that the menu alone can schedule a read but never emits a mode NRPN. Record what the instrument sends when changing modes itself.
 5. In Multi check Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
 6. Open Save on a received sound and export the frame. Compare it byte for byte with the received data. Repeat after a fresh read. Confirm Initialise only shows instructions. No patch write should appear.
 
@@ -64,7 +64,7 @@ Protect unsaved edits and keep parameter output disabled. Use an independent mon
 
 1. With Bank/Patch on Rec+Tran, change a patch on the instrument. Check received bank and program on Global and the **IN** indicator. Verify no output. Confirm that a missing bank never displays a guessed factory title.
 2. In the app select C017. Choosing the menus and cancelling the first **Load** confirmation must send nothing. Confirm **Load** and check `B0 00 00`, `B0 20 03`, then `C0 11` on channel 1, adjusting status for the actual Global channel. Verify the display independently. Record any PatchCue behavior.
-3. Check **Patch −/+** on the toolbar and panel, including B127 to C000. Verify **Lock patches** restores confirmation. Repeat in Multi with the hardware mode matched. Ensure no program message goes to Part A or B.
+3. Check **Patch −/+** on the toolbar and panel, including B127 to C000. Test a first step and stepping after a disposable edit. Neither should open a dialog. Verify **Lock patches** prevents both stepping and Load until **Unlock**. Repeat in Multi. Ensure no program message goes to Part A or B. Change one part and verify the Multi position survives. Compare the next step, Multi title and each part’s filter and attack against the hardware.
 4. Compare a known factory slot against the optional list and test a local override. Changing the label must produce no MIDI. Return to the slot and check that the override persists. Clear it to restore the factory name.
 
 ## Single backup viewer

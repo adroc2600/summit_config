@@ -8,13 +8,14 @@
 
 namespace summit {
 enum class Part { single, a, b };
-enum class PatchRead { idle, settling, waiting, timedOut, failed };
+enum class PatchRead { idle, settling, waiting, timedOut, wrongMode, failed };
 
 struct Routing {
     bool multi = false;
     int global = 1, a = 2, b = 3;
     bool valid() const;
     int channel(Part) const;
+    int modeChannel(Part source, bool nextMulti) const;
     std::optional<Part> destination(int ch) const;
 };
 
@@ -166,8 +167,10 @@ private:
     bool autoRead = false;
     PatchRead readState = PatchRead::idle;
     TimeMs readDue = 0;
-    struct ReadInFlight { TimeMs sent; BufferMode mode; };
-    std::optional<ReadInFlight> inFlight;
+    // Single and Multi have distinct reply formats. Only one read is active,
+    // but a retired request of either type may still need to drain.
+    std::array<std::optional<TimeMs>,2> readSent{};
+    bool wrongModeReply=false;
     void tickRead(TimeMs, const ReadCurrent&);
     void receiveDump(std::span<const Byte>, TimeMs, Decoded&);
     TimeMs sentAt = -1;

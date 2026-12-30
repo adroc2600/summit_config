@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 · Patch navigation and Multi mode
+
+- Switch patches with Patch −/+ on the toolbar or panel without a confirmation. Lock patches blocks stepping and Load until you click Unlock. Load and hardware mode changes keep their own confirmations.
+- Keep the last Global Multi position when part programs arrive, and keep Single backup titles out of the Multi list. Keep the destination marked Sent if a matching program arrives without bank bytes within 500 ms of submission.
+- Read the new mode without waiting for a retired reply in the other format. Report mismatched replies, and allow a confirmed mode request in Settings even when the app already shows that mode.
+- Show distinct part names in the selector. Show MIDI channels there when both names match.
+- Exercise the change from Single C017 to Multi B008 through virtual MIDI, including both parts of the reply.
+
 ## 0.9.0 · Live front panel
 
 - Place the filter response, envelope stages and LFO traces beneath the keyboard. Animate estimated modulation from supported routes, notes, wheels and Animate controls.

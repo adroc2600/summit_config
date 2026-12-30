@@ -21,6 +21,14 @@ int Routing::channel(Part part) const {
     return part == Part::a ? a : part == Part::b ? b : 0;
 }
 
+int Routing::modeChannel(Part source, bool nextMulti) const {
+    // Validate all three channels even when retrying a mode already selected locally.
+    auto both=*this;
+    both.multi=true;
+    if (!both.valid()) return 0;
+    return nextMulti ? (source==Part::single ? global : 0) : both.channel(source);
+}
+
 std::optional<Part> Routing::destination(int ch) const {
     for (auto part : {Part::single, Part::a, Part::b})
         if (ch != 0 && channel(part) == ch) return part;
@@ -214,7 +222,7 @@ void Session::baseline(Part part) {
 }
 
 const SinglePatch* Session::savedSingle(PatchSlot slot) const {
-    if (!slot.valid()) return nullptr;
+    if (routing.multi || !slot.valid()) return nullptr;
     auto it=singles.find((slot.bank-1)*128+slot.number);
     return it==singles.end() ? nullptr : &it->second;
 }
@@ -443,14 +451,33 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         (target || decoded.channel == routing.global))) {
         const bool browsing = allowPatches && !selection;
         const bool resumeEdits = armed && !selection;
+        const bool partChange = decoded.type==Event::program && routing.multi && target.has_value();
+        const auto lastObserved=observedSlot;
+        const auto lastSent=sentSlot;
+        const auto submitted=sentAt;
         invalidate();
         if (decoded.type == Event::program) {
             enable(resumeEdits);
             program = decoded.value;
             programChannel = decoded.channel;
-            if (decoded.channel == routing.global && routing.valid()) {
+            if (partChange) {
+                // A part program never addresses the parent Multi. Refresh both
+                // sounds, retaining the last Global location and its provenance.
+                observedSlot=lastObserved;
+                sentSlot=lastSent;
+                sentAt=submitted;
+                allowPatches=browsing;
+                decoded.text+=" / part program, keeping Global position";
+            } else if (decoded.channel == routing.global && routing.valid()) {
                 allowPatches = browsing;
                 if (decoded.bank) observedSlot = PatchSlot{decoded.bank,decoded.value};
+                else if (!decoded.bankSelected && lastSent && submitted>=0 && now-submitted<=500 &&
+                         lastSent->number==decoded.value) {
+                    // A prompt program-only echo cannot confirm the bank. Keep
+                    // the submitted position as Sent for the next +/- step.
+                    sentSlot=lastSent;
+                    sentAt=submitted;
+                }
                 useSnapshot();
             }
             if (autoRead) requestCurrent(now);
@@ -486,7 +513,7 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
 }
 
 // Current replies carry no request ID or slot. Coalesce rapid program changes,
-// then wait for the previous reply to drain or expire before sending another read.
+// then wait for the previous reply of the same type to drain or expire.
 static constexpr TimeMs settleMs=180, readTimeoutMs=1800;
 
 void Session::enableAutoRead(bool on, TimeMs now) {
@@ -498,18 +525,21 @@ void Session::enableAutoRead(bool on, TimeMs now) {
 bool Session::requestCurrent(TimeMs now) {
     if (simulated || !connected || !routing.valid() || preview || selection || readPending())
         return false;
+    wrongModeReply=false;
     readState=PatchRead::settling;
     readDue=now+settleMs;
     return true;
 }
 
 void Session::tickRead(TimeMs now, const ReadCurrent& read) {
-    if (inFlight) {
-        if (now-inFlight->sent<readTimeoutMs) return;
-        inFlight.reset();
+    auto& sent=readSent[routing.multi];
+    if (sent) {
+        if (now-*sent<readTimeoutMs) return;
+        sent.reset();
         if (readState==PatchRead::waiting) {
-            readState=PatchRead::timedOut;
-            record({now,"WARN",0,{},"No valid current patch received / check USB ports and mode"});
+            readState=wrongModeReply ? PatchRead::wrongMode : PatchRead::timedOut;
+            record({now,"WARN",0,{},wrongModeReply ? "Received only the other patch mode / check Summit mode" :
+                                                    "No valid current patch received / check USB ports and mode"});
         }
     }
     if (readState!=PatchRead::settling || now<readDue || lastPartial>=0 || !outgoing.empty()) return;
@@ -519,7 +549,7 @@ void Session::tickRead(TimeMs now, const ReadCurrent& read) {
         record({now,"WARN",0,{},"Current patch read unavailable"});
         return;
     }
-    inFlight=ReadInFlight{now,mode};
+    sent=now;
     readState=PatchRead::waiting;
     const auto request=currentRequest(mode);
     record({now,"OUT",0,Bytes(request.begin(),request.end()),
@@ -531,15 +561,19 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
     auto both=MultiPatch::parse(bytes);
     const bool stored=single && single->slot;
     TimeMs replaceBefore=now;
-    if (inFlight && (inFlight->mode==BufferMode::multi ? bool(both) : single && !stored)) {
-        if (now<inFlight->sent) {
+    const bool isCurrent=both || (single && !stored);
+    const bool sameMode=bool(both)==routing.multi;
+    auto& sent=readSent[bool(both)];
+    if (isCurrent && !sameMode && sent && now-*sent>=readTimeoutMs) sent.reset();
+    if (isCurrent && sent) {
+        if (now<*sent) {
             decoded.text="Current patch predates request / ignored";
             return;
         }
-        replaceBefore=inFlight->sent;
-        inFlight.reset();
-        if (readState!=PatchRead::waiting || selection || preview || now-replaceBefore>=readTimeoutMs) {
-            if (readState==PatchRead::waiting) readState=PatchRead::timedOut;
+        replaceBefore=*sent;
+        sent.reset();
+        if (!sameMode || readState!=PatchRead::waiting || selection || preview || now-replaceBefore>=readTimeoutMs) {
+            if (sameMode && readState==PatchRead::waiting) readState=PatchRead::timedOut;
             decoded.text="Retired patch reply / ignored";
             return;
         }
@@ -547,6 +581,10 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
         readState=PatchRead::idle;
     } else {
         capture.receive(bytes);
+        if (isCurrent && !sameMode && readState==PatchRead::waiting) {
+            wrongModeReply=true;
+            decoded.text=routing.multi ? "Received Single while waiting for Multi" : "Received Multi while waiting for Single";
+        }
     }
     if (simulated || !routing.valid() || selection || (routing.multi ? !both : !single)) return;
     if (!stored) {
@@ -574,11 +612,9 @@ void Session::enterMode(bool nextMulti,TimeMs now) {
 }
 
 bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {
-    auto next=routing;
-    next.multi=nextMulti;
-    const int channel=routing.channel(source);
-    if (simulated || !connected || !armed || !send || selection || preview || lastPartial>=0 ||
-        !channel || !next.valid() || nextMulti==routing.multi) return false;
+    const int channel=routing.modeChannel(source,nextMulti);
+    if (simulated || !connected || !armed || !send || selection || preview || lastPartial>=0 || !channel)
+        return false;
     for (auto cc:modeMessages(channel,nextMulti)) {
         if (!send(cc)) {
             invalidate();
@@ -604,7 +640,7 @@ bool Session::requestPatch(PatchSlot slot, TimeMs now) {
         simulatePatch(slot.number,now,slot.bank);
         return true;
     }
-    if (!allowPatches || selection || (sentAt >= 0 && now-sentAt < 80)) return false;
+    if (!allowPatches || selection || (sentSlot==slot && sentAt>=0 && now-sentAt<80)) return false;
     const bool resumeEdits=armed;
     enable(false); // Retire edits before the first bank byte.
     selection = Selection{slot, routing.global, now, resumeEdits};
@@ -624,6 +660,8 @@ void Session::dispatchPatch(TimeMs now, const Send& send, const SendProgram& sen
         || !send || !sendProgram || lastPartial >= 0 || now < job.started || now-job.started > 500)
         return abort();
     if (job.bankSent < 0) {
+        // Keep the minimum gap after a mode or program send without losing a step.
+        if (sentAt>=0 && now-sentAt<80) return;
         const auto status = Byte(0xb0 + ch - 1);
         for (const auto& cc : {CC{status,0,0}, CC{status,32,Byte(job.slot.bank)}}) {
             if (!send(cc)) return abort();

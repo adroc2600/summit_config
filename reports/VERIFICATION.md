@@ -1,4 +1,4 @@
-# Development verification · 0.9.0
+# Development verification · 0.9.1
 
 Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -11,7 +11,7 @@ Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
-| coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception and exact C017 bank and program bytes, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
+| coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception, exact Single C017 bytes, the Global mode NRPN, Multi B008 bank and program bytes, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
 
@@ -35,13 +35,15 @@ The optional fixture tests compare voice mode, source selectors, LFO types, filt
 
 ### Patch selection and names
 
+The desktop checks exercise the toolbar and panel steps in the simulator. An offline USB session checks the confirmation decision before and after a pending edit and verifies Lock and Unlock. Core tests cover a prompt program echo without bank data, conflicting bank bytes, A and B events after a Global selection, mode retry, interleaved retired replies, a mode mismatch and a Single backup at the Multi destination. The CoreMIDI test sends a mode change followed by a complete Multi selection through virtual ports and checks both returned attack values.
+
 The startup smoke check inspects all 1,024 Single and Multi program entries without a user cache, network request or MIDI input. It also checks simulator labels and fallback from a malformed cache.
 
 These are transport and display checks. The per-parameter coverage table covers 208 MIDI mappings. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
 
 ### Automatic reads
 
-The core tests simulated connection, Program Change with and without a bank, app selection, rapid changes, retired replies, newer CC observations, input loss, cancellation, timeout, manual retry and disabled or unsupported routes. The desktop check used a fake sender and private Single and Multi replies without slot links. It checked titles, 55 readouts per part, the A/B selector, file preview and the retry indicator. The optional Multi check uses `SUMMIT_TEST_MULTI`. It compares both filter values, all envelope sliders and the shared LFO 3/4 positions with the corresponding file bytes. No patch write or physical hardware test was performed.
+The core tests simulated connection, Program Change with and without a bank, app selection, rapid changes, retired replies, newer CC observations, input loss, cancellation, timeout, manual retry and disabled or unsupported routes. The desktop check used a fake sender and private Single and Multi replies. Program numbers in the desktop test are synthetic. It checked titles, 55 readouts per part, the A/B selector, file preview and the retry indicator. The optional Multi check uses `SUMMIT_TEST_MULTI`. It compares both filter values, all envelope sliders and the shared LFO 3/4 positions with the corresponding file bytes. No patch write or physical hardware test was performed.
 
 ### Single backups and menus
 

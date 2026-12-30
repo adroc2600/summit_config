@@ -1,6 +1,6 @@
 # Summit Studio
 
-Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.0 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
+Native macOS and Windows 11 x64 proof of concept for controlling a Novation Summit over USB MIDI. Version 0.9.1 reads Single and Multi patches automatically, shows button settings and modulation routes, and lets you play from the on-screen keyboard. The app opens in USB MIDI. It never writes patch memory.
 
 ## Try the development build
 
@@ -12,7 +12,9 @@ Choose **Panel only** for a full-instrument view or use the **Full Summit** menu
 
 **Editing the panel** — Click the button, label or lamp to set a switch. Use **Page** to browse an open menu. Select the row beside the display and use **Value −/+** or drag the encoder. The 35 [supplementary mappings](research/MIDI_INVENTORY.md) include FM Source, Loop and global LFO controls. They need hardware checks. Opening an app menu changes the app display. Use the corresponding button on the instrument to open its own menu.
 
-**Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. You can also use **Patch −/+**. The first USB change requires confirmation. Use **Lock patches** to stop further switches.
+**Changing patches** — Save any edits you want to keep. Set the Summit’s **Bank/Patch** to **Rec+Tran**, check both USB ports, and match the Single/Multi mode and Global channel. On **Front Panel** choose a bank and program, then click **Load**. **Patch −/+** on the toolbar and panel switches immediately, even after edits. The first **Load** still asks for confirmation. **Lock patches** blocks both actions until you click **Unlock**.
+
+**Multi patches** — Match Global, Part A and Part B to three distinct channels in **Settings**. On Summit firmware 2.2 or later, click **Multi** on the app panel and confirm. If the app already shows Multi and the Summit is still in Single, choose **Settings → Send Multi**. Check the Summit display, then step through whole Multi patches. The part selector changes which sound you inspect and edit.
 
 **Patch names** — All 1,024 Single and Multi titles load automatically at startup from a built-in copy of [Novation’s published patch list](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The app checks Novation for a newer list over HTTPS once per launch. It keeps the cached or built-in titles if offline. The toolbar and OLED show the name when a slot is known. Overwritten slots can differ. Click the title to give a slot a local label. Program Change carries no name. The simulator uses generated names.
 

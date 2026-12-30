@@ -3,8 +3,8 @@ Master,Initialise,Hardware action,,Shows reset instructions. Initialise on the S
 Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
 Master,Single,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
 Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
-Master,Patch -,Patch selection,,Steps the program on Global. Incoming bank and program events change the displayed selection.
-Master,Patch +,Patch selection,,Steps the program on Global. Incoming bank and program events change the displayed selection.
+Master,Patch -,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
+Master,Patch +,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Menu,Row 2,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 3,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 4,App display,,Selects a display row. Opens patch details from the home screen.

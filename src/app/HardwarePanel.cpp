@@ -918,7 +918,7 @@ String Panel::describe(const PanelItem& c) const {
     if (isLfoSelect(c)) return "Choose LFO 3 or 4 for the editor Rate knob.";
     if (isModSelect(c)) return "Show modulation envelope 1 or 2 in the editor.";
     if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Drag the selected envelope slider";
-    if (isPatchButton(c)) return title+"   /   Step to the adjacent patch across banks A to D.";
+    if (isPatchButton(c)) return title+"   /   Switch patches immediately. Save edits on the Summit first.";
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";

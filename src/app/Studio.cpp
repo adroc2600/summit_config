@@ -140,6 +140,8 @@ class Studio final : public Component, private Timer {
     TextButton loadPatch{"Load"}, backPatch{"Patch -"}, patch{"Patch +"};
     ToggleButton autoRead{"Auto-read patches on USB"};
     bool preferReads=true, customReadPort=false;
+    bool patchesLocked=false, loadConfirmed=false;
+    enum class PatchAction { load, step };
     TextButton readPatch{"Read patch"}, fetchNames{"Refresh names"}, lockPatches{"Lock patches"};
     Label patchTitle;
     TextButton importFile{"Import .syx"}, linkFile{"Link to slot"}, exportSound{"Export received .syx"};
@@ -182,6 +184,7 @@ class Studio final : public Component, private Timer {
     TextButton setA{"Set A"}, setB{"Set B"}, exportPair{"Export pair"}, sample{"Test frame"}, partial{"Partial frame"};
     TextEditor notes, differences;
     ComboBox mode, endpoint, inputs, outputs, global, chA, chB;
+    TextButton sendMode{"Send Single"};
     ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable parameter output"};
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"}, usbEdits{"Connect USB"};
     bool preferEdits=true;
@@ -334,9 +337,9 @@ public:
         instrument.onStep=[this](int step) {
             if (auto field=instrument.selectedField()) {
                 if (instrument.patchSelection()) {
-                    if (field->field=="Number") instrument.onPatch(step);
+                    auto slot=session.displayedSlot().value_or(destination());
+                    if (field->field=="Number") choosePatch(slot.step(step));
                     else if (field->field=="Bank") {
-                        auto slot=session.displayedSlot().value_or(destination());
                         slot.bank=(slot.bank-1+step+4)%4+1;
                         choosePatch(slot);
                     }
@@ -413,7 +416,7 @@ public:
         for (Component* c : std::initializer_list<Component*>{&baseline,&restore,&move,&patch,&target}) groups[0].push_back(c);
         groups[1] = {&monitor};
         groups[2] = {&setA,&setB,&exportPair,&sample,&partial,&notes,&differences};
-        groups[3] = {&mode,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames,&monitorTone};
+        groups[3] = {&mode,&sendMode,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames,&monitorTone};
         for (auto& group : groups)
             for (auto* c : group) addChildComponent(c);
         baseline.onClick = [this] {
@@ -496,7 +499,8 @@ private:
     PatchSlot destination() const { return {bank.getSelectedId(),programs.getSelectedId()-1}; }
     void stepField(const MenuField&,int);
     void chooseMode(bool);
-    void choosePatch(PatchSlot);
+    bool confirmPatch(PatchAction) const;
+    void choosePatch(PatchSlot,PatchAction=PatchAction::load);
     void sendPatch(PatchSlot);
     String currentName() const;
     String patchPosition() const;
@@ -529,12 +533,18 @@ void Studio::preparePatches() {
     bank.onChange=[this]{refreshPrograms();};
     programs.setTooltip("Choose a destination, then press Load. The title shows the current patch.");
     loadPatch.onClick=[this]{choosePatch(destination());};
+    for (auto* step:{&backPatch,&patch})
+        step->setTooltip("Switch immediately across banks A to D. Save edits on the Summit before stepping.");
     instrument.onPatch=[this](int direction) {
-        choosePatch(session.displayedSlot().value_or(destination()).step(direction));
+        choosePatch(session.displayedSlot().value_or(destination()).step(direction),PatchAction::step);
     };
     backPatch.onClick=[this]{instrument.onPatch(-1);};
     patch.onClick=[this]{instrument.onPatch(1);};
-    lockPatches.onClick=[this]{session.enablePatches(false); sync();};
+    lockPatches.onClick=[this] {
+        patchesLocked=!patchesLocked;
+        session.enablePatches(false);
+        sync();
+    };
     readPatch.setTooltip("Request the current patch from the selected MIDI ports. No edits or patch writes.");
     readPatch.onClick=[this] {
         if (session.requestCurrent(nowMs())) noticeUntil=0;
@@ -587,8 +597,12 @@ void Studio::chooseBackup() {
             if (s.routing.multi) {
                 safe->message(s.importMulti(bytes) ?
                     "Multi file preview. Select A or B to inspect each part. Change patches to resume MIDI." :
-                    "No changes. Multi mode expects one complete Mcurrent export.");
+                    "No changes. Check that the three MIDI channels differ and use one Mcurrent export.");
                 safe->sync();
+                return;
+            }
+            if (MultiPatch::parse(bytes)) {
+                safe->message("This is a Multi patch. Choose Multi in Settings under App patch mode, then import the file again.");
                 return;
             }
             const int count=s.importSingles(bytes);
@@ -670,25 +684,25 @@ void Studio::stepField(const MenuField& field,int delta) {
 }
 
 void Studio::chooseMode(bool multi) {
-    if (simulated || multi==session.routing.multi) return;
+    if (simulated) return;
     if (!session.armed || !devices.inputOpen() || !devices.outputOpen()) {
         message("Switching mode requires USB edits and both Summit MIDI ports.");
         return;
     }
-    auto route=session.routing;
-    route.multi=multi;
-    if (!route.valid()) {
+    const Part source=multi ? Part::single : target.getSelectedId()==2 ? Part::b : Part::a;
+    const int channel=session.routing.modeChannel(source,multi);
+    if (!channel) {
         message("Match Global, A and B to three distinct channels in Settings first.");
         return;
     }
     const String destination=multi ? "Multi" : "Single";
     AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,"Switch Summit to "+destination+"?",
-        "Output "+outputs.getText()+"   /   Channel "+String(session.routing.channel(part))
+        "Output "+outputs.getText()+"   /   Channel "+String(channel)
         +"\n\nUse Summit firmware 2.2 or later. Changing mode can discard unsaved edits. "
-         "Check that the current mode and channels match Settings before switching.",
+         "Check the Global and both part channels in Settings before switching.",
         "Switch", "Cancel", this, ModalCallbackFunction::create(
-            [safe=Component::SafePointer<Studio>(this),context=session.contextId,source=part,multi](int ok) {
-                if (!ok || !safe || safe->session.contextId!=context || safe->part!=source || safe->simulated ||
+            [safe=Component::SafePointer<Studio>(this),context=session.contextId,source,multi](int ok) {
+                if (!ok || !safe || safe->session.contextId!=context || safe->simulated ||
                     !safe->devices.inputOpen() || !safe->devices.outputOpen()) return;
                 safe->releasePerformance();
                 const auto sent=safe->session.switchMode(source,multi,nowMs(),
@@ -699,22 +713,30 @@ void Studio::chooseMode(bool multi) {
             }));
 }
 
-void Studio::choosePatch(PatchSlot slot) {
+bool Studio::confirmPatch(PatchAction action) const {
+    if (simulated || action==PatchAction::step) return false;
+    if (!loadConfirmed || !session.patchOutput() || !session.displayedSlot()) return true;
+    for (auto p : {Part::single,Part::a,Part::b})
+        for (int id=0;id<int(registry.size());++id) {
+            if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
+            const auto& state=session.get(p,id);
+            if (state.modified() || state.pending || state.local || state.lastEdit>=0) return true;
+        }
+    return false;
+}
+
+void Studio::choosePatch(PatchSlot slot,PatchAction action) {
     if (session.patchPending() || !slot.valid()) return;
+    if (!simulated && patchesLocked) {
+        message("Patch changes are locked. Click Unlock in the patch browser.");
+        return;
+    }
     if (!session.connected || (!simulated && (!devices.inputOpen() || !devices.outputOpen()))) {
         message("Choose the Summit MIDI input and output in Settings.");
         return;
     }
     if (!session.routing.valid()) { message("Check the MIDI channels in Settings."); return; }
-    if (simulated) return sendPatch(slot);
-    bool edits=false;
-    for (auto p : {Part::single,Part::a,Part::b})
-        for (int id=0;id<int(registry.size());++id) {
-            if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
-            const auto& state=session.get(p,id);
-            edits |= state.modified() || state.pending || state.local || state.lastEdit>=0;
-        }
-    if (session.patchOutput() && session.displayedSlot() && !edits) return sendPatch(slot);
+    if (!confirmPatch(action)) return sendPatch(slot);
     const auto title=String("Load ")+(session.routing.multi ? "Multi " : "Single ")+str(slot.code())+"?";
     AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,title,
         "Output "+outputs.getText()+"   /   Global channel "+String(session.routing.global)
@@ -723,8 +745,10 @@ void Studio::choosePatch(PatchSlot slot) {
         "Load", "Cancel", this, ModalCallbackFunction::create(
             [safe=Component::SafePointer<Studio>(this),context=session.contextId,slot](int ok){
                 if (ok && safe && safe->session.contextId==context && !safe->simulated
-                    && safe->devices.inputOpen() && safe->devices.outputOpen())
+                    && !safe->patchesLocked && safe->devices.inputOpen() && safe->devices.outputOpen()) {
+                    safe->loadConfirmed=true;
                     safe->sendPatch(slot);
+                }
             }));
 }
 
@@ -782,7 +806,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.0\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.9.1\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -814,7 +838,14 @@ void Studio::prepareSettings() {
         box->setSelectedId(box==&global ? 1 : box==&chA ? 2 : 3, dontSendNotification);
         box->onChange = [this] { configure(); };
     }
-    mode.onChange = [this] { configure(); };
+    mode.setTooltip("Match the app to the Summit. To change the instrument too, use Send Single or Send Multi.");
+    mode.onChange = [this] {
+        configure();
+        if (!simulated && session.connected)
+            message("App mode changed. If the Summit is in the other mode, click "+sendMode.getButtonText()+".");
+    };
+    sendMode.onClick=[this]{chooseMode(session.routing.multi);};
+    sendMode.setTooltip("Request this mode on the Summit. Requires firmware 2.2 or later and parameter output.");
     monitorTone.setTooltip("Optional local sine tone for incoming and clicked notes. Use the Summit outputs for its actual sound.");
     monitorTone.onClick=[this] {
         if (!monitorTone.getToggleState()) noteMonitor.close();
@@ -953,6 +984,20 @@ void Studio::updateSwitchButtons() {
 void Studio::sync() {
     const bool online = session.connected;
     const bool valid = session.routing.valid();
+    if (knownBackups!=session.backupRevision || labelContext!=session.contextId) {
+        const int selectedPart=target.getSelectedId();
+        const auto* multi=session.activeMulti();
+        const bool identical=multi && multi->partNames[0]==multi->partNames[1];
+        for (int i=0;i<2;++i) {
+            String name=i==0 ? "Part A" : "Part B";
+            if (identical) name+="   Ch "+String(i==0 ? session.routing.a : session.routing.b);
+            else if (multi) name+="   "+str(multi->partNames[i]);
+            target.changeItemText(i+1,name);
+        }
+        target.setSelectedId(selectedPart,dontSendNotification);
+        target.setTooltip(identical ? "Both parts are named "+str(multi->partNames[0])+". Select A or B to see its settings." :
+                                      target.getItemText(0)+"   /   "+target.getItemText(1));
+    }
     if (knownBackups!=session.backupRevision) {
         knownBackups=session.backupRevision;
         if (labelContext==session.contextId) refreshPrograms();
@@ -971,6 +1016,7 @@ void Studio::sync() {
         const auto number=candidate ? candidate->number : session.programChannel==session.routing.global ? session.program.value_or(0) : 0;
         programs.setSelectedId(number+1,dontSendNotification);
     }
+    if (!session.patchOutput()) loadConfirmed=false;
     const bool browser=page==0 && !panelOnly;
     tabs[0].setToggleState(page==0,dontSendNotification);
     shapes.setVisible(showingShapes());
@@ -981,10 +1027,15 @@ void Studio::sync() {
     }
     importFile.setVisible(browser && !simulated);
     importFile.setEnabled(!session.patchPending());
-    lockPatches.setVisible(browser && !simulated && session.patchOutput());
+    lockPatches.setVisible(browser && !simulated && (online || patchesLocked));
+    lockPatches.setButtonText(patchesLocked ? "Unlock" : "Lock patches");
+    lockPatches.setEnabled(!session.patchPending());
+    if (!simulated && patchesLocked)
+        for (auto* button:{&loadPatch,&backPatch,&patch}) button->setEnabled(false);
     readPatch.setVisible(browser && !simulated && !session.previewing());
     readPatch.setEnabled(online && devices.outputOpen() && valid && !session.patchPending() && !session.readPending());
-    const bool retry=session.readStatus()==PatchRead::timedOut || session.readStatus()==PatchRead::failed;
+    const bool retry=session.readStatus()==PatchRead::timedOut || session.readStatus()==PatchRead::failed ||
+                     session.readStatus()==PatchRead::wrongMode;
     readPatch.setButtonText(session.readPending() ? "Reading..." : retry ? "Retry read" : "Read patch");
     fetchNames.setVisible(page==3 && !simulated);
     autoRead.setEnabled(!session.patchPending());
@@ -1025,8 +1076,10 @@ void Studio::sync() {
     sample.setEnabled(online);
     partial.setEnabled(online);
     exportPair.setEnabled(!session.capture.b().empty());
-    chA.setEnabled(session.routing.multi);
-    chB.setEnabled(session.routing.multi);
+    sendMode.setVisible(page==3 && !simulated);
+    sendMode.setButtonText(session.routing.multi ? "Send Multi" : "Send Single");
+    sendMode.setEnabled(session.armed && devices.inputOpen() && devices.outputOpen());
+    mode.setEnabled(!session.patchPending());
     inputs.setEnabled(!simulated);
     outputs.setEnabled(!simulated);
     const bool ready=online && devices.outputOpen() && valid && !session.patchPending() && !session.previewing();
@@ -1120,7 +1173,7 @@ void Studio::resized() {
     };
     place(restore,141);
     place(baseline,126);
-    place(target,106);
+    place(target,jlimit(128,212,128+(getWidth()-980)/5));
     usbEdits.setBounds(getWidth()-264,panelOnly?getHeight()-42:19,131,panelOnly?30:36);
     isolate.setBounds(getWidth()-125,panelOnly?getHeight()-42:19,101,panelOnly?30:36);
     zoom.setBounds(toolbar.withWidth(157));
@@ -1208,7 +1261,8 @@ void Studio::resized() {
     autoRead.setBounds(field(area,291));
     fetchNames.setBounds(field(area,453).withWidth(138));
     monitorTone.setBounds(field(area,453).withTrimmedLeft(154));
-    mode.setBounds(field(right,83));
+    mode.setBounds(field(right,83).withTrimmedRight(148));
+    sendMode.setBounds(field(right,83).removeFromRight(138));
     global.setBounds(field(right,163));
     chA.setBounds(field(right,243).withWidth(right.getWidth()/2-6));
     chB.setBounds(field(right,243).withTrimmedLeft(right.getWidth()/2+6));
@@ -1257,6 +1311,9 @@ void Studio::paint(Graphics& g) {
     }
     String readInfo;
     if (session.readPending()) readInfo="Reading the current patch from Summit...";
+    else if (session.readStatus()==PatchRead::wrongMode)
+        readInfo=route.multi ? "Received a Single. Select Multi on the Summit or use Settings > Send Multi, then retry." :
+                               "Received a Multi. Select Single on the Summit or use Settings > Send Single, then retry.";
     else if (session.readStatus()==PatchRead::timedOut)
         readInfo="No valid reply. Match the USB ports and patch mode, then click Retry read or send the current patch from Backup.";
     else if (session.readStatus()==PatchRead::failed)
@@ -1391,7 +1448,7 @@ void Studio::paint(Graphics& g) {
         fieldTitle(endpoint,"Source");
         fieldTitle(inputs,"MIDI input");
         fieldTitle(outputs,"MIDI output");
-        fieldTitle(mode,"Patch mode on the instrument");
+        fieldTitle(mode,"App patch mode");
         fieldTitle(global,"Global channel");
         fieldTitle(chA,"Part A");
         fieldTitle(chB,"Part B");
@@ -1843,7 +1900,23 @@ bool Studio::smoke(const File& directory) {
         return out.openedOk() && out.setPosition(0) && out.truncate().wasOk() && PNGImageFormat().writeImageToStream(image,out);
     };
     if (!checkImage("usb-simulated")) return false;
+    if (confirmPatch(PatchAction::step) || !confirmPatch(PatchAction::load)) return false;
+    loadConfirmed=true;
+    session.enable(true);
+    if (!session.edit(Part::single,findParameter("filter_resonance"),47,7) ||
+        confirmPatch(PatchAction::step) || !confirmPatch(PatchAction::load)) return false;
+    lockPatches.onClick();
+    if (patch.isEnabled() || backPatch.isEnabled() || loadPatch.isEnabled() || !lockPatches.isVisible()) return false;
+    instrument.onPatch(1);
+    if (session.patchPending() || !notice.contains("locked")) return false;
+    lockPatches.onClick();
+    if (!patch.isEnabled() || !backPatch.isEnabled() || !loadPatch.isEnabled() || loadConfirmed ||
+        confirmPatch(PatchAction::step)) return false;
+    session.enable(false);
+    noticeUntil=0;
     show(3);
+    if (!sendMode.isVisible() || mode.getBounds().intersects(sendMode.getBounds()) ||
+        !chA.isEnabled() || !chB.isEnabled() || sendMode.getButtonText()!="Send Single") return false;
     if (!autoRead.isVisible() || !fetchNames.isVisible() || !body.contains(fetchNames.getBounds())
         || !checkImage("usb-settings")) return false;
     show(0);
@@ -1863,17 +1936,26 @@ bool Studio::smoke(const File& directory) {
         MemoryBlock file;
         if (!File(multiPath).loadFileAsData(file) || file.getSize()!=MultiPatch::size) return false;
         auto bytes=std::span<const Byte>(static_cast<const Byte*>(file.getData()),file.getSize());
-        session.configure({true,1,2,3},false,true,true,2400);
-        session.enableAutoRead(true,2400);
-        session.receive(ProgramChange{0xc0,0},2410);
+        session.enable(true);
+        if (!session.switchMode(Part::single,true,2400,[](CC){return true;})) return false;
+        session.receive(CC{0xb0,32,2},2409);
+        session.receive(ProgramChange{0xc0,8},2410);
+        session.receive(ProgramChange{0xc1,0},2411);
+        session.receive(ProgramChange{0xc2,0},2412);
         tick(2600);
         session.receive(bytes,2610);
         if (reads!=2 || !session.hasCurrent() || !session.activeMulti()) return false;
+        sync();
+        if (destination()!=PatchSlot{2,8} || !target.isVisible() || mode.getSelectedId()!=2 ||
+            sendMode.getButtonText()!="Send Multi" || !programs.getText().contains(str(session.activeMulti()->name))) return false;
         setSize(1560,794);
         for (const auto side:{Part::a,Part::b}) {
             target.setSelectedId(side==Part::a ? 1 : 2,sendNotificationSync);
             sync();
-            if (part!=side || patchTitle.getText()!=str(session.activeMulti()->name)) return false;
+            const auto& partNames=session.activeMulti()->partNames;
+            if (part!=side || patchTitle.getText()!=str(session.activeMulti()->name) ||
+                !target.getTooltip().contains(str(partNames[side==Part::b]))) return false;
+            if (partNames[0]==partNames[1] && !target.getText().contains("Ch "+String(session.routing.channel(side)))) return false;
             for (const auto& control:controls) {
                 if (registry[control->id].id=="local_master") continue;
                 auto v=session.get(side,session.knobTarget(side,control->id)).value();
@@ -1891,6 +1973,7 @@ bool Studio::smoke(const File& directory) {
     part=Part::single;
     reads=0;
     sync();
+    if (target.isVisible() || target.getItemText(0)!="Part A" || target.getItemText(1)!="Part B") return false;
     const auto path=SystemStats::getEnvironmentVariable("SUMMIT_TEST_SINGLE",{});
     if (path.isEmpty()) return true;
     MemoryBlock data;

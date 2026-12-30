@@ -60,7 +60,8 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb0,99,25},{0xb0,98,26},{0xb0,6,1},
                 {0xb0,99,0},{0xb0,98,9},{0xb0,6,82},
                 {0xb0,29,77},{0xb0,61,127}, {0xb0,14,64},{0xb0,46,0},
-                {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0}
+                {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0},
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,1}
             };
             const int i=panelStage.load();
             if (i<0 || i>=int(std::size(buttons)) || msg.getRawDataSize()!=3 ||
@@ -71,6 +72,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         const int count=patchBytes.load();
         static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
+            0xb0,0,0,0xb0,32,2,0xc0,8,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7};
         const auto size=msg.getRawDataSize();
         if (count<0 || count+size>int(std::size(expected)) || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
@@ -142,7 +144,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         if (patchBytes<0) return finish(false,"Unexpected bank, program or read request data");
         const bool multi=session.routing.multi;
         if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
-                             (multi && patchBytes==38))) {
+                             (multi && panelStage==60 && patchBytes==46 && session.sentSlot==PatchSlot{2,8}))) {
             // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
             Bytes response(multi ? 1039 : 527);
             constexpr Byte header[]{0xf0,0,0x20,0x29,1,0x11,1,0x33};
@@ -218,13 +220,15 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 session.get(Part::single,findParameter("oscillator_1_coarse")).live!=125 ||
                 session.get(Part::single,findParameter("mixer_osc2")).live!=102 ||
                 session.get(Part::single,findParameter("lfo_1_rate")).live!=47) return;
-            session.configure({true,1,2,3},false,true,true,now);
+            if (!session.switchMode(Part::single,true,now,[this](auto cc){return devices.send(cc);}))
+                return finish(false,"Could not switch to Multi");
+            session.enablePatches(true);
+            if (!session.requestPatch({2,8},now)) return finish(false,"Could not queue Multi B008");
             sentFixture=false;
-            session.enableAutoRead(true,now);
         } else {
             finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
                    session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, C017, panel switches and paired knobs in both directions and both current patch requests and responses");
+                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, Single C017, the switch to Multi B008, panel switches and paired knobs in both directions and both current patch requests and responses");
         }
     }
 public:
