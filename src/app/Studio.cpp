@@ -127,8 +127,7 @@ class Studio final : public Component, private Timer {
     Monitor monitor{session};
     Part part = Part::single;
     MenuBrowser menus{session,part};
-    ModMap modMap;
-    std::array<TextButton,2> assignments;
+    ModMap modMap{session,part};
     NoteMonitor noteMonitor;
     ToggleButton monitorTone{"Computer note tone"};
     ToggleButton fullScalePads{"Animate press 127"};
@@ -143,7 +142,7 @@ class Studio final : public Component, private Timer {
     ToggleButton autoRead{"Auto-read patches on USB"};
     bool preferReads=true, customReadPort=false;
     bool patchesLocked=false, loadConfirmed=false;
-    enum class PatchAction { load, step };
+    enum class PatchAction { load, step, initialise };
     TextButton readPatch{"Read patch"}, fetchNames{"Refresh names"}, lockPatches{"Lock patches"};
     Label patchTitle;
     TextButton importFile{"Import .syx"}, linkFile{"Link to slot"}, exportSound{"Export received .syx"};
@@ -209,13 +208,6 @@ public:
                      &bank, &programs, &loadPatch, &backPatch, &readPatch, &lockPatches, &importFile, &linkFile};
         addChildComponent(shapes);
         addChildComponent(exportSound);
-        for (int pad=0;pad<2;++pad) {
-            addChildComponent(assignments[pad]);
-            assignments[pad].onClick=[this,pad] {
-                modMap.showAnimate(pad);
-                show(5);
-            };
-        }
         for (int i=0;i<int(switchButtons.size());++i) {
             auto& button=switchButtons[i];
             addChildComponent(button);
@@ -342,7 +334,7 @@ public:
                     const auto other=part==Part::a?Part::b:Part::a;
                     if (session.routing.multi && session.indicators(other).assignments[index])
                         message(String("This pad is assigned on Part ")+(other==Part::a?"A":"B")+". Select that part to play it.");
-                    else message("This pad has no active route on this part. Select its assignment to check Mod Map.");
+                    else message("This pad has no active route on this part. Search for Animate in Mod Map.");
                 } else if (session.keys()==Session::Keys{})
                     message("Play a note while pressing Animate. With the mouse, hold an on-screen key and press 1 or 2.");
                 else noticeUntil=0;
@@ -371,6 +363,22 @@ public:
             instrument.onEdit(id,jlimit(p.low,p.high,v.value_or(p.low)+step));
         };
         menus.onStep=[this](const MenuField& field,int step){stepField(field,step);};
+        modMap.onEdit=instrument.onEdit;
+        instrument.onInitialise=[this] {
+            const String init=session.routing.multi ? "Init Multi" : "Init Patch";
+            for (int number=0;number<128;++number) {
+                const PatchSlot slot{4,number};
+                if (!simulated) {
+                    const auto* saved=session.savedSingle(slot);
+                    if (saved && str(saved->name)!=init) continue;
+                    if (names.custom(session.routing.multi,slot) && names.lookup(session.routing.multi,slot)!=init) continue;
+                    if (session.displayedSlot()==slot && session.hasCurrent() && currentName()!=init) continue;
+                }
+                choosePatch(slot,PatchAction::initialise);
+                return;
+            }
+            message("Bank D has no known Init slot. Use Initialise on the Summit.");
+        };
         instrument.onMode=[this](bool multi) {
             if (simulated) mode.setSelectedId(multi?2:1,sendNotificationSync);
             else chooseMode(multi);
@@ -529,7 +537,6 @@ private:
     void configure();
     void sync();
     void updateSwitchButtons();
-    void updateAssignments();
     void timerCallback() override;
 };
 
@@ -638,7 +645,7 @@ void Studio::refreshPrograms() {
     for (int i=0;i<128;++i) {
         auto entry=String(i).paddedLeft('0',3);
         const PatchSlot slot{bank.getSelectedId(),i};
-        auto name=simulated ? str(Session::simulatedName(slot)) : names.lookup(session.routing.multi,slot);
+        auto name=simulated ? str(Session::simulatedName(slot,session.routing.multi)) : names.lookup(session.routing.multi,slot);
         if (simulated && session.displayedSlot()==slot && !session.patchName.empty())
             name=str(session.patchName);
         if (!simulated && !names.custom(session.routing.multi,slot)) {
@@ -708,46 +715,48 @@ void Studio::chooseMode(bool multi,bool fromMenu) {
         return;
     }
     const auto route=session.routing;
-    const auto source=multi ? Part::single : Part::a;
+    const auto source=multi ? Part::single : (part==Part::b ? Part::b : Part::a);
     const int channel=route.modeChannel(source,multi);
     if (!channel) {
         message("Match Global, A and B to three distinct channels in Settings first.");
         return;
     }
-    const String destination=multi ? "Multi" : "Single";
-    const String heading="Switch Summit to "+destination+"?";
-    String body="Output "+outputs.getText()+"\n";
-    if (multi) body+="Global channel "+String(channel);
-    else body+="Part A channel "+String(route.a)+"    /    Part B channel "+String(route.b);
-    body+="\n\nUse Summit firmware 2.2 or later with CC/NRPN set to Rec+Tran. Switching can discard unsaved edits.";
-    if (fromMenu) body+=" Choose App only if the instrument is already in "+destination+".";
-    else if (!multi) body+=" Try Part A first. If the Summit remains in Multi, retry via Part B.";
+    if (!multi) {
+        releasePerformance();
+        const bool sent=session.switchMode(source,false,nowMs(),[this](const CC& cc){return devices.send(cc);});
+        noticeUntil=0;
+        sync();
+        if (!sent) message("Single mode request failed. Check the MIDI ports and routing.");
+        return;
+    }
+    String body="Output "+outputs.getText()+"\\nGlobal channel "+String(channel)
+        +"\\n\\nUse Summit firmware 2.2 or later with CC/NRPN set to Rec+Tran. Switching can discard unsaved edits.";
+    if (fromMenu) body+=" Choose App only if the instrument is already in Multi.";
     auto* callback=ModalCallbackFunction::create(
-        [safe=Component::SafePointer<Studio>(this),context=session.contextId,source,multi,fromMenu](int choice) {
+        [safe=Component::SafePointer<Studio>(this),context=session.contextId,fromMenu](int choice) {
             if (!choice || !safe || safe->session.contextId!=context || safe->simulated) return;
             if (fromMenu && choice==2) {
-                safe->mode.setSelectedId(multi?2:1,dontSendNotification);
+                safe->mode.setSelectedId(2,dontSendNotification);
                 safe->configure();
                 return;
             }
             if (!safe->devices.inputOpen() || !safe->devices.outputOpen()) return;
-            const auto partChannel=choice==2 ? Part::b : source;
             safe->releasePerformance();
-            const auto sent=safe->session.switchMode(partChannel,multi,nowMs(),
+            const auto sent=safe->session.switchMode(Part::single,true,nowMs(),
                 [safe](const CC& cc){return safe->devices.send(cc);});
             safe->sync();
-            safe->message(!sent ? "Mode switch failed. Check both ports and the MIDI Monitor." :
-                multi ? "Multi requested on Global. Check the Summit display." :
-                "Single requested on Part "+String(partChannel==Part::a ? "A" : "B")+". Still in Multi? Retry via Settings > Send Single.");
+            safe->message(sent ? "Multi requested on Global. Check the Summit display." :
+                "Mode switch failed. Check both ports and the MIDI Monitor.");
         });
-    if (fromMenu || !multi)
-        AlertWindow::showYesNoCancelBox(MessageBoxIconType::WarningIcon,heading,body,
-            multi ? "Switch Summit" : "Switch via A",fromMenu ? "App only" : "Switch via B","Cancel",this,callback);
-    else AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,heading,body,"Switch","Cancel",this,callback);
+    if (fromMenu)
+        AlertWindow::showYesNoCancelBox(MessageBoxIconType::WarningIcon,"Switch Summit to Multi?",body,
+            "Switch Summit","App only","Cancel",this,callback);
+    else AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,"Switch Summit to Multi?",body,"Switch","Cancel",this,callback);
 }
 
 bool Studio::confirmPatch(PatchAction action) const {
     if (simulated || action==PatchAction::step) return false;
+    if (action==PatchAction::initialise) return true;
     if (!loadConfirmed || !session.patchOutput() || !session.displayedSlot()) return true;
     for (auto p : {Part::single,Part::a,Part::b})
         for (int id=0;id<int(registry.size());++id) {
@@ -770,10 +779,18 @@ void Studio::choosePatch(PatchSlot slot,PatchAction action) {
     }
     if (!session.routing.valid()) { message("Check the MIDI channels in Settings."); return; }
     if (!confirmPatch(action)) return sendPatch(slot);
-    const auto title=String("Load ")+(session.routing.multi ? "Multi " : "Single ")+str(slot.code())+"?";
+    const bool initialise=action==PatchAction::initialise;
+    const auto title=String("Load ")+(initialise ? (session.routing.multi ? "Init Multi from " : "Init Patch from ") :
+                                            (session.routing.multi ? "Multi " : "Single "))+str(slot.code())+"?";
+    String detail="Match the mode on Summit and set Bank/Patch to Rec+Tran. Switching patches can discard unsaved edits.";
+    if (initialise) {
+        detail="This loads a factory Init slot. If you replaced it, your saved sound will load instead. ";
+        detail+=session.routing.multi ? "Both parts will change. " : "";
+        detail+="Unsaved edits will be lost. Nothing is saved to the Summit.";
+    }
     AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,title,
         "Output "+outputs.getText()+"   /   Global channel "+String(session.routing.global)
-        +"\n\nMatch the mode on Summit and set Bank/Patch to Rec+Tran. Switching patches can discard unsaved edits."
+        +"\n\n"+detail+
          "\n\nLoad enables further patch changes until you lock patches or change the connection or routing.",
         "Load", "Cancel", this, ModalCallbackFunction::create(
             [safe=Component::SafePointer<Studio>(this),context=session.contextId,slot](int ok){
@@ -839,7 +856,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.2\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.9.3\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -871,7 +888,7 @@ void Studio::prepareSettings() {
         box->setSelectedId(box==&global ? 1 : box==&chA ? 2 : 3, dontSendNotification);
         box->onChange = [this] { configure(); };
     }
-    mode.setTooltip("Choose a mode. With USB edits on, switch the instrument or match just the app.");
+    mode.setTooltip("With USB edits on, Single switches immediately. Save any edits first.");
     mode.onChange = [this] {
         const bool multi=mode.getSelectedId()==2;
         if (!simulated && session.armed && devices.inputOpen() && devices.outputOpen() && multi!=session.routing.multi) {
@@ -898,7 +915,7 @@ void Studio::prepareSettings() {
         if (!monitorTone.getToggleState()) noteMonitor.close();
         else updateTone();
     };
-    autoRead.setTooltip("Read on USB connection and patch change. Verify the destination before enabling this for other port names.");
+    autoRead.setTooltip("Read on connection and patch changes. On Summit USB, also check for silent changes when idle.");
     autoRead.onClick=[this] {
         preferReads=autoRead.getToggleState();
         customReadPort=preferReads && !simulated && devices.inputOpen() && devices.outputOpen();
@@ -1000,47 +1017,6 @@ void Studio::configure() {
     sync();
 }
 
-void Studio::updateAssignments() {
-    const bool inspecting=instrument.inspectingAnimate();
-    const bool known=simulated ? session.connected : session.activeSingle() || session.activeMulti();
-    const bool visible=page==0 && !panelOnly && !detailed() && (inspecting || (known && !instrument.showingMenu()));
-    for (auto& button:assignments) button.setVisible(visible);
-    if (!visible) return;
-    auto area=getLocalBounds().reduced(24,0).removeFromBottom(138).removeFromTop(86).reduced(0,6);
-    if (simulated) area.removeFromRight(120);
-    if (inspecting) area.removeFromLeft(338);
-    else area=area.removeFromBottom(33);
-    const auto routes=session.routes(part);
-    for (int i=0;i<2;++i) {
-        auto& button=assignments[i];
-        StringArray names, details;
-        for (int j=0;j<int(routes.size());++j) {
-            const auto& route=routes[j];
-            if (!route.usesAnimate(i)) continue;
-            const auto& other=route.a==(i==0 ? "Animate1" : "Animate2") ? route.b : route.a;
-            auto name=ModMap::full(route.destination)+"  "+(route.depth ? hardware::signedText(*route.depth) : str("—"));
-            if (!other.empty() && other!="Direct") name+="  "+str("×")+" "+ModMap::full(other);
-            if (route.active()) names.add(name);
-            details.add(String(j<16 ? "Mod " : "FX ")+String(j%16+1)+"   "+name);
-        }
-        auto caption=String("Animate ")+String(i+1)+"    /    ";
-        if (names.isEmpty()) caption+=!known ? "Waiting for patch" : details.isEmpty() ? "Unassigned" : "Zero depth";
-        else {
-            caption+=names[0];
-            if (names.size()>1) caption+="   +"+String(names.size()-1)+" more";
-        }
-        auto half=inspecting ? area.removeFromTop(37) : area.removeFromLeft(i==0 ? area.getWidth()/2 : area.getWidth());
-        button.setBounds(half.reduced(inspecting?0:3,inspecting?2:0));
-        button.setButtonText(caption);
-        button.setTooltip((details.isEmpty() ? caption : details.joinIntoString("\n"))+"\nClick to inspect the slots in Mod Map.");
-        const auto held=session.displayValue(part,i==0 ? "animate_1_hold" : "animate_2_hold");
-        button.setColour(TextButton::textColourOffId,names.isEmpty() ? soft : mint);
-        button.setColour(TextButton::textColourOnId,orange);
-        button.setColour(TextButton::buttonOnColourId,orange.withAlpha(.14f));
-        button.setToggleState(held==1,dontSendNotification);
-    }
-}
-
 void Studio::updateSwitchButtons() {
     const bool inspect=page==0 && !panelOnly && !detailed();
     exportSound.setVisible(inspect && instrument.saving());
@@ -1124,7 +1100,7 @@ void Studio::sync() {
     readPatch.setEnabled(online && devices.outputOpen() && valid && !session.patchPending() && !session.readPending());
     const bool retry=session.readStatus()==PatchRead::timedOut || session.readStatus()==PatchRead::failed ||
                      session.readStatus()==PatchRead::wrongMode;
-    readPatch.setButtonText(session.readPending() ? "Reading..." : retry ? "Retry read" : "Read patch");
+    readPatch.setButtonText(session.readPending() && !session.backgroundRead() ? "Reading..." : retry ? "Retry read" : "Read patch");
     fetchNames.setVisible(page==3 && !simulated);
     autoRead.setEnabled(!session.patchPending());
     linkFile.setVisible(browser && session.previewing() && !session.routing.multi);
@@ -1156,8 +1132,7 @@ void Studio::sync() {
         }
     }
     updateSwitchButtons();
-    updateAssignments();
-    if (page==5) modMap.update(session,part,patchText());
+    if (page==5) modMap.update(patchText());
     if (page==4) menus.update(patchText(),simulated ? "Sim" : session.hasCurrent() ? "Summit" : session.previewing() || session.activeSingle() ? "Backup" :
         session.sentSlot ? "Sent" : session.observedSlot ? "IN" : "Local");
     sample.setVisible(page==2 && simulated);
@@ -1222,6 +1197,8 @@ void Studio::timerCallback() {
         // Only neutralize gestures the app actually started on the old sound.
         if (contextBeforeInput!=session.contextId) releasePerformance();
         if (!backlog) {
+            if (page!=2 && devices.inputOpen() && devices.outputOpen() && devices.summitPair())
+                session.checkForSilentChanges(now);
             session.tick(now,[this](const CC& cc){ return devices.send(cc); },
                             [this](const ProgramChange& pc){ return devices.sendProgram(pc); },
                             [this](BufferMode buffer){ return devices.readCurrent(buffer); });
@@ -1385,7 +1362,7 @@ void Studio::paint(Graphics& g) {
     auto status = !route.valid() ? "Check channels" : simulated ?
         (online ? "Simulator" : "Simulator offline") :
         (!online ? "Input offline" : session.armed ? "Output enabled" : session.patchOutput() ? "Patch output" :
-         session.readPending() ? "Reading..." : session.autoReading() ? "Auto-read" : devices.outputOpen() && !session.previewing() ? "Keys ready" : "Listening only");
+         session.readPending() && !session.backgroundRead() ? "Reading..." : session.autoReading() ? "Auto-read" : devices.outputOpen() && !session.previewing() ? "Keys ready" : "Listening only");
     if (page!=0) {
         auto statusBox = Rect(getWidth()-194,20,136,34);
         g.setColour(online && route.valid() ? simulated ? purple : mint : orange);
@@ -1404,13 +1381,13 @@ void Studio::paint(Graphics& g) {
         pending += session.get(part,id).pending ? 1 : 0;
     }
     String readInfo;
-    if (session.readPending()) readInfo="Reading the current patch from Summit...";
+    if (session.readPending() && !session.backgroundRead()) readInfo="Reading the current patch from Summit...";
     else if (session.readStatus()==PatchRead::wrongMode)
         readInfo=route.multi ? "Received a Single. Select Multi on the Summit or use Settings > Send Multi, then retry." :
                                "Received a Multi. Select Single on the Summit or use Settings > Send Single, then retry.";
     else if (session.readStatus()==PatchRead::timedOut)
         readInfo=route.multi ? "No Multi reply. Check both ports, mode and channels in Settings, then click Retry read." :
-                               "No Single reply. If the Summit is still in Multi, use Settings > Send Single and try the other part channel.";
+                               "No Single reply. Check the Summit mode and USB ports, then retry.";
     else if (session.readStatus()==PatchRead::failed)
         readInfo="Could not request the patch. Check both Summit ports in Settings, then click Retry read.";
     const auto context = program + "    /    " + routeName + "    /    " + String(changes) + " changed"
@@ -1479,7 +1456,9 @@ void Studio::paint(Graphics& g) {
                 label(g,info.removeFromTop(40),"Panel display    /    "+patchText(),16,mint,true);
                 const auto* field=instrument.selectedField();
                 const auto help=instrument.patchSelection() ?
-                    str("Value −/+ loads a different patch or bank. Save any edits first.") : field ? (field->parameter>=0 && registry[field->parameter].editable() ?
+                    str("Value −/+ loads a different patch or bank. Save any edits first.") :
+                    field && field->parameter>=0 && registry[field->parameter].control==Control::matrix ?
+                    str("Row 2 switches sources A/B    ·    Row 3 destination    ·    Row 4 depth    ·    Value −/+ to edit") : field ? (field->parameter>=0 && registry[field->parameter].editable() ?
                     str("Select a row    ·    Value −/+ or drag the encoder to edit    ·    ~ pending") :
                     str("Read only    ·    Page −/+ to browse    ·    Esc to close")) :
                     str("Page −/+ to browse    ·    Esc to close    ·    Mod Map for routes");
@@ -1488,10 +1467,6 @@ void Studio::paint(Graphics& g) {
             }
             auto top=info.removeFromTop(40);
             if (!selectionVisible()) {
-                if (assignments[0].isVisible()) {
-                    label(g,top,"Animate assignments   /   Select a pad below to see its routes",16,mint,true);
-                    return;
-                }
                 label(g,top,zoom.getText(),18,textColour,true);
                 label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
                     zoom.getSelectedId()==8 ? "Drag the wheels. Pitch springs back. Use Hold to latch Animate pads."
@@ -1510,7 +1485,6 @@ void Studio::paint(Graphics& g) {
             number("Init",valueText(p,state.init),soft,78);
             number("Physical",valueText(p,state.physical),blue,128);
             if (state.pending) number("Edit",valueText(p,state.pending),orange,90);
-            if (assignments[0].isVisible()) return;
             label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
                 simulated ? "Cyan = MIDI   /   Purple = local only   /   Orange = pending   /   Menus shows all 314 fields." :
                 p.id=="local_master" ? "Master Volume is hardware only. The patch has no Master Volume value. Dragging here sets a local marker." :
@@ -1697,6 +1671,10 @@ bool Studio::smoke(const File& directory) {
         !hit("Animate","Hold") || session.indicators(part).animate[1]!=0) return false;
     if (!hit("Menu","Mod") || !hit("Menu","Page Next") || !instrument.lines()[0].contains("Slot 2")) return false;
     if (!hit("Menu","Page Previous") || !instrument.lines()[0].contains("Slot 1")) return false;
+    if (instrument.selectedField()!=matrixFields()[0][sourceA] || !hit("Menu","Row 2") ||
+        instrument.selectedField()!=matrixFields()[0][sourceB] || !hit("Menu","Row 3") ||
+        instrument.selectedField()!=matrixFields()[0][destinationColumn] || !hit("Menu","Row 4") ||
+        instrument.selectedField()!=matrixFields()[0][depthColumn]) return false;
     show(0);
     if (!shapes.isVisible() || !instrument.isVisible()) return false;
     const auto cutoffId=findParameter("filter_frequency");
@@ -1724,16 +1702,23 @@ bool Studio::smoke(const File& directory) {
     if (before.voice==after.voice || before.lfoType[0]==after.lfoType[0]) return false;
     if (!hit("Animate","Animate 1") || !instrument.lines()[1].contains("1 route")) return false;
     if (session.indicators(part).animate[0]!=0 || !instrument.lines()[2].contains("Osc1Shpe") ||
-        !assignments[0].getButtonText().contains("Osc 1 shape") || !assignments[1].getButtonText().contains("Reverb level")) return false;
-    for (auto& button:assignments) {
-        if (!button.isVisible() || getComponentAt(button.getBounds().getCentre())!=&button) return false;
-        button.onClick();
-        if (page!=5 || modMap.visibleRoutes()!=1) return false;
-        show(0);
-    }
+        !hit("Animate","Animate 2") || !instrument.lines()[2].contains("Rev Lev")) return false;
     if (!hit("Mod Envelopes","Select") || !instrument.lines()[0].contains("MOD ENVELOPE")) return false;
     if (!hit("Mod Envelopes","Select") || !keyPressed(KeyPress(KeyPress::escapeKey))) return false;
     show(5);
+    auto setChoice=[this](String id,int value) {
+        auto* box=dynamic_cast<ComboBox*>(modMap.findChildWithID(id));
+        if (!box || !box->isEnabled() || !box->isVisible()) return false;
+        box->setSelectedId(value+1,sendNotificationSync);
+        return box->getSelectedId()==value+1;
+    };
+    auto* depth=dynamic_cast<Slider*>(modMap.findChildWithID("depth"));
+    if (!depth || !depth->isEnabled() || !setChoice("slot",19) || !setChoice("Source A",7) ||
+        !setChoice("Source B",1) || !setChoice("Destination",11)) return false;
+    depth->setValue(-24,sendNotificationSync);
+    const auto fx=session.routes(part)[19];
+    if (fx.a!="Animate1" || fx.b!="ModWheel" || fx.destination!="Rev HPF" || fx.depth!=-24) return false;
+    if (!setChoice("slot",0) || depth->getValue()!=32) return false;
     modMap.inspect(16);
     if (page!=0 || !instrument.lines()[0].contains("FxSlot 1") || !instrument.lines()[1].contains("Animate2")) return false;
     instrument.closeDisplay();
@@ -1837,7 +1822,9 @@ bool Studio::smoke(const File& directory) {
         instrument.mouseUp(press);
         if (comparing) return false;
     }
-    if (!hit("Master","Initialise") || instrument.lines()[0]!="INITIALISE") return false;
+    hit("Master","Initialise");
+    if (instrument.showingMenu() || session.patchName!="Init Patch" || session.routes(part)[1].depth!=0 ||
+        session.displayedSlot()!=PatchSlot{4,0}) return false;
     if (!hit("Master","Multi") || !session.routing.multi || !instrument.lines()[0].endsWith("1/4") ||
         !instrument.lines()[2].startsWith("MultiPatch ") || !instrument.lines()[3].startsWith("MultiBank ")) return false;
     for (int n:{2,3,4,1}) if (!hit("Menu","Page Next") || !instrument.lines()[0].endsWith(String(n)+"/4")) return false;
@@ -1931,7 +1918,8 @@ bool Studio::smoke(const File& directory) {
     // A hardware menu change opens its page and selects its row. Value edits
     // that row, leaving the page and the unrelated panel knob alone.
     for (const auto& field:menuFields) {
-        if (field.parameter<0 || registry[field.parameter].control!=Control::menu) continue;
+        if (field.parameter<0 || (registry[field.parameter].control!=Control::menu &&
+            registry[field.parameter].control!=Control::matrix)) continue;
         const int id=field.parameter;
         const auto& p=registry[id];
         session.configure({},false,true,true,0);
@@ -1960,6 +1948,20 @@ bool Studio::smoke(const File& directory) {
         if (sent!=encode(octave,1,64+delta) || !hit("Menu",delta<0 ? "Value +" : "Value -") ||
             session.indicators(part).octave!=64) return false;
     }
+    // An absolute depth can be entered before the first patch response.
+    session.configure({},false,true,true,0);
+    session.enable(true);
+    show(5);
+    if (!setChoice("slot",15)) return false;
+    auto* entry=dynamic_cast<TextEditor*>(modMap.findChildWithID("newDepth"));
+    if (!entry || !entry->isVisible() || !entry->isEnabled()) return false;
+    entry->setText("-65",false);
+    entry->onReturnKey();
+    if (session.routes(part)[15].depth) return false;
+    entry->setText("-64",false);
+    entry->onReturnKey();
+    if (!depth->isVisible() || depth->getValue()!=-64 || session.routes(part)[15].depth!=-64) return false;
+    show(0);
     // Glide is a child component and must accept consecutive presses, including double-clicks.
     session.configure({},false,true,true,0);
     session.enable(true);
@@ -2035,6 +2037,8 @@ bool Studio::smoke(const File& directory) {
     lockPatches.onClick();
     if (patch.isEnabled() || backPatch.isEnabled() || loadPatch.isEnabled() || !lockPatches.isVisible()) return false;
     instrument.onPatch(1);
+    if (session.patchPending() || !notice.contains("locked")) return false;
+    instrument.onInitialise();
     if (session.patchPending() || !notice.contains("locked")) return false;
     lockPatches.onClick();
     if (!patch.isEnabled() || !backPatch.isEnabled() || !loadPatch.isEnabled() || loadConfirmed ||

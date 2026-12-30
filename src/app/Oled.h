@@ -36,6 +36,7 @@ class Oled {
     std::vector<Page> pages;
     String section;
     int page=0, row=1;
+    bool secondSource=false;
 public:
     bool active() const {return section.isNotEmpty();}
     bool patchPage() const {return (section=="Single" || section=="Multi") && page==0;}
@@ -69,13 +70,17 @@ public:
     String name() const {return section;}
     int index() const {return page;}
     void close() {section.clear(); pages.clear();}
-    void rowSelect(int r) {row=jlimit(1,3,r);}
+    void rowSelect(int r) {
+        secondSource=matrix() && r==1 && row==1 && !secondSource;
+        row=jlimit(1,3,r);
+    }
     int size() const {return matrix() ? (section=="Mod" ? 16 : 4) : int(pages.size());}
     void step(int delta) {
-        if (auto n=size()) { page=(page+delta+n)%n; row=section=="Multi" && page==0 ? 2 : 1; }
+        if (auto n=size()) { secondSource=false; page=(page+delta+n)%n; row=section=="Multi" && page==0 ? 2 : 1; }
     }
     void open(String menu,int position=0) {
         section=menu;
+        secondSource=false;
         pages.clear();
         page=0;
         row=1;
@@ -129,13 +134,27 @@ public:
         else close();
     }
     const MenuField* selectedField() const {
-        if (!active() || matrix()) return nullptr;
+        if (!active()) return nullptr;
+        if (matrix()) {
+            auto column=row==3 ? depthColumn : row==2 ? destinationColumn : secondSource ? sourceB : sourceA;
+            return matrixFields()[page+(section=="Mod"?0:16)][column];
+        }
         const auto& rows=pages[size_t(page)].rows;
         return row<=int(rows.size()) ? rows[size_t(row-1)] : nullptr;
     }
     bool follow(int id) {
         if (id<0) return false;
         for (const auto& field:menuFields) if (field.parameter==id) {
+            if (registry[id].control==Control::matrix) {
+                for (int i=0;i<20;++i) for (int c=0;c<4;++c) {
+                    if (matrixFields()[i][c]!=&field) continue;
+                    open(str(field.menu),i%16);
+                    secondSource=c==sourceB;
+                    row=c<2 ? 1 : c;
+                    return true;
+                }
+                return false;
+            }
             open(str(field.menu));
             for (size_t i=0;i<pages.size();++i)
                 for (size_t j=0;j<pages[i].rows.size();++j)
@@ -162,7 +181,8 @@ public:
             const bool fx=section=="FX Mod";
             const auto slot=session.routes(part)[page+(fx?16:0)];
             auto name=[](const std::string& s){return s.empty()?str("—"):str(s);};
-            result[0]=String(":sA  [")+(fx?"FxSlot ":"Slot ")+String(page+1)+"]   sB:";
+            result[0]=String(row==1 && !secondSource?">sA  [":" sA  [")+(fx?"FxSlot ":"Slot ")+String(page+1)+
+                      (row==1 && secondSource?"]  >sB":"]   sB");
             result[1]=name(slot.a).paddedRight(' ',10)+name(slot.b);
             result[2]=String(fx?"Fx Destin ":"Destin    ")+name(slot.destination);
             result[3]="Depth     "+(slot.depth ? signedText(*slot.depth):str("—"));

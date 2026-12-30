@@ -1,4 +1,4 @@
-# Using Summit Studio 0.9.2
+# Using Summit Studio 0.9.3
 
 ## Connect a Summit
 
@@ -33,7 +33,7 @@ The model combines the filter envelope depths, keyboard tracking, LFO 1 filter d
 
 ## Animate and wheels
 
-**Animate 1** and **Animate 2** turn cyan when a nonzero route uses the pad. The two buttons below the keyboard show the first active destination, signed depth and any second source. Hover for all assigned slots. Click for the full list in **Mod Map**, including FX and zero-depth slots. In Multi, select A or B to see that part’s routes. A zero depth has no effect. A second source such as the mod wheel can reduce the effect to zero.
+**Animate 1** and **Animate 2** turn cyan when a nonzero route uses the pad. Press a pad to see up to two active destinations and signed depths in the small lower-left display. Search **Mod Map** for **Animate 1** or **Animate 2** for all assignments, including FX. In Multi, select A or B to see that part’s routes. A zero depth has no effect. A second source such as the mod wheel can reduce the effect to zero.
 
 Hold a key on your Summit and press a pad in the app. To play using just the computer, hold an on-screen key with the mouse and press **1** or **2** on your computer keyboard. Alternatively turn **Hold** on, click a pad and play a note. Click the same pad again or turn Hold off to release it. Orange marks an active command or incoming Hold value. The app sends to the selected part in Multi.
 
@@ -43,10 +43,11 @@ Drag **Pitch** up or down. It springs back to centre on release. The **Modulatio
 
 ## Mode and patch buttons
 
-- **Single** and **Multi** open the current mode’s patch page. Choosing the other mode prompts you to send a mode change. Use Summit firmware 2.2 or later, enable USB edits and confirm the mode and channels in Settings first. Save work on the instrument before switching. Check the result on the Summit. The app follows matching incoming mode messages. It cannot query the starting mode. To return to Single, try **Switch via A**. If the Summit stays in Multi, verify its part channel settings and choose **Settings → Send Single → Switch via B**.
+- **Single** and **Multi** open the current mode’s patch page. On Summit firmware 2.2 or later with USB edits enabled, **Multi** prompts before switching. **Single** returns immediately using the selected part channel. Save your work before switching. The app also follows incoming mode messages. Match the starting mode in Settings if needed.
 - The home screen shows the sound name, **Patch**, **Bank** and **Category**. Category displays the app’s unfiltered **All** setting. The Summit’s own filter is unavailable over MIDI. A dash means an unreported number or bank. **Row 2** selects the number and **Row 3** the bank. In Multi the number and bank are on **Rows 3 and 4**. **Value −/+** uses the Load confirmation rules. Page through the Multi to see the selected part, levels and split, and octave pages. Unverified fields stay blank or show a dash.
 - **Save** opens the Save pages. In the regular panel view, **Export received .syx** writes a new file in the folder you choose. It copies the exact last received Single or Multi. To include later edits, click **Read patch** first and wait for a successful reply. File preview, local labels and pending edits cannot change the exported bytes. Use the Summit to store a patch in memory.
-- **Initialise** shows the steps for resetting the current sound on the instrument. After a reset use **Read patch**. **Compare** shows available reference values and lamps while held.
+- **Initialise** asks before loading **Init Patch** or **Init Multi** from Bank D, usually D000. It skips slots known to have a different name. Check the slot first if you have replaced factory sounds. The Summit will load whatever is stored there. This discards unsaved edits and changes both parts in Multi. To reset a single part, use the Summit’s own Initialise button. Nothing is written to memory. **Lock patches** blocks the app action. The simulator loads local Init values.
+- **Compare** shows available reference values and lamps while held.
 
 **Verification** — Check [the button list](reports/buttons.csv) for individual controls. FM Source, Amp and Mod Loop and global LFO Select, Type and Sync use provisional Summit mappings. Check their response on your firmware. Chorus Type also uses provisional codes. Choose Dual filter shape on the instrument.
 
@@ -88,7 +89,7 @@ On Windows 11 x64, extract the ZIP and open **Summit Studio.exe**. On macOS, ope
 Keep playback levels low and use an expendable test sound. Protect any existing edits. Close Components, DAWs and external MIDI echo routes. Connect directly by USB. On the Summit confirm the actual **Global**, **Part A** and **Part B** channels. For two-way testing set **Local On**, **CC/NRPN Rec+Tran** and **Bank/Patch Rec+Tran**. See the [Summit settings guide](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail). Record your old settings before changing them.
 
 1. In **Settings**, choose the matching patch mode. For passive monitoring, clear **Auto-read patches on USB** and **Enable edits on Summit USB** before connecting. Avoid the keys, wheels, pads, explicit reads and patch switches. Change Source to **USB MIDI**. Check both endpoint names and identifiers. A single pair matching Summit is selected automatically. Use the port menus if needed. A name match is only a suggestion. Keep output disabled during initial observation.
-2. Set the three MIDI channels to match Global, Part A and Part B on your Summit. They must be distinct in Multi. With both ports and parameter output enabled, **Settings → Patch mode** offers a hardware switch or **App only**. Choose **App only** when the instrument is already in the desired mode. With output disabled or ports unavailable the menu changes only local routing. Export any captures before changing routing.
+2. Match Global, Part A and Part B to three distinct channels. With both ports and parameter output enabled, **Settings → Patch mode → Single** sends immediately. Choosing **Multi** offers a hardware switch or **App only**. With output disabled the menu changes local routing only. Export captures before changing routing.
 3. Observe a supported control on **MIDI Monitor**. If nothing appears, check ports, cable, Local and CC/NRPN. If a message appears without a control update, check channel, supported mapping and range. A firmware 2.1+ confirmation is required for hardware FM output. Use Components separately to check the version.
 4. Capture any comparison references you need. For a transmission test, verify the destination once more and check **Enable parameter output**. Start with a small change to a known parameter. The monitor records OUT on submission and IN only on reception. Check the instrument independently. A looped-back message cannot verify synchronization.
 5. Uncheck **Enable parameter output** when finished. Your choice stays in effect across patch changes. Input loss disables output. A device change resets the session and checks the USB defaults for the new ports. If the hardware changes patch silently, disable output and check the Global channel and Bank/Patch transmission. Switch sources and back to start a fresh session without the old location or references.
@@ -113,6 +114,8 @@ If the title says **Choose a patch**, the app has no current program. Select one
 
 Choose **USB MIDI** in **Settings**. Match the Summit’s **Single** or **Multi** mode. Select the Summit input and output and match the Global channel. **Auto-read patches on USB** is on by default for Summit-named ports. For a different interface, verify both ports and turn it on explicitly. You can read with **Enable parameter output** off. The app requests the current sound once on connection, after an incoming Program Change on a routed channel and after selecting a patch in the app.
 
+After a valid reply on Summit USB, the app checks the current sound about every 1.5 seconds while idle. This catches **Initialise** and edits that produce no MIDI message. Release held notes and gestures and leave Capture to allow a check. Checks stop on timeout, disconnection or disabling Auto-read. Use **Retry read** to resume.
+
 When **Reading...** finishes, check the title and blue values. A supported reply can supply 55 controls plus both modulation envelopes for each part. In Multi mode, click the **A** or **B** pad on the panel or choose **Part A** or **Part B** on the toolbar. The selector shows the two part names. When both names match, it shows the part channels instead. Hover over it to see the shared name. The Multi title stays above the bank list. Switching the view leaves both sets of values intact. The first reply sets missing references for this sound. Later reads preserve references, edits in progress and local overrides. The read does not select a program, change parameters or save anything. A Summit reply supplies current values even if **Sent** still marks an unconfirmed slot.
 
 **Read patch** requests a fresh copy. Use it after confirming a queued patch on the Summit. If **Retry read** appears, check the ports, the current patch mode and other apps using MIDI. If only the opposite type of patch arrived, check the hardware display. Match **Patch mode** to it or use **Send Multi** or **Send Single** to request the selected mode again. In MIDI Monitor look for an OUT row labelled **Read current Summit Single** or **Read current Summit Multi**, then the matching IN row marked **current buffer**. A missing or incomplete reply leaves unknown fields blank. A matching imported backup may still be visible.
@@ -134,11 +137,18 @@ Use **Value −/+** or drag the encoder to change the selected editable row. The
 
 For the full list click the **Menus** tab. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. Press Escape in the search box to return to the selected menu.
 
-The **Value** and **Source** columns distinguish simulator data, current Summit values, backed-up values, live MIDI, local edits and app routing. **Guide Init** is a manual reference. A dash means no observation is available. Matrix labels appear next to their numeric codes where the association is supported. Other choice fields can show a raw code. The lists do not define the order of those codes. To inspect the other Multi part, select it on **Front Panel** and return to **Menus**. The **Value −/+** buttons in Menus edit supported rows. Global settings, matrix assignments and memory operations stay read-only.
+The **Value** and **Source** columns distinguish simulator data, current Summit values, backed-up values, live MIDI, local edits and app routing. **Guide Init** is a manual reference. A dash means no observation is available. Matrix labels appear next to their numeric codes where the association is supported. Other choice fields can show a raw code. The lists do not define the order of those codes. To inspect the other Multi part, select it on **Front Panel** and return to **Menus**. The **Value −/+** buttons in Menus edit supported rows. Global settings and memory operations stay read-only.
 
 ## Find modulation routes
 
-Open **Mod Map**. Each row shows source A, source B, destination and signed depth. Cyan extends right for a positive depth and orange extends left for a negative depth. **Active only** means the depth is nonzero. A source might still be idle. Clear that option to inspect all 16 main slots and four FX slots. Search by a source or destination such as **Mod wheel** or **Filter cutoff**. Click a row to open its slot on the panel display. In Multi use **Show part A** or **Show part B** to compare the parts. Read the current sound again after changes the instrument does not transmit.
+Open **Mod Map**. Select a row or use **Edit slot**. The first 16 slots are the main matrix and the last four are FX. In Multi, use **Show part A** or **Show part B** to choose which sound to edit.
+
+1. Pick **Source A**, **Source B** and **Destination**. Use **Direct** for an unused second source.
+2. Drag **Depth** or type a value from −64 to +63. If the current depth is unknown, type a value in the empty field and press Return. Double-click the slider to return to zero. Positive amounts extend right in cyan and negative amounts extend left in orange. Zero disables the route.
+3. Turn on **Active only** for nonzero depths. Search for a source or destination such as **Mod wheel** or **Filter cutoff**. Double-click a row or click **Panel** to open its slot on the app display.
+4. On the panel, **Page** moves between slots. The second row selects a source. Press it again to switch A/B. Rows three and four select destination and depth. Use **Value −/+** or drag the encoder.
+
+Incoming matrix messages update the selected part’s display and routing. If the synth sends no message, the next successful idle read can still update the values. A pending edit awaits a reply. Some live matrix mappings come from community research and still need hardware confirmation. The main filter separation destination is display-only.
 
 ## Monitor and capture
 

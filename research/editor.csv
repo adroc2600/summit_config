@@ -207,3 +207,83 @@ filter_modenv1_filter,Filter Mod Env depth,alternate,64,guide,Uses the selected 
 lfo_1_sync_rate,LFO 1 sync rate,alternate,0,guide,Uses the selected source or sync mode.
 lfo_2_sync_rate,LFO 2 sync rate,alternate,0,guide,Uses the selected source or sync mode.
 delay_sync_time,Delay sync time,alternate,0,guide,Uses the selected source or sync mode.
+mod_matrix_1_source1,Mod 1 Source A,matrix,0,guide,Modulation slot 1 / Source A. Check the result on the Summit.
+mod_matrix_1_source2,Mod 1 Source B,matrix,0,guide,Modulation slot 1 / Source B. Check the result on the Summit.
+mod_matrix_1_depth,Mod 1 Depth,matrix,64,guide,Modulation slot 1 / Depth. Check the result on the Summit.
+mod_matrix_1_destination,Mod 1 Destination,matrix,0,guide,Modulation slot 1 / Destination. Check the result on the Summit.
+mod_matrix_2_source1,Mod 2 Source A,matrix,0,guide,Modulation slot 2 / Source A. Check the result on the Summit.
+mod_matrix_2_source2,Mod 2 Source B,matrix,0,guide,Modulation slot 2 / Source B. Check the result on the Summit.
+mod_matrix_2_depth,Mod 2 Depth,matrix,64,guide,Modulation slot 2 / Depth. Check the result on the Summit.
+mod_matrix_2_destination,Mod 2 Destination,matrix,0,guide,Modulation slot 2 / Destination. Check the result on the Summit.
+mod_matrix_3_source1,Mod 3 Source A,matrix,0,guide,Modulation slot 3 / Source A. Check the result on the Summit.
+mod_matrix_3_source2,Mod 3 Source B,matrix,0,guide,Modulation slot 3 / Source B. Check the result on the Summit.
+mod_matrix_3_depth,Mod 3 Depth,matrix,64,guide,Modulation slot 3 / Depth. Check the result on the Summit.
+mod_matrix_3_destination,Mod 3 Destination,matrix,0,guide,Modulation slot 3 / Destination. Check the result on the Summit.
+mod_matrix_4_source1,Mod 4 Source A,matrix,0,guide,Modulation slot 4 / Source A. Check the result on the Summit.
+mod_matrix_4_source2,Mod 4 Source B,matrix,0,guide,Modulation slot 4 / Source B. Check the result on the Summit.
+mod_matrix_4_depth,Mod 4 Depth,matrix,64,guide,Modulation slot 4 / Depth. Check the result on the Summit.
+mod_matrix_4_destination,Mod 4 Destination,matrix,0,guide,Modulation slot 4 / Destination. Check the result on the Summit.
+mod_matrix_5_source1,Mod 5 Source A,matrix,0,guide,Modulation slot 5 / Source A. Check the result on the Summit.
+mod_matrix_5_source2,Mod 5 Source B,matrix,0,guide,Modulation slot 5 / Source B. Check the result on the Summit.
+mod_matrix_5_depth,Mod 5 Depth,matrix,64,guide,Modulation slot 5 / Depth. Check the result on the Summit.
+mod_matrix_5_destination,Mod 5 Destination,matrix,0,guide,Modulation slot 5 / Destination. Check the result on the Summit.
+mod_matrix_6_source1,Mod 6 Source A,matrix,0,guide,Modulation slot 6 / Source A. Check the result on the Summit.
+mod_matrix_6_source2,Mod 6 Source B,matrix,0,guide,Modulation slot 6 / Source B. Check the result on the Summit.
+mod_matrix_6_depth,Mod 6 Depth,matrix,64,guide,Modulation slot 6 / Depth. Check the result on the Summit.
+mod_matrix_6_destination,Mod 6 Destination,matrix,0,guide,Modulation slot 6 / Destination. Check the result on the Summit.
+mod_matrix_7_source1,Mod 7 Source A,matrix,0,guide,Modulation slot 7 / Source A. Check the result on the Summit.
+mod_matrix_7_source2,Mod 7 Source B,matrix,0,guide,Modulation slot 7 / Source B. Check the result on the Summit.
+mod_matrix_7_depth,Mod 7 Depth,matrix,64,guide,Modulation slot 7 / Depth. Check the result on the Summit.
+mod_matrix_7_destination,Mod 7 Destination,matrix,0,guide,Modulation slot 7 / Destination. Check the result on the Summit.
+mod_matrix_8_source1,Mod 8 Source A,matrix,0,guide,Modulation slot 8 / Source A. Check the result on the Summit.
+mod_matrix_8_source2,Mod 8 Source B,matrix,0,guide,Modulation slot 8 / Source B. Check the result on the Summit.
+mod_matrix_8_depth,Mod 8 Depth,matrix,64,guide,Modulation slot 8 / Depth. Check the result on the Summit.
+mod_matrix_8_destination,Mod 8 Destination,matrix,0,guide,Modulation slot 8 / Destination. Check the result on the Summit.
+mod_matrix_9_source1,Mod 9 Source A,matrix,0,guide,Modulation slot 9 / Source A. Check the result on the Summit.
+mod_matrix_9_source2,Mod 9 Source B,matrix,0,guide,Modulation slot 9 / Source B. Check the result on the Summit.
+mod_matrix_9_depth,Mod 9 Depth,matrix,64,guide,Modulation slot 9 / Depth. Check the result on the Summit.
+mod_matrix_9_destination,Mod 9 Destination,matrix,0,guide,Modulation slot 9 / Destination. Check the result on the Summit.
+mod_matrix_10_source1,Mod 10 Source A,matrix,0,guide,Modulation slot 10 / Source A. Check the result on the Summit.
+mod_matrix_10_source2,Mod 10 Source B,matrix,0,guide,Modulation slot 10 / Source B. Check the result on the Summit.
+mod_matrix_10_depth,Mod 10 Depth,matrix,64,guide,Modulation slot 10 / Depth. Check the result on the Summit.
+mod_matrix_10_destination,Mod 10 Destination,matrix,0,guide,Modulation slot 10 / Destination. Check the result on the Summit.
+mod_matrix_11_source1,Mod 11 Source A,matrix,0,guide,Modulation slot 11 / Source A. Check the result on the Summit.
+mod_matrix_11_source2,Mod 11 Source B,matrix,0,guide,Modulation slot 11 / Source B. Check the result on the Summit.
+mod_matrix_11_depth,Mod 11 Depth,matrix,64,guide,Modulation slot 11 / Depth. Check the result on the Summit.
+mod_matrix_11_destination,Mod 11 Destination,matrix,0,guide,Modulation slot 11 / Destination. Check the result on the Summit.
+mod_matrix_12_source1,Mod 12 Source A,matrix,0,guide,Modulation slot 12 / Source A. Check the result on the Summit.
+mod_matrix_12_source2,Mod 12 Source B,matrix,0,guide,Modulation slot 12 / Source B. Check the result on the Summit.
+mod_matrix_12_depth,Mod 12 Depth,matrix,64,guide,Modulation slot 12 / Depth. Check the result on the Summit.
+mod_matrix_12_destination,Mod 12 Destination,matrix,0,guide,Modulation slot 12 / Destination. Check the result on the Summit.
+mod_matrix_13_source1,Mod 13 Source A,matrix,0,guide,Modulation slot 13 / Source A. Check the result on the Summit.
+mod_matrix_13_source2,Mod 13 Source B,matrix,0,guide,Modulation slot 13 / Source B. Check the result on the Summit.
+mod_matrix_13_depth,Mod 13 Depth,matrix,64,guide,Modulation slot 13 / Depth. Check the result on the Summit.
+mod_matrix_13_destination,Mod 13 Destination,matrix,0,guide,Modulation slot 13 / Destination. Check the result on the Summit.
+mod_matrix_14_source1,Mod 14 Source A,matrix,0,guide,Modulation slot 14 / Source A. Check the result on the Summit.
+mod_matrix_14_source2,Mod 14 Source B,matrix,0,guide,Modulation slot 14 / Source B. Check the result on the Summit.
+mod_matrix_14_depth,Mod 14 Depth,matrix,64,guide,Modulation slot 14 / Depth. Check the result on the Summit.
+mod_matrix_14_destination,Mod 14 Destination,matrix,0,guide,Modulation slot 14 / Destination. Check the result on the Summit.
+mod_matrix_15_source1,Mod 15 Source A,matrix,0,guide,Modulation slot 15 / Source A. Check the result on the Summit.
+mod_matrix_15_source2,Mod 15 Source B,matrix,0,guide,Modulation slot 15 / Source B. Check the result on the Summit.
+mod_matrix_15_depth,Mod 15 Depth,matrix,64,guide,Modulation slot 15 / Depth. Check the result on the Summit.
+mod_matrix_15_destination,Mod 15 Destination,matrix,0,guide,Modulation slot 15 / Destination. Check the result on the Summit.
+mod_matrix_16_source1,Mod 16 Source A,matrix,0,guide,Modulation slot 16 / Source A. Check the result on the Summit.
+mod_matrix_16_source2,Mod 16 Source B,matrix,0,guide,Modulation slot 16 / Source B. Check the result on the Summit.
+mod_matrix_16_depth,Mod 16 Depth,matrix,64,guide,Modulation slot 16 / Depth. Check the result on the Summit.
+mod_matrix_16_destination,Mod 16 Destination,matrix,0,guide,Modulation slot 16 / Destination. Check the result on the Summit.
+fx_mod_matrix_1_source1,FX 1 Source A,matrix,0,guide,Modulation slot 1 / Source A. Check the result on the Summit.
+fx_mod_matrix_1_source2,FX 1 Source B,matrix,0,guide,Modulation slot 1 / Source B. Check the result on the Summit.
+fx_mod_matrix_1_depth,FX 1 Depth,matrix,64,guide,Modulation slot 1 / Depth. Check the result on the Summit.
+fx_mod_matrix_1_destination,FX 1 Destination,matrix,0,guide,Modulation slot 1 / Destination. Check the result on the Summit.
+fx_mod_matrix_2_source1,FX 2 Source A,matrix,0,guide,Modulation slot 2 / Source A. Check the result on the Summit.
+fx_mod_matrix_2_source2,FX 2 Source B,matrix,0,guide,Modulation slot 2 / Source B. Check the result on the Summit.
+fx_mod_matrix_2_depth,FX 2 Depth,matrix,64,guide,Modulation slot 2 / Depth. Check the result on the Summit.
+fx_mod_matrix_2_destination,FX 2 Destination,matrix,0,guide,Modulation slot 2 / Destination. Check the result on the Summit.
+fx_mod_matrix_3_source1,FX 3 Source A,matrix,0,guide,Modulation slot 3 / Source A. Check the result on the Summit.
+fx_mod_matrix_3_source2,FX 3 Source B,matrix,0,guide,Modulation slot 3 / Source B. Check the result on the Summit.
+fx_mod_matrix_3_depth,FX 3 Depth,matrix,64,guide,Modulation slot 3 / Depth. Check the result on the Summit.
+fx_mod_matrix_3_destination,FX 3 Destination,matrix,0,guide,Modulation slot 3 / Destination. Check the result on the Summit.
+fx_mod_matrix_4_source1,FX 4 Source A,matrix,0,guide,Modulation slot 4 / Source A. Check the result on the Summit.
+fx_mod_matrix_4_source2,FX 4 Source B,matrix,0,guide,Modulation slot 4 / Source B. Check the result on the Summit.
+fx_mod_matrix_4_depth,FX 4 Depth,matrix,64,guide,Modulation slot 4 / Depth. Check the result on the Summit.
+fx_mod_matrix_4_destination,FX 4 Destination,matrix,0,guide,Modulation slot 4 / Destination. Check the result on the Summit.

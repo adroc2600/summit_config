@@ -106,6 +106,8 @@ public:
     PatchRead readStatus() const { return readState; }
     bool readPending() const { return readState==PatchRead::settling || readState==PatchRead::waiting; }
     bool requestCurrent(TimeMs now);
+    void checkForSilentChanges(TimeMs now);
+    bool backgroundRead() const { return checking && readPending(); }
     bool requestPatch(PatchSlot, TimeMs);
     bool switchMode(Part source,bool multi,TimeMs,const Send&);
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
@@ -146,7 +148,7 @@ public:
     void partial(int count, TimeMs);
     void loss(unsigned count, TimeMs);
     void tick(TimeMs, const Send& send, const SendProgram& = {}, const ReadCurrent& = {});
-    static std::string simulatedName(PatchSlot);
+    static std::string simulatedName(PatchSlot,bool multiMode=false);
     void simulatePatch(int number, TimeMs, int bank = 1);
     void simulateMove(Part, int id, int raw, TimeMs);
     void clearLog();
@@ -174,7 +176,8 @@ private:
     bool allowPatches = false;
     bool autoRead = false;
     PatchRead readState = PatchRead::idle;
-    TimeMs readDue = 0;
+    TimeMs readDue = 0, lastRead = -1, lastActivity = -1;
+    bool checking=false;
     // Single and Multi have distinct reply formats. Only one read is active,
     // but a retired request of either type may still need to drain.
     std::array<std::optional<TimeMs>,2> readSent{};

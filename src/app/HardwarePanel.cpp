@@ -709,7 +709,6 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
             if (registry[input->id].id=="mod_matrix_selection" && slot>=0) openMenu("Mod",slot);
             else if (registry[input->id].id=="mod_envelope_select") openMenu("Env",secondEnvelope?4:2);
             else if (registry[input->id].id=="lfo_3_4_select") openMenu("LFO",fourthLfo?8:6);
-            else if (registry[input->id].id.starts_with("mod_matrix_1_")) openMenu("Mod",0);
             else if (oled.follow(input->id)) inspected=nullptr;
             else for (const auto& c:panelItems) {
                 if (c.shape!=Shape::button || parameterId(c)!=input->id) continue;
@@ -734,8 +733,6 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
         next={str(inspected->section).toUpperCase(),str(inspected->name),setting(*inspected),title};
         const int id=parameterId(*inspected);
         if (id>=0 && session.get(target,id).pending) next[3]=session.simulated ? "Simulator" : "Edit / unconfirmed";
-        if (inspected->name=="Initialise")
-            next={"INITIALISE","Save edits first","Init on the Summit","Then Read patch"};
         if (inspected->name.ends_with("Source")) {
             next[3]="Knob  "+setting(*inspected);
         }
@@ -927,7 +924,7 @@ String Panel::describe(const PanelItem& c) const {
     const String title=str(c.section)+" / "+str(c.name);
     if (c.section=="Multipart Control" && part!=Part::single)
         return title+"   Select the editor part. No mode message is sent.";
-    if (c.name=="Initialise") return "Show how to initialise a sound on the Summit.";
+    if (c.name=="Initialise") return "Load an Init sound from Bank D. Save any edits first.";
     if (c.name=="Save") return "Open Save and export the last received patch as a .syx file.";
     if (c.section=="Master" && (c.name=="Multi" || c.name=="Single"))
         return "Show this mode or request a mode change on Summit firmware 2.2 or later.";
@@ -938,7 +935,7 @@ String Panel::describe(const PanelItem& c) const {
     if (c.shape==Shape::wheel) return title+"   /   Drag vertically. Double-click to reset.";
     if (c.section=="Multimode") return "Route app keys in Multi. Shift-click a key to set the app split. The Summit layout stays unchanged.";
     if (c.section=="Animate") return c.name=="Hold" ? "Toggle latching. Turn Hold off to release both pads." :
-        "Hold while playing, or use Hold to latch. Click the assignment below the keyboard to inspect its routes.";
+        "Hold while playing, or use Hold to latch. Search for Animate in Mod Map to see every route.";
     if (auto value=setting(c); value.isNotEmpty()) return title+"   /   "+value+
         (parameterId(c)>=0 ? "   /   Click to change" : "   /   Inspect");
     if (isLfoSelect(c)) return "Choose LFO 3 or 4 for the editor Rate knob.";
@@ -1014,10 +1011,8 @@ void Panel::mouseDown(const MouseEvent& e) {
             onCompare(true);
         }
         else if (c->name=="Initialise") {
-            oled.close();
-            inspected=c;
-            onMenu({});
-            onInfo("Initialise replaces the current sound. Use it on the Summit, then click Read patch to refresh.");
+            closeDisplay();
+            onInitialise();
         }
         else if (opensMenu(*c)) {
             if (c->section=="Master" && (c->name=="Single")!=(part==Part::single)) {
@@ -1040,11 +1035,10 @@ void Panel::mouseDown(const MouseEvent& e) {
             if (!oled.active()) openMenu(part==Part::single ? "Single" : "Multi");
             oled.rowSelect(c->name.back()-'1');
             onMenu(oled.name());
-            if (!oled.matrix() && !oled.selectedField()) onInfo("This page has no setting on that row.");
+            if (!oled.selectedField()) onInfo("This page has no setting on that row.");
         }
         else if (oled.active() && (c->name=="Value +" || c->name=="Value -")) {
-            if (oled.matrix()) stepPage(c->name=="Value +"?1:-1);
-            else if (oled.selectedField()) onStep(c->name=="Value +"?1:-1);
+            if (oled.selectedField()) onStep(c->name=="Value +"?1:-1);
             else onInfo("Choose a populated row beside the screen.");
         }
         else if (c->name=="Value +" || c->name=="Value -") {

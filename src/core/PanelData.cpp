@@ -35,6 +35,7 @@ bool Session::perform(Part part,Gesture kind,int value,TimeMs now,const SendPerf
     if (!simulated && (!send || !send(event))) return false;
     if (value==event.neutral()) active.reset();
     else active=event;
+    lastActivity=now;
     observePerformance(part,kind,value,now,!simulated);
     const auto data=event.bytes();
     record({now,"OUT",event.channel,Bytes(data.begin(),data.end()),performanceDescription(event)});
@@ -68,25 +69,39 @@ std::optional<int> Session::displayValue(Part part,std::string_view key) const {
     return state.pending ? state.pending : state.value();
 }
 
+const MatrixFields& matrixFields() {
+    static const auto fields=[] {
+        MatrixFields result{};
+        for (const auto& field:menuFields) {
+            const bool fx=field.menu=="FX Mod";
+            if ((!fx && field.menu!="Mod") || !field.group.starts_with("Slot ")) continue;
+            const auto n=field.group.substr(5);
+            int slot=0;
+            if (std::from_chars(n.data(),n.data()+n.size(),slot).ec!=std::errc{} ||
+                slot<1 || slot>(fx?4:16)) continue;
+            auto column=field.field=="sA" ? sourceA : field.field=="sB" ? sourceB :
+                        field.field=="Depth" ? depthColumn : destinationColumn;
+            result[slot-1+(fx?16:0)][column]=&field;
+        }
+        return result;
+    }();
+    return fields;
+}
+
 Routes Session::routes(Part part) const {
     Routes result{};
     if (!routing.channel(part)) return result;
-    for (const auto& field:menuFields) {
-        const bool fx=field.menu=="FX Mod";
-        if (!fx && field.menu!="Mod") continue;
-        if (!field.group.starts_with("Slot ")) continue;
-        const auto number=field.group.substr(5);
-        int slot=0;
-        if (std::from_chars(number.data(),number.data()+number.size(),slot).ec!=std::errc{}
-            || slot<1 || slot>(fx ? 4 : 16)) continue;
-        auto& row=result[slot-1+(fx ? 16 : 0)];
-        const auto raw=menuValue(part,field);
-        if (!raw) continue;
-        if (field.field=="Depth") row.depth=*raw-field.bias;
-        else {
-            auto& value=field.field=="sA" ? row.a : field.field=="sB" ? row.b : row.destination;
-            value=matrixLabel(field,*raw);
-            if (value.empty()) value="Code "+std::to_string(*raw);
+    for (size_t slot=0;slot<result.size();++slot) {
+        auto& row=result[slot];
+        for (auto* field:matrixFields()[slot]) {
+            const auto raw=menuValue(part,*field);
+            if (!raw) continue;
+            if (field->field=="Depth") row.depth=*raw-field->bias;
+            else {
+                auto& value=field->field=="sA" ? row.a : field->field=="sB" ? row.b : row.destination;
+                value=matrixLabel(*field,*raw);
+                if (value.empty()) value="Code "+std::to_string(*raw);
+            }
         }
     }
     return result;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 · Matrix editing and patch synchronisation
+
+- Edit both sources, destination and signed depth in all 16 main slots and four FX slots. Incoming messages update the panel, Menus, Mod Map and Animate indicators.
+- Check the current sound on idle Summit USB connections after a successful auto-read. Detect silent changes including hardware Initialise. The app offers a confirmed Bank D Init load and simulated Init settings.
+- Return to Single with one click using the selected part channel. Follow Global and part Single messages. Keep the compact Animate display and remove the assignment strip.
+
 ## 0.9.2 · Multi performance and patch display
 
 - Play Multi notes over Global by default. Keep Layer, Split and Dual as explicit note-routing overrides. Drive Active Voices from held MIDI notes.

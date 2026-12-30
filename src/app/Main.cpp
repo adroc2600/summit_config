@@ -24,7 +24,7 @@ public:
 class App final : public juce::JUCEApplication {
 public:
     const juce::String getApplicationName() override { return "Summit Studio"; }
-    const juce::String getApplicationVersion() override { return "0.9.2"; }
+    const juce::String getApplicationVersion() override { return "0.9.3"; }
     bool moreThanOneInstanceAllowed() override {
         const auto args = getCommandLineParameterArray();
         return args.contains("--smoke-test") || args.contains("--test-midi");

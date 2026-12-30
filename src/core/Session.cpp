@@ -5,9 +5,10 @@
 namespace summit {
 using std::to_string;
 
-// The fourth filter shape is display only. The chart stops at HP.
+// Dual filter shape and the additional filter separation destination are display-only.
 static bool acceptsObservation(const Parameter& p,int value) {
-    return p.accepts(value) || (p.id=="filter_shape" && value==3);
+    return p.accepts(value) || (p.id=="filter_shape" && value==3) ||
+        (p.control==Control::matrix && p.id.starts_with("mod_matrix_") && p.id.ends_with("_destination") && value==37);
 }
 
 bool Routing::valid() const {
@@ -79,6 +80,8 @@ void Session::invalidate() {
     sentAt = -1;
     // Retain only the in-flight deadline so a late untagged reply is discarded.
     readState=PatchRead::idle;
+    checking=false;
+    lastRead=lastActivity=-1;
     current.reset();
     multi.reset();
     preview=false;
@@ -265,7 +268,10 @@ void Session::useSnapshot(TimeMs replaceBefore) {
         auto& controls=states[int(part)];
         for (const auto& field:snapshotFields) {
             auto value=patchValue(part,field.payload,field.pair);
-            if (value && !acceptsObservation(registry[field.parameter],*value)) value.reset();
+            const auto& parameter=registry[field.parameter];
+            // Preserve unknown matrix codes from the patch for numeric display.
+            // The editor and incoming NRPNs still use the bounded live ranges.
+            if (value && parameter.control!=Control::matrix && !acceptsObservation(parameter,*value)) value.reset();
             merge(controls[field.parameter],value);
         }
         syncLfo(part);
@@ -382,22 +388,7 @@ const State* Session::menuState(Part part, const MenuField& field) const {
 
 std::optional<int> Session::menuValue(Part part, const MenuField& field) const {
     if (!routing.channel(part)) return {};
-    // The offline patch uses the same slot data on the OLED, in Menus and on the map.
-    if (simulated && connected && (field.menu=="Mod" || field.menu=="FX Mod")) {
-        const bool fx=field.menu=="FX Mod";
-        std::array<int,4> slot{0,0,64,0};
-        if (!fx && field.group=="Slot 1") slot={8,1,part==Part::b ? 48 : 96,18};
-        if (!fx && field.group=="Slot 2") slot={14,0,42,7};
-        if (!fx && field.group=="Slot 3") slot={5,0,83,22};
-        if (fx && field.group=="Slot 1") slot={8,0,95,8};
-        return slot[field.field=="sA" ? 0 : field.field=="sB" ? 1 : field.field=="Depth" ? 2 : 3];
-    }
     if (auto s=menuState(part,field)) return s->pending ? s->pending : s->value();
-    if (field.menu=="Mod" && field.group=="Slot 1") {
-        const auto id=findParameter(field.field=="sA" ? "mod_matrix_1_source1" :
-                                    field.field=="sB" ? "mod_matrix_1_source2" : "mod_matrix_1_destination");
-        if (auto observed=get(part,id).live) return observed;
-    }
     return patchValue(part,field.payload);
 }
 
@@ -421,6 +412,7 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         return;
     }
     auto decoded = decoder.decode(bytes, now);
+    if (!bytes.empty() && bytes[0]<0xf8) lastActivity=now;
     if (!bytes.empty() && bytes[0] == 0xf0) {
         lastPartial = -1;
         if (decoded.type==Event::sysex) receiveDump(bytes,now,decoded);
@@ -442,9 +434,9 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             observePerformance(*target,decoded.type==Event::pitch ? Gesture::pitch : Gesture::modulation,decoded.value,now,false);
     }
     if (decoded.type==Event::mode) {
-        // Never treat a bare CC 62 as a mode change. It is also an LFO rate byte.
+        // A return to Single can be reported on Global or the active part.
         const bool nextMulti=decoded.value==1;
-        const bool source=nextMulti ? decoded.channel==routing.global : target.has_value();
+        const bool source=decoded.channel==routing.global || (!nextMulti && target.has_value());
         auto next=routing;
         next.multi=nextMulti;
         if (source && !preview && routing.valid() && next.valid() && nextMulti!=routing.multi)
@@ -491,7 +483,7 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         const int id = decoded.index;
         const auto& parameter=registry[id];
         const bool isPanel=!simulated && (parameter.control==Control::panel || parameter.control==Control::toggle ||
-            parameter.control==Control::menu || parameter.id.starts_with("mod_matrix_1_") ||
+            parameter.control==Control::menu || parameter.control==Control::matrix ||
             std::any_of(std::begin(menuFields),std::end(menuFields),[id](const MenuField& f){return f.parameter==id;}));
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
         else if (!target) {
@@ -525,16 +517,34 @@ static constexpr TimeMs settleMs=180, readTimeoutMs=1800;
 void Session::enableAutoRead(bool on, TimeMs now) {
     autoRead=on && !simulated && connected && routing.valid();
     if (!autoRead) readState=PatchRead::idle;
-    else if (!hasCurrent()) requestCurrent(now);
+    else if (!hasCurrent() || lastRead<0) requestCurrent(now);
 }
 
 bool Session::requestCurrent(TimeMs now) {
     if (simulated || !connected || !routing.valid() || preview || selection || readPending())
         return false;
+    checking=false;
     wrongModeReply=false;
     readState=PatchRead::settling;
     readDue=now+settleMs;
     return true;
+}
+
+// Initialise and some matrix edits can be silent on the wire. Only check
+// an already responding instrument. One failed check stops the watch.
+void Session::checkForSilentChanges(TimeMs now) {
+    if (!autoRead || !hasCurrent() || readState!=PatchRead::idle || lastRead<0 ||
+        now-lastRead<1500 || now-lastActivity<500 || lastPartial>=0 || !outgoing.empty() ||
+        selection || readSent[routing.multi]) return;
+    const auto held=keys();
+    // The modulation wheel retains its value after release. Moving it delays
+    // the next check, but a nonzero resting value must not block it forever.
+    if (std::any_of(held.begin(),held.end(),[](Byte v){return v!=0;}) ||
+        gestures[int(Gesture::pitch)] || gestures[int(Gesture::animate1)] || gestures[int(Gesture::animate2)]) return;
+    if (requestCurrent(now)) {
+        checking=true;
+        readDue=now;
+    }
 }
 
 void Session::tickRead(TimeMs now, const ReadCurrent& read) {
@@ -571,7 +581,8 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
     const bool sameMode=bool(both)==routing.multi;
     auto& sent=readSent[bool(both)];
     if (isCurrent && !sameMode && sent && now-*sent>=readTimeoutMs) sent.reset();
-    if (isCurrent && sent) {
+    const bool requested=isCurrent && sent.has_value();
+    if (requested) {
         if (now<*sent) {
             decoded.text="Current patch predates request / ignored";
             return;
@@ -595,7 +606,33 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
     if (simulated || !routing.valid() || selection || (routing.multi ? !both : !single)) return;
     if (!stored) {
         if (preview) invalidate();
+        const bool resetSingle=single && current && single->name=="Init Patch" && current->name!=single->name;
+        const bool resetMulti=both && multi && both->name=="Init Multi" && multi->name!=both->name;
+        if (resetSingle || resetMulti) {
+            // A hardware Initialise has no bank address. Retire the previous
+            // patch label, slot and reference without changing USB permissions.
+            const bool editing=armed, browsing=allowPatches;
+            invalidate();
+            enable(editing);
+            allowPatches=browsing;
+        } else if (both && multi) {
+            for (int i=0;i<2;++i) {
+                if (both->partNames[i]!="Init Patch" || multi->partNames[i]==both->partNames[i]) continue;
+                auto part=i==0 ? Part::a : Part::b;
+                states[int(part)]={};
+                std::erase_if(outgoing,[part](const auto& intent){return intent.part==part;});
+            }
+        }
         readState=PatchRead::idle;
+        if (requested) lastRead=now;
+        // Keep an unchanged read out of the program browser. Merge it so
+        // the hardware can confirm edits even if the value did not change.
+        if (requested && checking && receivedPatch() &&
+            *receivedPatch()==(both ? both->original : single->original)) {
+            useSnapshot(replaceBefore);
+            decoded.text="Current Summit patch unchanged";
+            return;
+        }
     }
     if (both) {
         multi=std::move(both);
@@ -726,6 +763,7 @@ void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram,
     }
     state.dispatched = true;
     state.lastDispatch = now;
+    lastActivity=now;
     nextSend = now + 20;
     if (simulated) replies.push_back({item.part, item.id, item.raw, now + delayMs});
 }
@@ -745,9 +783,10 @@ void Session::simulateMove(Part part, int id, int raw, TimeMs now) {
     applySimulation({part, id, raw, now}, true, now);
 }
 
-std::string Session::simulatedName(PatchSlot slot) {
+std::string Session::simulatedName(PatchSlot slot,bool multiMode) {
     if (!slot.valid()) return {};
     const auto [bank,number]=slot;
+    if (bank==4 && number==0) return multiMode ? "Init Multi" : "Init Patch";
     static constexpr const char* colours[] = {"Amber", "Silver", "Indigo", "Copper", "Glass", "Neon", "Velvet", "Polar"};
     static constexpr const char* sounds[] = {"Horizon", "Drift", "Mist", "Cloud", "Rain", "Tide", "Sky", "Light",
                                              "Echo", "Bloom", "Dawn", "Waves", "Glow", "Frost", "Dust", "Haze"};
@@ -762,12 +801,33 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
     receive(CC{Byte(0xb0 + routing.global - 1), 32, Byte(bank)},now);
     receive(ProgramChange{Byte(0xc0 + routing.global - 1), Byte(number)}, now);
     enable(true);
-    patchName = simulatedName({bank,number});
+    patchName = simulatedName({bank,number},routing.multi);
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
+        if (bank==4 && number==0) {
+            for (const auto& field:snapshotFields) {
+                if (!acceptsObservation(registry[field.parameter],field.simulatedInit)) continue;
+                auto& state=states[int(part)][field.parameter];
+                state.live=state.stored=state.reference=field.simulatedInit;
+                state.lastObservation=now;
+            }
+            syncLfo(part);
+            continue;
+        }
         int seed = (number + 128 * (bank - 1)) * 13 + (part == Part::b ? 31 : 0);
         for (int id=0;id<int(registry.size());++id) {
             const auto& p = registry[id];
+            if (p.control==Control::matrix) {
+                std::array<int,4> slot{0,0,64,0};
+                if (p.first==1) slot={8,1,part==Part::b ? 48 : 96,18};
+                if (p.first==2) slot={14,0,42,7};
+                if (p.first==3) slot={5,0,83,22};
+                if (p.first==17) slot={8,0,95,8};
+                auto& state=states[int(part)][id];
+                state.live=state.stored=state.reference=slot[p.second];
+                state.lastObservation=now;
+                continue;
+            }
             if (!p.editable()) {
                 if (p.low>=0 && p.high>=p.low)
                     states[int(part)][id].live=p.low+(seed+id*17)%(p.high-p.low+1);

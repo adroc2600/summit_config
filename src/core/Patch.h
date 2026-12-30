@@ -8,6 +8,7 @@ namespace summit {
 struct SnapshotField {
     int parameter, payload;
     bool pair;
+    int simulatedInit;
 };
 
 struct MenuField {
@@ -16,6 +17,10 @@ struct MenuField {
 };
 #include "Displays.inc"
 
+// Screen order for the 16 main and four FX routes.
+enum MatrixColumn { sourceA, sourceB, destinationColumn, depthColumn };
+using MatrixFields=std::array<std::array<const MenuField*,4>,20>;
+const MatrixFields& matrixFields();
 std::string_view matrixLabel(const MenuField&, int code);
 
 // The only SysEx operations the adapter can send. See MIDI_PROTOCOL.md.

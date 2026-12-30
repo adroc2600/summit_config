@@ -39,14 +39,71 @@ public:
         if (auto it=names.find(code); it!=names.end()) return it->second;
         return str(code).replace("ModEnv","Mod Env ").replace("LFO","LFO ").replace("+/-",str("±"));
     }
-    void showAnimate(int pad) {
-        filtered.setToggleState(false,dontSendNotification);
-        search.setText("Animate "+String(pad+1),false);
-        rebuild();
-        list.setVerticalPosition(0);
-    }
-    int visibleRoutes() const { return int(rows.size()); }
 private:
+    const Session& session;
+    const Part& part;
+    ComboBox slot;
+    std::array<ComboBox,3> choices;
+    Slider depth{Slider::LinearHorizontal,Slider::TextBoxRight};
+    TextButton panel{"Panel"};
+    TextEditor enterDepth;
+    unsigned context=0;
+    Part displayedPart=Part::single;
+    int selectedSlot=0;
+    bool pending=false;
+    unsigned lastInput=0;
+
+    void select(int index) {
+        if (index<0 || index>=20) return;
+        for (auto& box:choices) box.hidePopup();
+        enterDepth.clear();
+        selectedSlot=index;
+        slot.setSelectedId(index+1,dontSendNotification);
+        const auto& fields=matrixFields()[index];
+        for (int c=0;c<3;++c) {
+            auto& box=choices[c];
+            box.clear(dontSendNotification);
+            const auto& p=registry[fields[c]->parameter];
+            for (int v=p.low;v<=p.high;++v)
+                box.addItem(full(std::string(matrixLabel(*fields[c],v))),v+1);
+        }
+        refreshEditor();
+        highlight(true);
+    }
+    void highlight(bool scroll=false) {
+        auto it=std::find(rows.begin(),rows.end(),selectedSlot);
+        if (it==rows.end()) list.deselectAllRows();
+        else list.selectRow(int(it-rows.begin()),!scroll);
+    }
+    void refreshEditor() {
+        const auto& fields=matrixFields()[selectedSlot];
+        bool waiting=false;
+        for (int c=0;c<4;++c) {
+            const auto& field=*fields[c];
+            const auto raw=session.menuValue(part,field);
+            const bool edit=session.canEdit(part,field.parameter);
+            waiting|=session.get(part,field.parameter).pending.has_value();
+            if (c==depthColumn) {
+                depth.setEnabled(edit && raw.has_value());
+                depth.setVisible(raw.has_value());
+                enterDepth.setEnabled(edit);
+                enterDepth.setVisible(!raw);
+                if (raw) {
+                    if (!enterDepth.isEmpty()) enterDepth.clear();
+                    depth.setValue(*raw-field.bias,dontSendNotification);
+                }
+            } else {
+                auto& box=choices[c];
+                box.setEnabled(edit);
+                if (raw && !registry[field.parameter].accepts(*raw)) {
+                    const auto code=matrixLabel(field,*raw);
+                    auto name=code.empty() ? "Code "+String(*raw) : full(std::string(code));
+                    if (box.getText()!=name) box.setText(name,dontSendNotification);
+                } else box.setSelectedId(raw.value_or(-1)+1,dontSendNotification);
+            }
+        }
+        if (pending!=waiting) { pending=waiting; repaint(); }
+    }
     void rebuild() {
         rows.clear();
         auto term=search.getText().trim().removeCharacters(" ");
@@ -60,13 +117,17 @@ private:
             };
             if (term.isEmpty() || match(r.a) || match(r.b) || match(r.destination)) rows.push_back(i);
         }
-        list.updateContent();
         list.deselectAllRows();
+        list.updateContent();
+        highlight();
         list.repaint();
         repaint();
     }
     int getNumRows() override {return int(rows.size());}
-    void listBoxItemClicked(int i,const MouseEvent&) override {
+    void selectedRowsChanged(int i) override {
+        if (i>=0 && i<getNumRows() && rows[i]!=selectedSlot) select(rows[i]);
+    }
+    void listBoxItemDoubleClicked(int i,const MouseEvent&) override {
         if (i>=0 && i<getNumRows() && inspect) inspect(rows[i]);
     }
     void paintListBoxItem(int row,Graphics& g,int w,int h,bool selected) override {
@@ -103,7 +164,55 @@ private:
 public:
     std::function<void(int)> inspect;
     std::function<void()> switchPart;
-    ModMap() {
+    std::function<void(int,int)> onEdit;
+    ModMap(const Session& s,const Part& p):session(s),part(p) {
+        addAndMakeVisible(slot);
+        slot.setComponentID("slot");
+        slot.setName("Edit slot");
+        for (int i=0;i<20;++i) slot.addItem(String(i<16 ? "Mod " : "FX ")+String(i%16+1),i+1);
+        slot.onChange=[this]{select(slot.getSelectedItemIndex());};
+        for (int i=0;i<3;++i) {
+            auto& box=choices[i];
+            addAndMakeVisible(box);
+            box.setTextWhenNothingSelected(str("—"));
+            box.setName(i==0?"Source A":i==1?"Source B":"Destination");
+            box.setComponentID(box.getName());
+            box.onChange=[this,i] {
+                if (choices[i].getSelectedId() && onEdit)
+                    onEdit(matrixFields()[selectedSlot][i]->parameter,choices[i].getSelectedId()-1);
+            };
+        }
+        addAndMakeVisible(panel);
+        panel.onClick=[this]{inspect(selectedSlot);};
+        addChildComponent(enterDepth);
+        enterDepth.setComponentID("newDepth");
+        enterDepth.setTextToShowWhenEmpty(str("Set depth (−64 to +63)"),soft);
+        enterDepth.setInputRestrictions(3,"-0123456789");
+        enterDepth.onEscapeKey=[this]{enterDepth.clear();};
+        enterDepth.onReturnKey=[this] {
+            const auto text=enterDepth.getText().toStdString();
+            const auto& f=*matrixFields()[selectedSlot][depthColumn];
+            int amount=0;
+            const auto end=text.data()+text.size();
+            const auto [tail,error]=std::from_chars(text.data(),end,amount);
+            if (error!=std::errc{} || tail!=end || !registry[f.parameter].accepts(amount+f.bias)) {
+                enterDepth.selectAll();
+                return;
+            }
+            if (onEdit && enterDepth.isVisible() && enterDepth.isEnabled()) onEdit(f.parameter,amount+f.bias);
+        };
+        addAndMakeVisible(depth);
+        depth.setName("Depth");
+        depth.setComponentID("depth");
+        depth.setTextBoxStyle(Slider::TextBoxRight,false,54,30);
+        depth.setRange(-64,63,1);
+        depth.setDoubleClickReturnValue(true,0);
+        depth.setColour(Slider::thumbColourId,mint);
+        depth.onValueChange=[this] {
+            const auto& field=*matrixFields()[selectedSlot][depthColumn];
+            if (onEdit) onEdit(field.parameter,int(depth.getValue())+field.bias);
+        };
+        select(0);
         addAndMakeVisible(list);
         addAndMakeVisible(search);
         addAndMakeVisible(filtered);
@@ -113,12 +222,28 @@ public:
         search.setTextToShowWhenEmpty("Find a source or destination",soft);
         search.onTextChange=[this]{rebuild();};
         search.onEscapeKey=[this]{search.clear();};
-        filtered.setToggleState(true,dontSendNotification);
         filtered.onClick=[this]{rebuild();};
         side.onClick=[this]{switchPart();};
         rebuild();
     }
-    void update(const Session& session,Part part,String patch) {
+    void update(String patch) {
+        if (context!=session.contextId || displayedPart!=part) {
+            context=session.contextId;
+            displayedPart=part;
+            enterDepth.clear();
+            for (auto& box:choices) box.hidePopup();
+        }
+        if (auto input=session.lastPanelInput(); input && input->revision!=lastInput) {
+            lastInput=input->revision;
+            if (part==input->part && !depth.isMouseButtonDown()) {
+                if (registry[input->id].control==Control::matrix) {
+                    for (int i=0;i<20;++i) for (auto* field:matrixFields()[i])
+                        if (field->parameter==input->id && selectedSlot!=i) select(i);
+                } else if (registry[input->id].id=="mod_matrix_selection")
+                    select(session.displayValue(part,"mod_matrix_selection").value_or(0));
+            }
+        }
+        refreshEditor();
         auto next=session.routes(part);
         side.setVisible(session.routing.multi);
         side.setButtonText(part==Part::a?"Show part B":"Show part A");
@@ -134,7 +259,14 @@ public:
         search.setBounds(top.removeFromRight(242));
         filtered.setBounds(top.removeFromRight(122));
         side.setBounds(top.removeFromRight(124).withTrimmedRight(10));
-        list.setBounds(r.withTrimmedTop(40).withTrimmedBottom(35));
+        auto editor=r.removeFromBottom(98).withTrimmedTop(28).withHeight(34);
+        auto w=editor.getWidth();
+        slot.setBounds(editor.removeFromLeft(w/10).withTrimmedRight(9));
+        for (auto& box:choices) box.setBounds(editor.removeFromLeft(w/5).withTrimmedRight(9));
+        panel.setBounds(editor.removeFromRight(78));
+        depth.setBounds(editor.withTrimmedRight(12));
+        enterDepth.setBounds(depth.getBounds());
+        list.setBounds(r.withTrimmedTop(40).withTrimmedBottom(6));
     }
     void paint(Graphics& g) override {
         auto head=getLocalBounds().removeFromTop(34).withRight(side.getX()-12);
@@ -143,12 +275,18 @@ public:
         auto bar=Rect(15,50,w-30,40);
         for (auto [name,percent]:{std::pair{"SLOT",10},{"SOURCE A",19},{"SOURCE B",23},{"DESTINATION",24},{"DEPTH",20}})
             label(g,bar.removeFromLeft(w*percent/100),name,13,soft,true);
-        if (rows.empty()) {
-            auto msg=search.getText().isNotEmpty()?"No matching routes":
-                routes[0].depth?"No nonzero routes. Clear Active only to see every slot.":"Waiting for patch data. Read a patch or import a backup.";
-            label(g,getLocalBounds().removeFromBottom(34),msg,15,orange,true);
-        } else label(g,getLocalBounds().removeFromBottom(34),
-            "Select a route to open its panel display.     /     Cyan = positive depth     /     Orange = negative depth",14,soft);
+        auto footer=getLocalBounds().removeFromBottom(98);
+        g.setColour(edge);
+        g.fillRect(footer.removeFromTop(1));
+        for (auto item:{std::pair<Component*,const char*>{&slot,"EDIT SLOT"},{&choices[0],"SOURCE A"},
+                       {&choices[1],"SOURCE B"},{&choices[2],"DESTINATION"},{&depth,"DEPTH"}})
+            label(g,item.first->getBounds().translated(0,-27).withHeight(27),item.second,13,soft,true);
+        const bool editable=choices[0].isEnabled();
+        auto help=rows.empty() ? "No matching routes. Clear the search or Active only to see more." :
+                  !editable ? "Read only. Connect and enable parameter output, or choose the simulator." :
+                  pending ? "Edit pending. The current patch read or a MIDI response will update this route." :
+                  "Select a row to edit. Double-click to open it on the panel. Zero depth disables a route.";
+        label(g,footer.removeFromBottom(30),help,14,pending?orange:soft);
     }
 };
 } // namespace summit

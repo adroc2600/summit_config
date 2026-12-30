@@ -284,3 +284,19 @@ fm_osc1_2_modenv_amount,Additional Summit controls,FM 1 to 2 Mod Env,NRPN,25:18,
 fm_osc1_2_lfo_amount,Additional Summit controls,FM 1 to 2 LFO,NRPN,25:19,0-127,,0,127,hardware_verification_required,community_mapping,283,summit_parameters
 fm_osc2_3_modenv_amount,Additional Summit controls,FM 2 to 3 Mod Env,NRPN,25:22,0-127,,0,127,hardware_verification_required,community_mapping,284,summit_parameters
 fm_osc2_3_lfo_amount,Additional Summit controls,FM 2 to 3 LFO,NRPN,25:23,0-127,,0,127,hardware_verification_required,community_mapping,285,summit_parameters
+fx_mod_matrix_1_source1,FX modulation matrix,FX 1 Source A,NRPN,17:0,0-15,0,0,15,hardware_verification_required,community_mapping,286,summit_parameters
+fx_mod_matrix_1_source2,FX modulation matrix,FX 1 Source B,NRPN,17:1,0-15,0,0,15,hardware_verification_required,community_mapping,287,summit_parameters
+fx_mod_matrix_1_depth,FX modulation matrix,FX 1 Depth,NRPN,17:2,0-127,64,0,127,hardware_verification_required,community_mapping,288,summit_parameters
+fx_mod_matrix_1_destination,FX modulation matrix,FX 1 Destination,NRPN,17:3,0-11,0,0,11,hardware_verification_required,community_mapping,289,summit_parameters
+fx_mod_matrix_2_source1,FX modulation matrix,FX 2 Source A,NRPN,18:0,0-15,0,0,15,hardware_verification_required,community_mapping,290,summit_parameters
+fx_mod_matrix_2_source2,FX modulation matrix,FX 2 Source B,NRPN,18:1,0-15,0,0,15,hardware_verification_required,community_mapping,291,summit_parameters
+fx_mod_matrix_2_depth,FX modulation matrix,FX 2 Depth,NRPN,18:2,0-127,64,0,127,hardware_verification_required,community_mapping,292,summit_parameters
+fx_mod_matrix_2_destination,FX modulation matrix,FX 2 Destination,NRPN,18:3,0-11,0,0,11,hardware_verification_required,community_mapping,293,summit_parameters
+fx_mod_matrix_3_source1,FX modulation matrix,FX 3 Source A,NRPN,19:0,0-15,0,0,15,hardware_verification_required,community_mapping,294,summit_parameters
+fx_mod_matrix_3_source2,FX modulation matrix,FX 3 Source B,NRPN,19:1,0-15,0,0,15,hardware_verification_required,community_mapping,295,summit_parameters
+fx_mod_matrix_3_depth,FX modulation matrix,FX 3 Depth,NRPN,19:2,0-127,64,0,127,hardware_verification_required,community_mapping,296,summit_parameters
+fx_mod_matrix_3_destination,FX modulation matrix,FX 3 Destination,NRPN,19:3,0-11,0,0,11,hardware_verification_required,community_mapping,297,summit_parameters
+fx_mod_matrix_4_source1,FX modulation matrix,FX 4 Source A,NRPN,20:0,0-15,0,0,15,hardware_verification_required,community_mapping,298,summit_parameters
+fx_mod_matrix_4_source2,FX modulation matrix,FX 4 Source B,NRPN,20:1,0-15,0,0,15,hardware_verification_required,community_mapping,299,summit_parameters
+fx_mod_matrix_4_depth,FX modulation matrix,FX 4 Depth,NRPN,20:2,0-127,64,0,127,hardware_verification_required,community_mapping,300,summit_parameters
+fx_mod_matrix_4_destination,FX modulation matrix,FX 4 Destination,NRPN,20:3,0-11,0,0,11,hardware_verification_required,community_mapping,301,summit_parameters

@@ -43,7 +43,7 @@ struct PatchSlot {
 };
 
 enum class Kind { none, cc, pair, nrpn };
-enum class Control { none, knob, fader, toggle, panel, menu, alternate };
+enum class Control { none, knob, fader, toggle, panel, menu, alternate, matrix };
 
 struct Parameter {
     std::string_view id, section, name, range, publishedDefault, verification, source, caveat;

@@ -16,7 +16,10 @@ def generate(root, indices, output, bindings):
         if not 0 <= offset < 512 or row['encoding'] not in ('byte', 'pair'):
             raise ValueError(key)
         pair = 'true' if row['encoding']=='pair' else 'false'
-        data.append(f'    {{{indices[key]}, {offset}, {pair}}},')
+        initial = int(row["sim_init"])
+        if not 0 <= initial <= (255 if pair=='true' else 127):
+            raise ValueError(key)
+        data.append(f'    {{{indices[key]}, {offset}, {pair}, {initial}}},')
     data.append('};')
     with (directory / 'menus.csv').open(encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))

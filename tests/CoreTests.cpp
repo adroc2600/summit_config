@@ -245,6 +245,86 @@ void testWireFixtures() {
         {"delay_time", 0, 127, {{0xB0, 109, 77}}},
         {"delay_level", 0, 127, {{0xB0, 108, 46}}},
         {"delay_feedback", 0, 127, {{0xB0, 110, 38}}},
+        {"mod_matrix_1_source1", 0, 22, {{0xB0, 99, 1}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_1_source2", 0, 22, {{0xB0, 99, 1}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_1_depth", 0, 127, {{0xB0, 99, 1}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_1_destination", 0, 36, {{0xB0, 99, 1}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_2_source1", 0, 22, {{0xB0, 99, 2}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_2_source2", 0, 22, {{0xB0, 99, 2}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_2_depth", 0, 127, {{0xB0, 99, 2}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_2_destination", 0, 36, {{0xB0, 99, 2}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_3_source1", 0, 22, {{0xB0, 99, 3}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_3_source2", 0, 22, {{0xB0, 99, 3}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_3_depth", 0, 127, {{0xB0, 99, 3}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_3_destination", 0, 36, {{0xB0, 99, 3}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_4_source1", 0, 22, {{0xB0, 99, 4}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_4_source2", 0, 22, {{0xB0, 99, 4}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_4_depth", 0, 127, {{0xB0, 99, 4}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_4_destination", 0, 36, {{0xB0, 99, 4}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_5_source1", 0, 22, {{0xB0, 99, 5}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_5_source2", 0, 22, {{0xB0, 99, 5}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_5_depth", 0, 127, {{0xB0, 99, 5}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_5_destination", 0, 36, {{0xB0, 99, 5}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_6_source1", 0, 22, {{0xB0, 99, 6}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_6_source2", 0, 22, {{0xB0, 99, 6}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_6_depth", 0, 127, {{0xB0, 99, 6}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_6_destination", 0, 36, {{0xB0, 99, 6}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_7_source1", 0, 22, {{0xB0, 99, 7}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_7_source2", 0, 22, {{0xB0, 99, 7}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_7_depth", 0, 127, {{0xB0, 99, 7}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_7_destination", 0, 36, {{0xB0, 99, 7}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_8_source1", 0, 22, {{0xB0, 99, 8}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_8_source2", 0, 22, {{0xB0, 99, 8}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_8_depth", 0, 127, {{0xB0, 99, 8}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_8_destination", 0, 36, {{0xB0, 99, 8}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_9_source1", 0, 22, {{0xB0, 99, 9}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_9_source2", 0, 22, {{0xB0, 99, 9}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_9_depth", 0, 127, {{0xB0, 99, 9}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_9_destination", 0, 36, {{0xB0, 99, 9}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_10_source1", 0, 22, {{0xB0, 99, 10}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_10_source2", 0, 22, {{0xB0, 99, 10}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_10_depth", 0, 127, {{0xB0, 99, 10}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_10_destination", 0, 36, {{0xB0, 99, 10}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_11_source1", 0, 22, {{0xB0, 99, 11}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_11_source2", 0, 22, {{0xB0, 99, 11}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_11_depth", 0, 127, {{0xB0, 99, 11}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_11_destination", 0, 36, {{0xB0, 99, 11}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_12_source1", 0, 22, {{0xB0, 99, 12}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_12_source2", 0, 22, {{0xB0, 99, 12}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_12_depth", 0, 127, {{0xB0, 99, 12}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_12_destination", 0, 36, {{0xB0, 99, 12}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_13_source1", 0, 22, {{0xB0, 99, 13}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_13_source2", 0, 22, {{0xB0, 99, 13}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_13_depth", 0, 127, {{0xB0, 99, 13}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_13_destination", 0, 36, {{0xB0, 99, 13}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_14_source1", 0, 22, {{0xB0, 99, 14}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_14_source2", 0, 22, {{0xB0, 99, 14}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_14_depth", 0, 127, {{0xB0, 99, 14}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_14_destination", 0, 36, {{0xB0, 99, 14}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_15_source1", 0, 22, {{0xB0, 99, 15}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_15_source2", 0, 22, {{0xB0, 99, 15}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_15_depth", 0, 127, {{0xB0, 99, 15}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_15_destination", 0, 36, {{0xB0, 99, 15}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"mod_matrix_16_source1", 0, 22, {{0xB0, 99, 16}, {0xB0, 98, 0}, {0xB0, 6, 14}}},
+        {"mod_matrix_16_source2", 0, 22, {{0xB0, 99, 16}, {0xB0, 98, 1}, {0xB0, 6, 19}}},
+        {"mod_matrix_16_depth", 0, 127, {{0xB0, 99, 16}, {0xB0, 98, 2}, {0xB0, 6, 87}}},
+        {"mod_matrix_16_destination", 0, 36, {{0xB0, 99, 16}, {0xB0, 98, 3}, {0xB0, 6, 18}}},
+        {"fx_mod_matrix_1_source1", 0, 15, {{0xB0, 99, 17}, {0xB0, 98, 0}, {0xB0, 6, 7}}},
+        {"fx_mod_matrix_1_source2", 0, 15, {{0xB0, 99, 17}, {0xB0, 98, 1}, {0xB0, 6, 8}}},
+        {"fx_mod_matrix_1_depth", 0, 127, {{0xB0, 99, 17}, {0xB0, 98, 2}, {0xB0, 6, 65}}},
+        {"fx_mod_matrix_1_destination", 0, 11, {{0xB0, 99, 17}, {0xB0, 98, 3}, {0xB0, 6, 11}}},
+        {"fx_mod_matrix_2_source1", 0, 15, {{0xB0, 99, 18}, {0xB0, 98, 0}, {0xB0, 6, 7}}},
+        {"fx_mod_matrix_2_source2", 0, 15, {{0xB0, 99, 18}, {0xB0, 98, 1}, {0xB0, 6, 8}}},
+        {"fx_mod_matrix_2_depth", 0, 127, {{0xB0, 99, 18}, {0xB0, 98, 2}, {0xB0, 6, 65}}},
+        {"fx_mod_matrix_2_destination", 0, 11, {{0xB0, 99, 18}, {0xB0, 98, 3}, {0xB0, 6, 11}}},
+        {"fx_mod_matrix_3_source1", 0, 15, {{0xB0, 99, 19}, {0xB0, 98, 0}, {0xB0, 6, 7}}},
+        {"fx_mod_matrix_3_source2", 0, 15, {{0xB0, 99, 19}, {0xB0, 98, 1}, {0xB0, 6, 8}}},
+        {"fx_mod_matrix_3_depth", 0, 127, {{0xB0, 99, 19}, {0xB0, 98, 2}, {0xB0, 6, 65}}},
+        {"fx_mod_matrix_3_destination", 0, 11, {{0xB0, 99, 19}, {0xB0, 98, 3}, {0xB0, 6, 11}}},
+        {"fx_mod_matrix_4_source1", 0, 15, {{0xB0, 99, 20}, {0xB0, 98, 0}, {0xB0, 6, 7}}},
+        {"fx_mod_matrix_4_source2", 0, 15, {{0xB0, 99, 20}, {0xB0, 98, 1}, {0xB0, 6, 8}}},
+        {"fx_mod_matrix_4_depth", 0, 127, {{0xB0, 99, 20}, {0xB0, 98, 2}, {0xB0, 6, 65}}},
+        {"fx_mod_matrix_4_destination", 0, 11, {{0xB0, 99, 20}, {0xB0, 98, 3}, {0xB0, 6, 11}}},
         {"reverb_time", 0, 127, {{0xB0, 113, 27}}},
         {"reverb_level", 0, 127, {{0xB0, 112, 63}}}
     };
@@ -258,7 +338,8 @@ void testWireFixtures() {
               f.id=="arp_clock_octave" || p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
               || (p.caveat=="community_mapping" && p.verification=="hardware_verification_required"));
         CHECK(encode(id, 1, example) == f.messages);
-        const bool signedDepth = f.id.ends_with("_velocity") || f.id.ends_with("_bend_range")
+        const bool signedDepth = (p.control==Control::matrix && f.id.ends_with("_depth"))
+            || f.id.ends_with("_velocity") || f.id.ends_with("_bend_range")
             || f.id=="voice_pre_glide" || f.id=="filter_separation" || f.id=="chorus_feedback"
             || f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
             || f.id.ends_with("_manual_shape") || f.id.ends_with("_modenv1_shape")
@@ -655,8 +736,20 @@ void checkPanel(const Session& session, std::span<const Byte> frame, Part part=P
     CHECK(lights.loop==std::array<int,3>{frame[389],frame[390],frame[391]});
     CHECK(lights.chorus==frame[244] && lights.reverb==frame[232]);
     const auto routes=session.routes(part);
-    for (size_t i=0;i<routes.size();++i)
+    for (size_t i=0;i<routes.size();++i) {
+        const auto fields=matrixFields()[i];
         CHECK(routes[i].depth==frame[268+4*i]-64);
+        CHECK(session.menuValue(part,*fields[sourceA])==frame[266+4*i]);
+        CHECK(session.menuValue(part,*fields[sourceB])==frame[267+4*i]);
+        CHECK(session.menuValue(part,*fields[destinationColumn])==frame[269+4*i]);
+        for (auto field:fields) {
+            CHECK(field && field->parameter>=0);
+            const auto& p=registry[field->parameter];
+            CHECK(p.control==Control::matrix);
+            if (field->field!="Depth")
+                for (int v=p.low;v<=p.high;++v) CHECK(!matrixLabel(*field,v).empty());
+        }
+    }
     CHECK(session.get(part,parameter("filter_frequency")).value()==2*frame[145]+(frame[146]>>6));
     CHECK(session.get(part,parameter(session.showingLfo4(part)?"lfo_4_rate":"lfo_3_rate")).value()==frame[frame[386]==1?366:363]);
     CHECK(session.get(part,resonance).value()==frame[144]);
@@ -695,7 +788,18 @@ void testModes() {
     observe(0xb6,2);
     CHECK(!s.routing.multi);
     observe(0xb6,1);
+    CHECK(s.routing.multi);
+    s.receive(CC{0xb6,62,0},55);
+    s.receive(CC{0xb3,30,12},56);
+    s.receive(CC{0xb3,62,1},57);
+    s.receive(CC{0xb2,62,1},58);
+    CHECK(s.routing.multi);
+    s.receive(CC{0xb6,62,1},59);
+    CHECK(!s.routing.multi && s.armed);
+    observe(0xb6,1);
     observe(0xb6,0);
+    CHECK(!s.routing.multi && s.armed);
+    observe(0xb6,1);
     CHECK(s.routing.multi);
     observe(0xb3,0);
     CHECK(!s.routing.multi);
@@ -1390,6 +1494,121 @@ void testKeyboardAndIndicators() {
     CHECK(!s.receivedPatch());
 }
 
+void testInitialiseAndMatrix() {
+    Session s;
+    const auto part=Part::single;
+    auto old=singleFixture(0,0,"Before");
+    auto init=singleFixture(0,0,"Init Patch");
+    init[144]=0;
+    init[266]=0;
+    init[268]=64;
+    int reads=0;
+    auto read=[&](BufferMode mode) {
+        CHECK((mode==BufferMode::multi)==s.routing.multi);
+        ++reads;
+        return true;
+    };
+    auto tick=[&](TimeMs now) {
+        s.checkForSilentChanges(now);
+        s.tick(now,noOutput,{},read);
+    };
+    s.configure({},false,true,true,0);
+    s.enable(true);
+    s.enableAutoRead(true,0);
+    s.receive(CC{0xb0,32,1},1);
+    s.receive(ProgramChange{0xc0,8},2);
+    tick(200);
+    s.receive(old,205);
+    s.patchName="Old label";
+    CHECK(s.hasCurrent() && s.displayedSlot()==PatchSlot{1,8});
+    tick(1704);
+    s.receive(Bytes{0x90,60,100},1705);
+    tick(2600);
+    CHECK(reads==1);
+    s.receive(Bytes{0x80,60,0},2610);
+    tick(3000);
+    CHECK(reads==1);
+    tick(3110);
+    CHECK(reads==2 && s.backgroundRead());
+    tick(3120);
+    s.receive(init,3130);
+    CHECK(!s.backgroundRead() && s.armed && s.autoReading() && s.patchName.empty());
+    CHECK(!s.displayedSlot() && s.activeSingle()->name=="Init Patch");
+    CHECK(s.routes(part)[0].depth==0 && s.get(part,resonance).reference==0);
+    const int depth=parameter("mod_matrix_16_depth");
+    const int source=parameter("mod_matrix_16_source1");
+    for (auto cc:encode(depth,1,32)) s.receive(cc,3200);
+    CHECK(s.routes(part)[15].depth==-32);
+    auto edited=init;
+    edited[326]=15;
+    edited[328]=32;
+    edited[329]=19;
+    tick(4700);
+    CHECK(reads==3);
+    for (auto cc:encode(source,1,14)) s.receive(cc,4701);
+    s.receive(edited,4702);
+    auto route=s.routes(part)[15];
+    CHECK(route.a=="Animate1" && route.depth==-32 && route.destination=="Filt Res");
+    CHECK(s.perform(part,Gesture::modulation,90,5200,[](Performance){return true;}));
+    tick(6300);
+    CHECK(s.backgroundRead());
+    auto revision=s.backupRevision;
+    s.receive(edited,6305);
+    CHECK(s.backupRevision==revision && s.routes(part)[15].a=="Animate2");
+    s.enableAutoRead(false,6306);
+    tick(8300);
+    CHECK(reads==4 && !s.readPending());
+    s.enableAutoRead(true,8301);
+    tick(8400);
+    tick(10300);
+    tick(14000);
+    CHECK(s.readStatus()==PatchRead::timedOut && reads==5);
+    s.configure({true,1,2,3},false,true,true,15000);
+    s.enable(true);
+    s.enableAutoRead(true,15001);
+    tick(15200);
+    auto both=multiFixture();
+    s.receive(both,15205);
+    const auto a=s.get(Part::a,resonance);
+    tick(16800);
+    std::copy_n(init.begin()+16,16,both.begin()+528);
+    both[512+144]=0;
+    s.receive(both,16802);
+    CHECK(s.get(Part::b,resonance).reference==0 && s.get(Part::a,resonance)==a);
+    CHECK(s.routing.multi && s.activeMulti()->partNames[1]=="Init Patch");
+    for (auto cc:encode(parameter("fx_mod_matrix_4_source2"),3,7)) s.receive(cc,16900);
+    CHECK(s.routes(Part::b)[19].b=="Animate1" && s.routes(Part::a)[19].b=="Direct");
+    tick(18400);
+    s.receive(CC{0xb0,62,1},18402);
+    CHECK(!s.routing.multi && s.readPending() && s.armed);
+    s.receive(both,18403);
+    tick(18600);
+    s.receive(init,18601);
+    CHECK(s.hasCurrent() && !s.activeMulti() && s.activeSingle()->name=="Init Patch");
+    s.enablePatches(true);
+    CHECK(s.requestPatch({4,0},18700));
+    std::vector<CC> bank;
+    auto selectBank=[&](CC cc){bank.push_back(cc);return true;};
+    s.tick(18700,selectBank,[](ProgramChange){return false;});
+    CHECK(bank==std::vector<CC>{{0xb0,0,0},{0xb0,32,4}});
+    s.tick(18705,noOutput,[](ProgramChange pc){CHECK(pc==ProgramChange{0xc0,0});return true;});
+    CHECK(s.sentSlot==PatchSlot{4,0} && !s.hasCurrent() && s.readPending());
+    tick(18900);
+    s.receive(old,18901); // A replaced D000 must display what the instrument actually returned.
+    CHECK(s.activeSingle()->name=="Before" && s.get(part,resonance).value()==39);
+    s.configure({},true,true,true,20000);
+    CHECK(s.requestPatch({4,0},20001));
+    CHECK(s.patchName=="Init Patch" && s.displayValue(part,"filter_frequency")==255);
+    for (const auto& slot:s.routes(part)) CHECK(slot.depth==0 && slot.a=="Direct" && slot.b=="Direct");
+    CHECK(s.edit(part,depth,84,20002) && s.routes(part)[15].depth==20);
+    s.tick(20003,noOutput);
+    s.tick(20200,noOutput);
+    CHECK(s.get(part,depth).live==84 && !s.get(part,depth).pending);
+    s.configure({true,1,2,3},true,true,true,21000);
+    CHECK(s.requestPatch({4,0},21001) && s.patchName=="Init Multi");
+    for (const auto p:{Part::a,Part::b}) CHECK(s.get(p,resonance).value()==0);
+}
+
 void testCurrentReads() {
     const auto single=Part::single;
     auto old=singleFixture(0,0,"Old sound");
@@ -1691,6 +1910,7 @@ int main(int argc, char** argv) {
         testKnobTargetsAndMotion();
         testKeyboardAndIndicators();
         testCurrentReads();
+        testInitialiseAndMatrix();
         testMulti();
         testMultiSelection();
         testPerformanceRouting();

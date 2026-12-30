@@ -66,7 +66,7 @@ public:
     void cancelHold();
     void setCompare(bool active) { comparing=active; repaint(); }
     std::function<void(const MouseEvent&,bool)> onValue;
-    std::function<void()> onName;
+    std::function<void()> onName, onInitialise;
     std::function<void(String)> onMenu;
     std::function<void()> onLfo;
     std::function<void(bool)> onMode;

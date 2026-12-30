@@ -1,5 +1,6 @@
 """Build-only CSV validation, constexpr registry and coverage. No runtime dependency."""
 import argparse
+import re
 from panel import build_panel
 from displays import generate
 import csv
@@ -36,6 +37,7 @@ writer.writerow(['id', 'verification', 'editor_implemented', 'unit_tested', 'sim
                  'physically_verified', 'sysex_decoded', 'caveat'])
 bindings = []
 indices = {}
+nrpn_addresses = set()
 for i, row in enumerate(rows):
     key = row['id']
     indices[key] = i
@@ -57,6 +59,28 @@ for i, row in enumerate(rows):
     supplement = (row['source'] in ('summit_parameters', 'summit_hapax')
                   and row['verification'] == 'hardware_verification_required'
                   and row['caveat'] == 'community_mapping' and kind == 'nrpn' and key in snapshots)
+    # Preserve the incomplete appendix rows verbatim. Resolve only the
+    # cross-referenced Summit slots described in docs/TRANSFER_RESEARCH.md.
+    matrix = re.fullmatch(r'(fx_)?mod_matrix_([1-9]|1[0-6])_(source1|source2|depth|destination)',key)
+    if matrix:
+        fx, slot, role = matrix.groups()
+        msb = int(slot) + (16 if fx else 0)
+        lsb = ('source1','source2','depth','destination').index(role)
+        if (spec.get('type')!='matrix' or key not in snapshots or kind!='nrpn' or msb>20
+                or int(snapshots[key]['payload'])!=252+4*(msb-1)+lsb
+                or numbers!=([msb,lsb] if fx or msb==1 else [])
+                or (fx and not supplement) or (not fx and row['source']!='appendix')):
+            raise ValueError(f'Invalid Summit matrix slot {key}')
+        a,b = numbers = [msb,lsb]
+        low,high = 0, ((15,15,127,11) if fx else (22,22,127,36))[lsb]
+        if not fx and (msb>1 or lsb!=2):
+            row = dict(row, source='summit_parameters', caveat='community_mapping',
+                       verification='hardware_verification_required', range=f'0-{high}')
+        supplement = True
+    if kind == 'nrpn' and numbers:
+        if (a,b) in nrpn_addresses:
+            raise ValueError(f'Duplicate NRPN for {key}')
+        nrpn_addresses.add((a,b))
     # Published ranges for these mixer pairs appear only in the display column.
     if key in ('mixer_osc3','noise_level') and row['range']=='(0 to +255)':
         low, high = 0, 255
@@ -92,7 +116,7 @@ for row in local:
     values = [json.dumps(s, ensure_ascii=False) for s in strings]
     values += ['Kind::none', 'Control::knob', '-1', '-1', str(low), str(high), str(bias)]
     bindings.append('    Parameter{' + ', '.join(values) + '}')
-controls = [k for k in editors if editors[k]["type"] not in ("panel", "menu", "alternate")] + [r['id'] for r in local]
+controls = [k for k in editors if editors[k]["type"] not in ("panel", "menu", "alternate", "matrix")] + [r['id'] for r in local]
 slots = ', '.join(str(indices[k]) for k in editors)
 all_slots = ', '.join(str(indices[k]) for k in controls)
 header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'

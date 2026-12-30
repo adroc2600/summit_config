@@ -53,6 +53,8 @@ The [Summit appendix MIDI table](https://userguides.novationmusic.com/hc/en-gb/a
 | Chorus type | NRPN 0/111 | 0–2 for 2 Tap, 4 Tap, Ensemble. [Provisional range](docs/TRANSFER_RESEARCH.md) |
 | Arp On and Key Latch | NRPN 0/121 and 0/122 | 0–1 |
 | Mod matrix selection | NRPN 0/125 | 0–15 displayed as 1–16 |
+| Main slot 1–16 | NRPN slot with LSB 0, 1, 2, 3 | Source A and B 0–22, depth −64…+63, destination 0–36 |
+| FX slot 1–4 | NRPN 17–20 with LSB 0, 1, 2, 3 | Source A and B 0–15, depth −64…+63, destination 0–11. See [matrix evidence and limits](docs/TRANSFER_RESEARCH.md#matrix-and-initialise) |
 | Animate 1 and 2 Hold | CC 114 and 115 | 0–1 for parameter edits. The [performance pad option](MIDI_PROTOCOL.md#keyboard-and-panel) can send 127 on press. |
 
 The next 11 panel addresses come from [supplementary Summit references](research/MIDI_INVENTORY.md). Their codes require physical confirmation.
@@ -71,7 +73,7 @@ See [all 66 physical buttons](reports/buttons.csv) for the distinction between M
 
 The 90 entries marked `menu` in [the editor list](research/editor.csv) are joined by ID to [the display fields](research/menu_links.csv) and [the wire addresses and bounds](research/midi_inventory.csv). They span Voice, Osc, Env, LFO, Arp/Clock and FX. Use the Value buttons after selecting a row. The global LFO sync **rates** are NRPN 25/2 and 25/5. Confirm firmware 2.1 or later for tuning table selection. Mod and FX Mod browse existing routes.
 
-The wheel and key messages are separate [performance gestures](MIDI_PROTOCOL.md). Their ranges are independent of the 208 registered parameters.
+The wheel and key messages are separate [performance gestures](MIDI_PROTOCOL.md). Their ranges are independent of the 288 editable parameters.
 
 ## Knobs and alternate targets
 
@@ -104,7 +106,7 @@ The two [local controls](research/local_controls.csv) are Master Volume and Arp 
 
 ## Inventory and coverage
 
-- [285 MIDI records](research/midi_inventory.csv) preserve the printed range, default, raw bounds where available, selector bytes, section, source, ambiguity flags and evidence. [Research notes](research/MIDI_INVENTORY.md) explain the evidence counts and caveats. The printed defaults do not populate live or factory Init fields.
+- [301 MIDI records](research/midi_inventory.csv) preserve the printed range, default, raw bounds where available, selector bytes, section, source, ambiguity flags and evidence. [Research notes](research/MIDI_INVENTORY.md) explain the evidence counts and caveats. The printed defaults do not populate live or factory Init fields.
 - [Editor capabilities](research/editor.csv) supply the labels, control types, firmware gates, display bias and descriptions keyed to the MIDI inventory. The generated registry is shared by the decoder and editor. The [physical inventory](research/panel.csv) joins these IDs with the hardware guide. No control outside the capability list can be encoded.
 - [314 display fields and actions](research/menus.csv), [matrix options](research/matrix.json) and [clock divisions](research/clock_divisions.json) are research data. See [control notes](docs/CONTROLS.md) for scope and numbering. The list order is unsuitable for deriving MIDI codes.
 - [Coverage CSV](reports/coverage.csv) has one record per MIDI row. A one in editor_implemented means the complete send/observe editor path exists. Passive names and paired-byte diagnostics are excluded. Unit and simulation flags require execution of the per-control wire and delayed-response cases. The remaining columns distinguish physical verification and payload decoding. A one under sysex_decoded identifies an implemented read-only [Single field](research/single_fields.csv). It gives no send permission. Zero means no accepted evidence in this release.

@@ -1,4 +1,4 @@
-Summit Studio 0.9.2 | Windows 11 x64 development preview
+Summit Studio 0.9.3 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -10,7 +10,7 @@ Set Local On and CC/NRPN Rec+Tran on the Summit. Match the mode and channels
 in Settings. Click USB edits on to stop parameter output.
 For passive monitoring start disconnected and turn off edits and Auto-read
 before connecting. Avoid performance gestures and patch changes.
-See HARDWARE_TESTING.md. 208 mappings support MIDI. Purple knobs and patch labels are
+See HARDWARE_TESTING.md. 288 mappings support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
@@ -28,12 +28,14 @@ or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound. Match three distinct channels.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.
-Return via Single > Switch via A. If it stays in Multi, try Settings >
-Send Single > Switch via B. Use App only to match the current hardware mode.
+Click Single to return immediately via the selected part. Save edits first.
+On Summit USB, automatic reads also check for changes while idle.
+Initialise loads a Bank D slot after confirmation. Check it still holds
+the Init sound. This replaces both parts in Multi. No patch is saved.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
-Select a row and use Value -/+ to edit, or Page to browse. Mod Map shows
-routes for the selected part. FM Source, Loop and the global LFO controls
+Select a row and use Value -/+ to edit, or Page to browse. In Mod Map
+select a slot to edit both sources, destination and depth. FM Source, Loop and the global LFO controls
 need a hardware check. Save your work before switching Single or Multi.
 Mode changes require Summit firmware 2.2 or later. Layer, Split and Dual
 route the app keys only. Save can export the last received .syx file.
@@ -48,7 +50,7 @@ Front Panel graphs estimate filter, envelope and LFO movement from the
 patch and performance. Drag the filter graph for cutoff. Shift-drag for resonance. Wheels and Animate pads
 use the selected output independently of parameter output. Use Hold for
 latched Animate or hold an on-screen note and press 1 or 2 on your keyboard.
-Click either assignment below the keyboard for its Mod Map routes.
+See the small panel display or search for Animate in Mod Map.
 Animate presses use 127 by default. Clear Animate press 127 to send 1.
 Incoming mapped edits select app menu rows. Open hardware menus separately.
 

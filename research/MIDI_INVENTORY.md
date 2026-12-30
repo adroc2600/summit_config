@@ -12,19 +12,21 @@ This snapshot separates Novation’s published Summit tables from additional Sum
 | --- | ---: | ---: | ---: | ---: |
 | CC | 52 | 4 | 0 | 56 |
 | CC pair | 0 | 18 | 0 | 18 |
-| NRPN | 99 | 111 | 0 | 210 |
+| NRPN | 99 | 127 | 0 | 226 |
 | No CC/NRPN | 0 | 0 | 1 | 1 |
-| Total | 151 | 133 | 1 | 285 |
+| Total | 151 | 149 | 1 | 301 |
 
-No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 35 supplemental NRPNs. They exclude other controls without published mappings, such as the FX matrix. No Peak-specific messages or dump offsets have been imported.
+No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 51 supplemental NRPNs, including 16 FX matrix fields. No Peak-specific messages or dump offsets have been imported.
 
 ## Supplementary Summit mappings
 
-Rows 251–285 carry `community_mapping` and `hardware_verification_required`. The [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py) supplies 33 addresses and ranges, including three FM sources, the three envelope loops, global LFO selector and waveforms, envelope timing and additional menu settings. For rows 260–261 the [Summit track of the Hapax definition](https://squarp.community/t/novation-summit-and-peak-instrument-definition-comprehensive/8103) lists the two binary Sync selectors at 25/25 and 25/26. The separate clock division parameters at 25/2 and 25/5 use values 0–34. Compare the selector, division and waveform independently on each LFO. A payload offset or a label by itself is insufficient evidence for an NRPN.
+Rows 251–301 carry `community_mapping` and `hardware_verification_required`. The [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py) supplies 33 addresses and ranges, including three FM sources, the three envelope loops, global LFO selector and waveforms, envelope timing and additional menu settings. For rows 260–261 the [Summit track of the Hapax definition](https://squarp.community/t/novation-summit-and-peak-instrument-definition-comprehensive/8103) lists the two binary Sync selectors at 25/25 and 25/26. The separate clock division parameters at 25/2 and 25/5 use values 0–34. Compare the selector, division and waveform independently on each LFO. A payload offset or a label by itself is insufficient evidence for an NRPN.
 
 Rows 278–285 add global LFO free rates and the two alternate amounts per FM knob. The same study gives the CC pair order and the 0/127 low-controller encoding for the 18 published pairs. See [the protocol](../MIDI_PROTOCOL.md) for accepted inputs. Keep the published caveats on the chart even when an editor is enabled.
 
 No community code is embedded. These are implementation references pending hardware measurements. See [panel and menu evidence](../docs/TRANSFER_RESEARCH.md) and the [test plan](../HARDWARE_TESTING.md).
+
+Rows 286–301 hold the four FX slots from the [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py#L257-L270). For the main matrix the appendix snapshot retains its missing selectors and printed ranges. The registry resolves only the 16 named main slots against [supplementary evidence](../docs/TRANSFER_RESEARCH.md#matrix-and-initialise). The coverage report uses the resolved caveats. Validate all 80 addresses and their value order on hardware.
 
 ## Reading the data
 
@@ -34,7 +36,7 @@ No community code is embedded. These are implementation references pending hardw
 
 | Flag | Consequence |
 | --- | --- |
-| `no_address` | The source omits a number. Leave the selector unknown. |
+| `no_address` | The printed source omits a number. Any supplemental selector needs independent evidence. |
 | `no_cc_nrpn` | The source marks the arp clock rate unavailable through these message types. MIDI timing clock is a separate function. |
 | `packing_unverified` | Both controller numbers are listed. Capture wire order, bit significance, behavior at boundaries and omitted bytes before sending. |
 | `no_range`, `display_range_only` | No leading MIDI range appears. This affects Effects Routing, Chorus Type, Mixer Osc3 and Noise Level. |

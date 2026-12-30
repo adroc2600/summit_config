@@ -23,11 +23,23 @@ panel = load("research/panel.csv")
 menus = load("research/menus.csv")
 editors = load("research/editor.csv")
 ids = {r['id'] for r in editors}
-standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu', 'alternate')}
+standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu', 'alternate', 'matrix')}
 switches = {r["id"] for r in editors if r["type"] == "panel"}
 menu_ids = {r["id"] for r in editors if r["type"] == "menu"}
 check(len(ids)==len(editors) and len(switches)==47 and len(menu_ids)==90, "Editor coverage changed")
 check(menu_ids <= {r["id"] for r in load("research/menu_links.csv")}, "Menu editor has no display row")
+matrix_ids = {r['id'] for r in editors if r['type']=='matrix'}
+check(len(matrix_ids)==80 and matrix_ids=={r['id'] for r in load('research/menu_links.csv')
+                                          if r['menu'] in ('Mod','FX Mod')}, 'Missing matrix field')
+for section, count in [('Mod',16), ('FX Mod',4)]:
+    for n in range(1, count+1):
+        slots = [r for r in load('research/menu_links.csv')
+                 if r['menu']==section and r['group']==f'Slot {n}']
+        keys = {r['field']:r['id'] for r in slots}
+        prefix = ('fx_' if section=='FX Mod' else '') + f'mod_matrix_{n}_'
+        check(keys == {'sA':prefix+'source1','sB':prefix+'source2','Depth':prefix+'depth',
+                       ('Destin' if section=='Mod' else 'FX Destin'):prefix+'destination'},
+              f'{section} slot {n} field mismatch')
 local = {r['id'] for r in load('research/local_controls.csv')}
 check(not ids.intersection(local), "Local and MIDI controls must be disjoint")
 for item in panel:

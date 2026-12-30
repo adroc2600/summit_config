@@ -186,6 +186,12 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
         if (p.kind != Kind::pair || (p.first != cc && p.second != cc)) continue;
         auto& pair = context.pairs.at(p.first);
         if (now < pair.time || now - pair.time > 100) pair = {};
+        // Summit Exchange reports standalone 62/1 on return to Single.
+        // Never infer Multi from 62/0, a legal LFO 1 rate LSB.
+        if (cc==62 && value==1 && pair.high<0) {
+            pair={};
+            return {Event::mode,ch,-1,0,"Summit Single indicator"};
+        }
         (cc == p.first ? pair.high : pair.low) = value;
         pair.time = now;
         auto label = description + " / " + std::string(p.name);

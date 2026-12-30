@@ -1,7 +1,7 @@
 section,button,action,parameter_ids,behavior
-Master,Initialise,Hardware action,,Shows reset instructions. Initialise on the Summit and use Read patch.
+Master,Initialise,Patch selection,,Load factory Init from Bank D after confirmation. Multi replaces both parts.
 Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
-Master,Single,Mode request,,"With firmware 2.2 or later, switch through A or B or open the current mode page. Follows matching mode NRPN input."
+Master,Single,Mode request,,"With firmware 2.2 or later, return via the selected part without prompting or open the current mode page. Follows routed mode messages."
 Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
 Master,Patch -,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Master,Patch +,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
@@ -19,8 +19,8 @@ Menu,Voice,App display,,Opens the corresponding app pages. The Summit screen has
 Menu,FX,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
 Menu,FX Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
 Menu,Settings,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Value -,Contextual,,Adjusts an editable row or selected control. Browses matrix slots or changes the selected patch number or bank.
-Menu,Value +,Contextual,,Adjusts an editable row or selected control. Browses matrix slots or changes the selected patch number or bank.
+Menu,Value -,Contextual,,Adjusts an editable row or selected control. Edits selected matrix fields or changes the selected patch number or bank.
+Menu,Value +,Contextual,,Adjusts an editable row or selected control. Edits selected matrix fields or changes the selected patch number or bank.
 Menu,Save,File export,,Export the last received current patch unchanged. Store to memory on the Summit.
 Multipart Control,A,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.
 Multipart Control,B,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.
@@ -60,8 +60,8 @@ Delay,Sync,MIDI parameter,delay_sync,Changes the selected part. Received values 
 Reverb,Size,MIDI parameter,reverb_type,Changes the selected part. Received values update its setting.
 Chorus,Type,MIDI parameter (provisional),chorus_type,Changes the selected part. Received values update its setting.
 Effects,Bypass,MIDI parameter,effects_master_bypass,Changes the selected part. Received values update its setting.
-Animate,Animate 1,MIDI performance,animate_1_hold,Press sends 127 or 1 and release sends 0. Select the assignment below the keyboard to inspect Mod and FX slots.
-Animate,Animate 2,MIDI performance,animate_2_hold,Press sends 127 or 1 and release sends 0. Select the assignment below the keyboard to inspect Mod and FX slots.
+Animate,Animate 1,MIDI performance,animate_1_hold,Press sends 127 or 1 and release sends 0. See compact assignments or search Mod Map.
+Animate,Animate 2,MIDI performance,animate_2_hold,Press sends 127 or 1 and release sends 0. See compact assignments or search Mod Map.
 Animate,Hold,App latch,,Latches app pad commands. Turning off releases the latched pads.
 Performance,Octave -,MIDI parameter,voice_keyboard_octave,Steps the keyboard octave within the range -3 to +3.
 Performance,Octave +,MIDI parameter,voice_keyboard_octave,Steps the keyboard octave within the range -3 to +3.

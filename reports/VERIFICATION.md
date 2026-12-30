@@ -1,13 +1,13 @@
-# Development verification · 0.9.2
+# Development verification · 0.9.3
 
 Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
 | Test | Result | Scope |
 |---|---|---|
 | windows_generator | Passed | Explicit and automatic Visual Studio selection, separate build directories, CMake version requirements and invalid year handling |
-| inventory | Passed | 285 MIDI rows, matrix and clock label sets, address and range checks |
+| inventory | Passed | 301 MIDI rows, matrix and clock label sets, address and range checks |
 | research | Passed | 84 numbered control groups, 131 panel records, 314 menu entries, editor links, local documentation links |
-| core | Passed | Independent wire fixtures, 208 MIDI ranges, signed conversions, two local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration, bank bounds and all 16 Global channels, C017 ordering, interruption and stale selection tests |
+| core | Passed | Independent wire fixtures, 288 MIDI ranges, signed conversions, two local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration, bank bounds and all 16 Global channels, C017 ordering, interruption and stale selection tests |
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
@@ -19,7 +19,7 @@ The full Test.command run passed 8 of 8. A separate Debug core-only build passed
 
 The desktop test checks USB startup defaults without network or hardware I/O, then selects the simulator. The graph strip shares Front Panel with the keyboard and supports direct cutoff editing. Motion tests cover key gates and release, LFO movement, Animate and wheel control, product and depth of a slot, independent base values and unknown cutoff. Routing tests cover sync and source selection. Hardware phase and exact modulation timing remain unmeasured.
 
-The desktop test checks all 66 [button targets](buttons.csv) at three sizes. It exercises 35 switch bindings including both banks on shared buttons, plus octave steps and consecutive Glide presses. It tests the selected row and Value buttons with each of the 90 new menu parameters. Core tests cover edit permissions, routing, mode sequences, discarded work, readback and reception with output disabled. Tests compare a received patch frame with the bytes available for export. The interactive system folder chooser still needs a manual check.
+The desktop test checks all 66 [button targets](buttons.csv) at three sizes. It exercises 35 switch bindings including both banks on shared buttons, plus octave steps and consecutive Glide presses. It tests the selected row and Value buttons with each of the 90 menu parameters and 80 matrix fields. Core tests cover edit permissions, routing, mode sequences, discarded work, readback and reception with output disabled. Tests compare a received patch frame with the bytes available for export. The interactive system folder chooser still needs a manual check.
 
 The virtual CoreMIDI test checks 57 controller messages after C017. It sends Oscillator 1 Wave, Range and Shape Source, LFO 1 Type, Chorus Type, three FM selectors, three loop flags, global LFO selection, both global waveforms and sync switches, Oscillator Diverge, cutoff, Oscillator 1 Coarse, Mixer Oscillator 2 and LFO 1 Rate. It returns different values, checks that they supersede submitted edits and rejects echoed panel messages. No physical Summit was used.
 
@@ -29,11 +29,11 @@ Literal fixtures cover the 47 panel and 90 menu mappings. The core exercises all
 
 ### Keyboard, indicator and modulation checks
 
-The 0.9.2 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, the two Animate shortcuts, the filtered Mod Map buttons and selection of incoming linked menu parameters. Interactive mode dialog choices and physical synth responses need manual verification.
+The 0.9.3 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Interactive mode dialog choices and physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 
-The optional fixture tests compare voice mode, source selectors, LFO types, filter settings, envelope loops, chorus and reverb, and 20 signed slot depths against independently indexed bytes for Single and each Multi part. Synthetic data exercises incoming hold and LFO changes. Desktop checks open every menu key, operate page and row controls, inspect Voice Mode, LFO Type and Animate, change Mod Envelope and follow an FX route back to the panel. No physical keyboard, LCD, sound output device or synth was tested.
+The optional fixture tests compare voice mode, source selectors, LFO types, filter settings, envelope loops, chorus and reverb, and all 80 matrix fields against independently indexed bytes for Single and each Multi part. Synthetic data exercises incoming hold and LFO changes. Desktop checks open every menu key, operate page and row controls, inspect Voice Mode, LFO Type and Animate, change Mod Envelope and follow an FX route back to the panel. No physical keyboard, LCD, sound output device or synth was tested.
 
 ### Patch selection and names
 
@@ -41,7 +41,11 @@ The desktop checks exercise the toolbar and panel steps in the simulator. An off
 
 The startup smoke check inspects all 1,024 Single and Multi program entries without a user cache, network request or MIDI input. It also checks simulator labels and fallback from a malformed cache.
 
-These are transport and display checks. The per-parameter coverage table covers 208 MIDI mappings. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
+These are transport and display checks. The per-parameter coverage table covers 288 MIDI mappings. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
+
+### Initialise and matrix
+
+The desktop checks include the simulator Initialise button, patch lock, source toggle on Row 2, destination and depth selection, and edits through Value −/+ on every matrix field. Literal message tests use the Part B channel and check part isolation. The core suite exercised an idle Single reset, a one-part Multi reset, a newer observation during a read, a stale Multi reply after switching to Single, timeout, opt-out, note gating and simulator Init values. Core tests also checked the exact D000 bank and program sequence, the response from a simulated overwritten slot and a retained wheel setting during idle checks. The desktop test covered numeric depth entry without a previous patch read. The Bank D confirmation dialog and physical changes on an instrument remain untested.
 
 ### Automatic reads
 
@@ -49,7 +53,7 @@ The core tests simulated connection, Program Change with and without a bank, app
 
 ### Single backups and menus
 
-The offline viewer read a private 527-byte export and a separate Summit Init template. Each provided 55 of the 56 editor values. Master volume stayed unknown. Both modulation envelope sets are available separately as read-only values. The optional local validation uses `SUMMIT_TEST_SINGLE`. Neither file is redistributed. The desktop test opened the export as a preview, linked a slot and simulated a bank and program event to check recall. It checked A008 offline and navigation across 314 rows, search, menu button hit testing and seven views at three window sizes.
+The offline viewer read a private 527-byte export and a separate Summit Init template. Each provided 55 of the 56 editor values. Master volume stayed unknown. Both modulation envelope sets are available separately. The optional local validation uses `SUMMIT_TEST_SINGLE`. Neither file is redistributed. The desktop test opened the export as a preview, linked a slot and simulated a bank and program event to check recall. It checked A008 offline and navigation across 314 rows, search, menu button hit testing and seven views at three window sizes.
 
 Synthetic checks cover duplicate or truncated input, other device types, malformed names, all 256 paired values, disarming preview, current and stored precedence, reference preservation, routing resets, modulation labels and read-only MIDI observations. These checks do not verify a physical instrument or bank transfer.
 
@@ -63,4 +67,4 @@ The Windows ZIP passed archive integrity checks. LLVM inspection showed AMD64 PE
 
 ## Hardware gate
 
-No physical Summit acceptance test was performed. Zero of 285 rows have physical evidence. The Single and Multi readers share a mapping for 225 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.
+No physical Summit acceptance test was performed. Zero of 301 rows have physical evidence. The Single and Multi readers share a mapping for 289 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.
