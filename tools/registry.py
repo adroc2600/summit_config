@@ -57,9 +57,17 @@ for i, row in enumerate(rows):
     supplement = (row['source'] in ('summit_parameters', 'summit_hapax')
                   and row['verification'] == 'hardware_verification_required'
                   and row['caveat'] == 'community_mapping' and kind == 'nrpn' and key in snapshots)
-    if spec and not ((row['verification'] == 'officially_documented' or chart_shape or chorus or supplement)
-                     and 0 <= low <= high <= 127
-                     and ((kind == 'cc' and len(numbers) == 1)
+    # Published ranges for these mixer pairs appear only in the display column.
+    if key in ('mixer_osc3','noise_level') and row['range']=='(0 to +255)':
+        low, high = 0, 255
+    paired = (kind == 'pair' and key in snapshots and row['source']=='appendix'
+              and 'packing_unverified' in row['caveat'] and 14 <= a <= 31 and b==a+32)
+    numeric = key in {'arp_clock_type','arp_clock_octave','filter_modenv1_filter',
+                      'delay_sync_time','oscillator_1_lfo1_shape','oscillator_2_lfo1_shape',
+                      'oscillator_3_lfo1_shape'} and key in snapshots
+    if spec and not ((row['verification'] == 'officially_documented' or chart_shape or chorus or supplement or paired or numeric)
+                     and 0 <= low <= high <= (255 if paired else 127)
+                     and (paired or (kind == 'cc' and len(numbers) == 1)
                           or (kind == 'nrpn' and len(numbers) == 2))):
         raise ValueError(f'Unsafe editor binding {key}')
     strings = [key, row['section'], row['name'], row['range'], row['default'],
@@ -84,7 +92,7 @@ for row in local:
     values = [json.dumps(s, ensure_ascii=False) for s in strings]
     values += ['Kind::none', 'Control::knob', '-1', '-1', str(low), str(high), str(bias)]
     bindings.append('    Parameter{' + ', '.join(values) + '}')
-controls = [k for k in editors if editors[k]["type"] not in ("panel", "menu")] + [r['id'] for r in local]
+controls = [k for k in editors if editors[k]["type"] not in ("panel", "menu", "alternate")] + [r['id'] for r in local]
 slots = ', '.join(str(indices[k]) for k in editors)
 all_slots = ', '.join(str(indices[k]) for k in controls)
 header = ('// Generated from research/midi_inventory.csv and editor.csv.\n'

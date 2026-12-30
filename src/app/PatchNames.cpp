@@ -123,7 +123,7 @@ String PatchNames::poll() {
             return "Novation factory names loaded. Click the patch title to label a custom sound locally.";
         }
     } catch (const std::exception&) {}
-    return "Could not read the Novation list. Check your connection or enter a local patch label.";
+    return "Factory refresh unavailable. Using bundled or cached names.";
 }
 
 bool PatchNames::test(const File& scratch) {

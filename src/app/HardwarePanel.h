@@ -26,8 +26,7 @@ inline const Focus views[] {
     {"Mixer & filter", {1278,895,276,278}},
     {"Envelopes", {1554,895,216,278}},
     {"LFOs & effects", {1769,882,419,291}},
-    {"Performance", {205,1070,154,357}},
-    {"Panel with shapes", {172,872,2056,356}}
+    {"Performance", {205,1070,154,357}}
 };
 
 class Panel final : public Component, public SettableTooltipClient {
@@ -73,7 +72,7 @@ public:
     const PanelItem* buttonAt(Point<int> point) const {return itemAt(point);}
     Rect optionBounds(const PanelItem&,int raw) const;
     Rect controlBounds(int id) const;
-    void drawEditor(Graphics&, const Component&, int, const State&, bool focused);
+    void drawEditor(Graphics&, const Component&, int, int, const State&, bool focused);
     std::function<void(String)> onInfo;
     std::function<void(int)> onZoom;
     std::function<void(Part)> onPart;

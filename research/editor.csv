@@ -15,11 +15,11 @@ glide_time,Glide time,knob,0,guide,Time for a pitch transition when glide is on.
 arp_clock_rhythm,Arp rhythm,knob,0,guide,Rhythm pattern number in the MIDI table.
 arp_clock_gate,Arp gate,knob,0,guide,Duration of each arpeggiated note.
 oscillator_1_modenv2_pitch,Osc 1 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
-oscillator_1_manual_shape,Osc 1 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+oscillator_1_manual_shape,Osc 1 shape,knob,64,guide,Manual shape amount.
 oscillator_2_modenv2_pitch,Osc 2 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
-oscillator_2_manual_shape,Osc 2 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+oscillator_2_manual_shape,Osc 2 shape,knob,64,guide,Manual shape amount.
 oscillator_3_modenv2_pitch,Osc 3 Env 2 pitch,knob,64,guide,Pitch modulation from Mod Envelope 2.
-oscillator_3_manual_shape,Osc 3 shape,knob,64,guide,Manual shape amount. Set the source to Manual on the Summit.
+oscillator_3_manual_shape,Osc 3 shape,knob,64,guide,Manual shape amount.
 mixer_vca_gain,VCA gain,knob,0,guide,Amplifier gain before the effects section.
 filter_osc3_filter,Osc 3 to filter,knob,0,guide,Filter modulation from oscillator 3.
 lfo_1_fade_time,LFO 1 fade,knob,0,guide,Time over which the modulation fades.
@@ -169,3 +169,41 @@ reverb_mod,Reverb Mod,menu,0,guide,Adjust the selected menu row.
 reverb_mod_rate,Reverb Mod Rate,menu,0,guide,Adjust the selected menu row.
 reverb_low_pass,Reverb Low Pass,menu,0,guide,Adjust the selected menu row.
 reverb_high_pass,Reverb High Pass,menu,0,guide,Adjust the selected menu row.
+oscillator_1_coarse,Osc 1 Coarse,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_1_fine,Osc 1 Fine,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_1_lfo2_pitch,Osc 1 LFO 2 Depth,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_2_coarse,Osc 2 Coarse,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_2_fine,Osc 2 Fine,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_2_lfo2_pitch,Osc 2 LFO 2 Depth,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_3_coarse,Osc 3 Coarse,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_3_fine,Osc 3 Fine,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+oscillator_3_lfo2_pitch,Osc 3 LFO 2 Depth,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+mixer_osc1,Mixer Osc 1,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+mixer_osc2,Mixer Osc 2,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+mixer_osc3,Mixer Osc 3,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+ring_1_2_level,Mixer Ring 1*2,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+noise_level,Mixer Noise,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+filter_frequency,Filter Frequency,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+filter_lfo1_filter,Filter LFO 1 Depth,knob,128,guide,Summit paired CC. Verify the received value on your instrument.
+lfo_1_rate,LFO 1 Rate,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+lfo_2_rate,LFO 2 Rate,knob,0,guide,Summit paired CC. Verify the received value on your instrument.
+arp_clock_octave,Arp Octave,knob,0,guide,Numeric parameter. Check the setting on your instrument.
+arp_clock_type,Arp Type,knob,0,guide,Numeric parameter. Check the setting on your instrument.
+lfo_3_rate,LFO 3/4 rate,knob,0,guide,Numeric parameter. Check the setting on your instrument.
+lfo_4_rate,LFO 4 rate,alternate,0,guide,Uses the selected source or sync mode.
+oscillator_1_modenv1_shape,Osc 1 Mod Env 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+oscillator_1_lfo1_shape,Osc 1 LFO 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+oscillator_2_modenv1_shape,Osc 2 Mod Env 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+oscillator_2_lfo1_shape,Osc 2 LFO 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+oscillator_3_modenv1_shape,Osc 3 Mod Env 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+oscillator_3_lfo1_shape,Osc 3 LFO 1 shape,alternate,64,guide,Uses the selected source or sync mode.
+fm_osc3_1_modenv_amount,FM 3 to 1 Mod Env,alternate,0,2.1,Uses the selected source or sync mode.
+fm_osc3_1_lfo_amount,FM 3 to 1 LFO,alternate,0,2.1,Uses the selected source or sync mode.
+fm_osc1_2_modenv_amount,FM 1 to 2 Mod Env,alternate,0,2.1,Uses the selected source or sync mode.
+fm_osc1_2_lfo_amount,FM 1 to 2 LFO,alternate,0,2.1,Uses the selected source or sync mode.
+fm_osc2_3_modenv_amount,FM 2 to 3 Mod Env,alternate,0,2.1,Uses the selected source or sync mode.
+fm_osc2_3_lfo_amount,FM 2 to 3 LFO,alternate,0,2.1,Uses the selected source or sync mode.
+filter_modenv1_filter,Filter Mod Env depth,alternate,64,guide,Uses the selected source or sync mode.
+lfo_1_sync_rate,LFO 1 sync rate,alternate,0,guide,Uses the selected source or sync mode.
+lfo_2_sync_rate,LFO 2 sync rate,alternate,0,guide,Uses the selected source or sync mode.
+delay_sync_time,Delay sync time,alternate,0,guide,Uses the selected source or sync mode.

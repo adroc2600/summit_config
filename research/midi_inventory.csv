@@ -276,3 +276,11 @@ filter_separation,Additional Summit controls,Filter separation,NRPN,25:10,0-127,
 voice_audio_input,Additional Summit controls,Audio input,NRPN,25:11,0-2,,0,2,hardware_verification_required,community_mapping,275,summit_parameters
 lfo_3_sync_rate,Additional Summit controls,LFO 3 sync rate,NRPN,25:2,0-34,,0,34,hardware_verification_required,community_mapping,276,summit_parameters
 lfo_4_sync_rate,Additional Summit controls,LFO 4 sync rate,NRPN,25:5,0-34,,0,34,hardware_verification_required,community_mapping,277,summit_parameters
+lfo_3_rate,Additional Summit controls,LFO 3 rate,NRPN,25:1,0-127,,0,127,hardware_verification_required,community_mapping,278,summit_parameters
+lfo_4_rate,Additional Summit controls,LFO 4 rate,NRPN,25:4,0-127,,0,127,hardware_verification_required,community_mapping,279,summit_parameters
+fm_osc3_1_modenv_amount,Additional Summit controls,FM 3 to 1 Mod Env,NRPN,25:14,0-127,,0,127,hardware_verification_required,community_mapping,280,summit_parameters
+fm_osc3_1_lfo_amount,Additional Summit controls,FM 3 to 1 LFO,NRPN,25:15,0-127,,0,127,hardware_verification_required,community_mapping,281,summit_parameters
+fm_osc1_2_modenv_amount,Additional Summit controls,FM 1 to 2 Mod Env,NRPN,25:18,0-127,,0,127,hardware_verification_required,community_mapping,282,summit_parameters
+fm_osc1_2_lfo_amount,Additional Summit controls,FM 1 to 2 LFO,NRPN,25:19,0-127,,0,127,hardware_verification_required,community_mapping,283,summit_parameters
+fm_osc2_3_modenv_amount,Additional Summit controls,FM 2 to 3 Mod Env,NRPN,25:22,0-127,,0,127,hardware_verification_required,community_mapping,284,summit_parameters
+fm_osc2_3_lfo_amount,Additional Summit controls,FM 2 to 3 LFO,NRPN,25:23,0-127,,0,127,hardware_verification_required,community_mapping,285,summit_parameters

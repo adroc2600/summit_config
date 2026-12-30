@@ -58,7 +58,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb0,99,25},{0xb0,98,3},{0xb0,6,3},
                 {0xb0,99,25},{0xb0,98,25},{0xb0,6,1},
                 {0xb0,99,25},{0xb0,98,26},{0xb0,6,1},
-                {0xb0,99,0},{0xb0,98,9},{0xb0,6,82}
+                {0xb0,99,0},{0xb0,98,9},{0xb0,6,82},
+                {0xb0,29,77},{0xb0,61,127}, {0xb0,14,64},{0xb0,46,0},
+                {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0}
             };
             const int i=panelStage.load();
             if (i<0 || i>=int(std::size(buttons)) || msg.getRawDataSize()!=3 ||
@@ -172,13 +174,15 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                                      {"fm_osc3_1_source",2},{"fm_osc1_2_source",1},{"fm_osc2_3_source",2},
                                      {"amp_envelope_loop",1},{"mod_envelope_1_loop",1},{"mod_envelope_2_loop",1},
                                      {"lfo_3_4_select",1},{"lfo_3_wave",2},{"lfo_4_wave",3},
-                                     {"lfo_3_sync",1},{"lfo_4_sync",1},{"osc_common_diverge",82}})
+                                     {"lfo_3_sync",1},{"lfo_4_sync",1},{"osc_common_diverge",82},
+                                     {"filter_frequency",155},{"oscillator_1_coarse",128},
+                                     {"mixer_osc2",21},{"lfo_1_rate",198}})
                     if (!session.edit(Part::single,findParameter(key),raw,now))
                         return finish(false,"Panel edits blocked after patch change");
                 panelQueued=true;
                 return;
             }
-            if (panelStage!=49) return;
+            if (panelStage!=57) return;
             if (!returned) {
                 // The virtual instrument picks *different* settings. Check that input
                 // supersedes the unconfirmed edit, with no feedback to the port.
@@ -197,7 +201,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                               {0xb0,99,25},{0xb0,98,3},{0xb0,6,2},
                               {0xb0,99,25},{0xb0,98,25},{0xb0,6,0},
                               {0xb0,99,25},{0xb0,98,26},{0xb0,6,0},
-                              {0xb0,99,0},{0xb0,98,9},{0xb0,6,53}})
+                              {0xb0,99,0},{0xb0,98,9},{0xb0,6,53},
+                              {0xb0,29,42},{0xb0,61,64}, {0xb0,14,62},{0xb0,46,127},
+                              {0xb0,24,51},{0xb0,56,0}, {0xb0,30,23},{0xb0,62,64}})
                     sender->sendMessageNow(juce::MidiMessage(cc.data(),int(cc.size())));
                 returned=true;
                 return;
@@ -207,14 +213,18 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 panel.lfoType[0]!=1 || panel.chorus!=0 || panel.fmSource!=std::array{1,2,1} ||
                 panel.loop!=std::array{0,0,0} || session.showingLfo4(Part::single) ||
                 panel.lfoType[2]!=3 || panel.lfoType[3]!=2 || panel.lfoSync[2] || panel.lfoSync[3] ||
-                session.get(Part::single,findParameter("osc_common_diverge")).live!=53) return;
+                session.get(Part::single,findParameter("osc_common_diverge")).live!=53 ||
+                session.get(Part::single,findParameter("filter_frequency")).live!=85 ||
+                session.get(Part::single,findParameter("oscillator_1_coarse")).live!=125 ||
+                session.get(Part::single,findParameter("mixer_osc2")).live!=102 ||
+                session.get(Part::single,findParameter("lfo_1_rate")).live!=47) return;
             session.configure({true,1,2,3},false,true,true,now);
             sentFixture=false;
             session.enableAutoRead(true,now);
         } else {
             finish(session.activeMulti() && session.get(Part::a,attack).value()==61 &&
                    session.get(Part::b,attack).value()==33,
-                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, C017, panel switches in both directions and both current patch requests and responses");
+                   "CoreMIDI loopback checked pitch, modulation, both Animate pads, notes, C017, panel switches and paired knobs in both directions and both current patch requests and responses");
         }
     }
 public:

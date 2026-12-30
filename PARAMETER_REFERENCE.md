@@ -30,7 +30,7 @@ These are part sound parameters, routed via Global in Single and directly via A 
 | Delay | Level, time, feedback | CC 108, 109, 110 | 0–127 | Free time with Sync off |
 | Reverb | Level, time | CC 112, 113 | 0–127 | Independent values |
 
-The CC and non-FM NRPN ranges are from the MIDI implementation table in the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The [firmware addendum, p. 15](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) documents the FM fix. The app conservatively requires confirmation of 2.1 or later for those three sends. This threshold is a software guard. The app cannot discover the installed version.
+The CC and non-FM NRPN ranges are from the MIDI implementation table in the [Summit appendix](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix). The [firmware addendum, p. 15](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/summit_peak_2.1_firmware_update_addendum_v1_english_en.pdf) documents the FM fix. The app conservatively requires confirmation of 2.1 or later for all FM amounts. This threshold is a software guard. The app cannot discover the installed version.
 
 ## Additional panel mappings
 
@@ -71,15 +71,40 @@ See [all 66 physical buttons](reports/buttons.csv) for the distinction between M
 
 The 90 entries marked `menu` in [the editor list](research/editor.csv) are joined by ID to [the display fields](research/menu_links.csv) and [the wire addresses and bounds](research/midi_inventory.csv). They span Voice, Osc, Env, LFO, Arp/Clock and FX. Use the Value buttons after selecting a row. The global LFO sync **rates** are NRPN 25/2 and 25/5. Confirm firmware 2.1 or later for tuning table selection. Mod and FX Mod browse existing routes.
 
-The wheel and key messages are separate [performance gestures](MIDI_PROTOCOL.md). Their ranges are independent of the 170 registered parameters.
+The wheel and key messages are separate [performance gestures](MIDI_PROTOCOL.md). Their ranges are independent of the 208 registered parameters.
 
-## Local controls
+## Knobs and alternate targets
 
-The 23 [local positions](research/local_controls.csv) store session edits per part. They have no MIDI addresses. Oscillator coarse, fine and LFO 2 depth, mixer input levels, filter frequency and LFO 1 depth, and LFO 1/2 rates await verified paired-CC packing. Tempo uses BPM. Arp octave and type show numeric positions only. Master volume and the shared LFO 3/4 rate use local percentages. They cannot affect audio. The menu Value encoder edits the selected control.
+The 18 paired knobs use [the provisional live encoding](MIDI_PROTOCOL.md). Each controller pair below is listed in send order. Signed pitch and filter LFO depth values are displayed with 128 subtracted.
+
+| Control | Controller pairs or NRPN | Raw values |
+|---|---|---|
+| Osc 1, 2, 3 Coarse | CC 14/46, 17/49, 20/52 | 0–255 |
+| Osc 1, 2, 3 Fine | CC 15/47, 18/50, 21/53 | 28–228 |
+| Osc 1, 2, 3 LFO 2 depth | CC 16/48, 19/51, 22/54 | 1–255 |
+| Mixer Osc 1, 2, 3 | CC 23/55, 24/56, 25/57 | 0–255 |
+| Mixer Ring and Noise | CC 26/58 and 27/59 | 0–255 |
+| Filter LFO 1 depth and Frequency | CC 28/60 and 29/61 | 1–255 and 0–255 |
+| LFO 1 and 2 free rate | CC 30/62 and 31/63 | 0–255 |
+| Arp Type and Octave | NRPN 0/117 and 0/119 | 0–6 and 0–5 |
+| Global LFO 3 and 4 free rate | NRPN 25/1 and 25/4 | 0–127 |
+
+The 17 alternate knob targets include LFO 4 free rate, six oscillator shape depths, six FM amounts, filter modulation envelope depth, two sync rates and delay sync time. The selected source or clock mode chooses the parameter before an edit is queued. The LFO 3 and 4 sync rates use existing menu entries.
+
+| Alternate amount | Address | Raw values |
+|---|---|---|
+| Shape Mod Env 1 | CC 119, 40, 72 | 0–127 |
+| Shape LFO 1 | CC 33, 41, 73 | 1–127 |
+| FM Mod Env, LFO for 3 → 1, 1 → 2, 2 → 3 | NRPN 25/14, 15, 18, 19, 22, 23 | 0–127 |
+| Filter Mod Env | CC 78 | 1–127 |
+| LFO 1 and 2 sync rate | CC 81 and 84 | 0–34 |
+| Delay sync time | NRPN 0/94 | 0–18 |
+
+The two [local controls](research/local_controls.csv) are Master Volume and Arp Tempo. The first has no patch value. The latter displays a tempo from the sound when available. Neither sends MIDI.
 
 ## Inventory and coverage
 
-- [277 MIDI records](research/midi_inventory.csv) preserve the printed range, default, raw bounds where available, selector bytes, section, source, ambiguity flags and evidence. [Research notes](research/MIDI_INVENTORY.md) explain the evidence counts and caveats. The printed defaults do not populate live or factory Init fields.
+- [285 MIDI records](research/midi_inventory.csv) preserve the printed range, default, raw bounds where available, selector bytes, section, source, ambiguity flags and evidence. [Research notes](research/MIDI_INVENTORY.md) explain the evidence counts and caveats. The printed defaults do not populate live or factory Init fields.
 - [Editor capabilities](research/editor.csv) supply the labels, control types, firmware gates, display bias and descriptions keyed to the MIDI inventory. The generated registry is shared by the decoder and editor. The [physical inventory](research/panel.csv) joins these IDs with the hardware guide. No control outside the capability list can be encoded.
 - [314 display fields and actions](research/menus.csv), [matrix options](research/matrix.json) and [clock divisions](research/clock_divisions.json) are research data. See [control notes](docs/CONTROLS.md) for scope and numbering. The list order is unsuitable for deriving MIDI codes.
 - [Coverage CSV](reports/coverage.csv) has one record per MIDI row. A one in editor_implemented means the complete send/observe editor path exists. Passive names and paired-byte diagnostics are excluded. Unit and simulation flags require execution of the per-control wire and delayed-response cases. The remaining columns distinguish physical verification and payload decoding. A one under sysex_decoded identifies an implemented read-only [Single field](research/single_fields.csv). It gives no send permission. Zero means no accepted evidence in this release.

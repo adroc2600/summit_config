@@ -33,5 +33,5 @@ JUCE 8.0.12 rejects MinGW by default. The [compatibility header](../tools/LLVMMi
 ## Windows acceptance
 
 1. Extract the ZIP into a local folder with spaces. Close the editor and run **Check.cmd**. Confirm the protocol and capture tests pass and inspect the generated panel images in the printed temporary folder.
-2. Start **Summit Studio.exe**. Verify Simulator opens with no ports, try Panel only and Escape, resize and test at 100% and 150% scaling. Try exporting a simulated pair into a folder with non-ASCII characters.
+2. Start **Summit Studio.exe**. Verify USB MIDI opens by default. Choose Offline simulator to close MIDI ports, try Panel only and Escape, resize and test at 100% and 150% scaling. Try exporting a simulated pair into a folder with non-ASCII characters.
 3. Close other applications using the Summit ports. With output off, follow the [hardware checklist](../HARDWARE_TESTING.md). Record the Windows version, MIDI driver and endpoint names. A successful simulator test cannot establish real device behavior.

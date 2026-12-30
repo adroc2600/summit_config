@@ -1,32 +1,35 @@
 #pragma once
 #include "Controls.h"
-#include "Curves.h"
+#include "Motion.h"
 
 namespace summit {
 class Shapes final : public Component, public SettableTooltipClient {
     using Area=Rectangle<float>;
-    struct Lfo {
-        int wave=-1,rate=-1,mode=-1;
-        bool operator==(const Lfo&) const = default;
-    };
-    struct Readings {
-        curves::Filter filter;
-        std::array<curves::Envelope,3> envelopes{};
-        std::array<Lfo,4> lfos{};
-        bool operator==(const Readings&) const = default;
-    } data;
+    curves::Readings base;
+    curves::Motion motion;
+    PanelReadings lights;
+    Routes routes;
+    Session::Keys held{};
+    int ampDepth=-1,modDepth=-1,lfoDepth=-1,tracking=-1;
+    unsigned context=0;
+    Part target=Part::single;
+    double last=0;
     static String number(int v) { return v<0?str("—"):String(v); }
     static std::string prefix(int i) { return i ? "mod_envelope_"+std::to_string(i)+"_" : "amp_envelope_"; }
-    Rect filterBox() const { return getLocalBounds().withWidth(getWidth()*43/100); }
+    Rect filterBox() const { return getLocalBounds().withWidth(getWidth()*27/100); }
     Rect smallBox(bool isLfo,int index) const {
-        auto right=getLocalBounds().withTrimmedLeft(filterBox().getWidth()+10);
-        auto row=right.removeFromTop((getHeight()-9)/2);
-        if (isLfo) row=right.withTrimmedTop(9);
-        const int count=isLfo?4:3;
-        const auto left=row.getWidth()*index/count,next=row.getWidth()*(index+1)/count;
-        return row.withTrimmedLeft(left).withWidth(next-left-(index+1<count ? 8 : 0));
+        auto right=getLocalBounds().withTrimmedLeft(filterBox().getWidth());
+        int i=isLfo ? 3+index : index;
+        const int left=right.getWidth()*i/7,next=right.getWidth()*(i+1)/7;
+        return right.withTrimmedLeft(left+6).withWidth(next-left-6);
     }
-    Area plot() const { return filterBox().reduced(16,0).withTrimmedLeft(22).withTrimmedTop(57).withTrimmedBottom(56).toFloat(); }
+    Area plot() const { return filterBox().reduced(11,0).withTrimmedTop(27).withTrimmedBottom(25).toFloat(); }
+    static void marker(Graphics& g,float x,float y,Colour c) {
+        g.setColour(c.withAlpha(.25f));
+        g.fillEllipse(x-6,y-6,12,12);
+        g.setColour(textColour);
+        g.fillEllipse(x-3,y-3,6,6);
+    }
     static void card(Graphics& g,Rect box) {
         g.setColour(Colour(0xff181e26));
         g.fillRoundedRectangle(box.toFloat(),7);
@@ -56,19 +59,17 @@ class Shapes final : public Component, public SettableTooltipClient {
         g.fillPath(line);
     }
     void drawFilter(Graphics& g) const {
-        const auto& f=data.filter;
+        const auto& f=motion.visual.filter;
         auto box=filterBox();
         card(g,box);
-        auto h=box.reduced(16,5);
-        auto title=h.removeFromTop(26);
-        label(g,title.removeFromLeft(131),"FILTER RESPONSE",14,mint,true);
-        const String modes[]{"Low pass","Band pass","High pass","Dual"};
-        String mode=f.shape>=0 && f.shape<4 ? modes[f.shape] : "Unknown";
+        auto h=box.reduced(11,2);
+        auto title=h.removeFromTop(23);
+        label(g,title.removeFromLeft(120),"FILTER  /  MODEL",13,mint,true);
+        String mode=f.shape<0 ? str("—") : StringArray{"LP","BP","HP","Dual"}[f.shape];
         if (f.shape==3 && f.dual>=0 && f.dual<=8)
             mode=StringArray{"LP > HP","LP > BP","HP > BP","LP + HP","LP + BP","HP + BP","LP + LP","BP + BP","HP + HP"}[f.dual];
-        else if (f.slope>=0) mode+=f.slope?"    24 dB/oct":"    12 dB/oct";
-        label(g,title,mode,15,textColour,true,Justification::centredRight);
-        label(g,h.removeFromTop(19),"Cutoff   "+number(f.cutoff)+"       Resonance   "+number(f.resonance),15,soft,true);
+        else if (f.slope>=0) mode+=f.slope?"  24 dB/oct":"  12 dB/oct";
+        label(g,title,mode,13,textColour,true,Justification::centredRight);
         const auto r=plot();
         auto y=[&](double db){return r.getY()+r.getHeight()*float((36.-std::clamp(db,-48.,36.))/84.);};
         g.setColour(Colour(0xff0e141b));
@@ -77,13 +78,11 @@ class Shapes final : public Component, public SettableTooltipClient {
             float row=y(d);
             g.setColour(d==0?Colour(0xff596979):Colour(0xff26303a));
             g.drawLine(r.getX(),row,r.getRight(),row);
-            label(g,{box.getX()+2,roundToInt(row)-8,30,16},String(d),11,soft,false,Justification::centredRight);
         }
         for (int i=0;i<=8;++i) {
             const float x=r.getX()+r.getWidth()*i/8;
             g.setColour(edge);
             g.drawLine(x,r.getY(),x,r.getBottom(),.65f);
-            label(g,{roundToInt(x)-15,roundToInt(r.getBottom())+3,30,16},String(jmin(i*32,255)),12,soft,false,Justification::centred);
         }
         if (!f.ready()) {
             label(g,r.toNearestInt(),"Waiting for filter data",15,soft,false,Justification::centred);
@@ -108,102 +107,116 @@ class Shapes final : public Component, public SettableTooltipClient {
         g.setColour(orange);
         g.drawLine(x,r.getY(),x,r.getBottom(),1.6f);
         g.fillEllipse(x-4,y(f.response(f.cutoff))-4,8,8);
-        auto footer=h.removeFromBottom(25);
-        label(g,footer.removeFromLeft(footer.getWidth()/2),str("Model  ·  dB vs position"),13,soft);
-        label(g,footer,(f.shape==1 ? str("−3 dB width   ") : str("Above −3 dB   "))+String(roundToInt(span*100./steps))+"% of range",13,mint,true,Justification::centredRight);
+        if (f.cutoff!=base.filter.cutoff) {
+            const float start=r.getX()+r.getWidth()*base.filter.cutoff/255.f;
+            g.setColour(soft.withAlpha(.65f));
+            g.drawLine(start,r.getY(),start,r.getBottom(),1.f);
+        }
+        auto footer=h.removeFromBottom(21);
+        label(g,footer.removeFromLeft(footer.getWidth()*2/3),"Cut "+number(f.cutoff)+"    Res "+number(f.resonance),13,textColour,true);
+        label(g,footer,"BW "+String(roundToInt(span*100./steps))+"%",12,mint,true,Justification::centredRight);
     }
     void drawEnv(Graphics& g,int index) const {
         auto b=smallBox(false,index);
         card(g,b);
-        const auto& e=data.envelopes[index];
-        auto r=b.reduced(11,6);
-        auto title=r.removeFromTop(20);
-        label(g,title,index?"MOD ENV "+String(index):String("AMP ENV"),14,purple,true);
-        if (e.loop==1) label(g,title,"LOOP",12,orange,true,Justification::centredRight);
-        auto footer=r.removeFromBottom(19);
-        for (auto item:{std::pair{"A",e.attack},{"D",e.decay},{"S",e.sustain},{"R",e.release}})
-            label(g,footer.removeFromLeft((b.getWidth()-22)/4),String(item.first)+" "+number(item.second),13,soft,true);
-        auto chart=r.reduced(1,6).toFloat();
-        grid(g,chart,6);
-        if (!e.ready()) return;
-        const float delay=jmax(0,e.delay)*.4f,hold=jmax(0,e.hold)*.4f;
-        const float a=e.attack+5.f,d=e.decay+5.f,rel=e.release+5.f;
-        const float unit=chart.getWidth()/(delay+hold+a+d+rel+66);
-        const auto base=chart.getBottom(),peak=chart.getY(),sustain=base-chart.getHeight()*e.sustain/127.f;
-        float x=chart.getX();
+        const auto& e=motion.visual.envelopes[index];
+        auto r=b.reduced(8,2);
+        auto title=r.removeFromTop(23);
+        label(g,title,index?"MOD ENV "+String(index):String("AMP ENV"),13,purple,true);
+        if (e.loop==1) label(g,title,str("↻"),14,orange,true,Justification::centredRight);
+        auto footer=r.removeFromBottom(21);
+        auto chart=r.reduced(1,2).toFloat();
+        grid(g,chart,5);
+        if (!e.ready()) {label(g,footer,str("—"),12,soft);return;}
+        const int w=footer.getWidth()/4;
+        for (const auto v:{e.attack,e.decay,e.sustain,e.release})
+            label(g,footer.removeFromLeft(w),number(v),w<23?10.5f:12.f,soft,true,Justification::centred);
+        using Voice=curves::Motion::Voice;
+        const double delay=.007*std::max(0,e.delay),hold=.007*std::max(0,e.hold);
+        const double a=Voice::duration(e.attack),d=Voice::duration(e.decay),rel=Voice::duration(e.release);
+        const auto end=delay+a+hold+d+.5;
+        const auto x=[&](double t){return chart.getX()+chart.getWidth()*float(t/(end+rel));};
+        const auto y=[&](double v){return chart.getBottom()-chart.getHeight()*float(v);};
+        const double sustain=e.sustain/127.;
         Path curve;
-        curve.startNewSubPath(x,base);
-        x+=delay*unit;
-        curve.lineTo(x,base);
-        curve.quadraticTo(x+.32f*a*unit,peak,x+a*unit,peak);
-        x+=(a+hold)*unit;
-        curve.lineTo(x,peak);
-        curve.quadraticTo(x+.22f*d*unit,sustain,x+d*unit,sustain);
-        x+=d*unit;
-        curve.lineTo(x+66*unit,sustain);
-        x+=66*unit;
-        curve.quadraticTo(x+.22f*rel*unit,base,chart.getRight(),base);
-        trace(g,curve,chart,purple);
-        g.setColour(textColour);
-        g.fillEllipse(x-2.5f,sustain-2.5f,5,5);
+        curve.startNewSubPath(x(0),y(0));
+        curve.lineTo(x(delay),y(0));
+        curve.quadraticTo(x(delay+a*.5),y(1),x(delay+a),y(1));
+        curve.lineTo(x(delay+a+hold),y(1));
+        curve.quadraticTo(x(end-.5-d*.5),y(sustain),x(end-.5),y(sustain));
+        curve.lineTo(x(end),y(sustain));
+        curve.quadraticTo(x(end+rel*.5),y(0),chart.getRight(),y(0));
+        trace(g,curve,chart,purple,1.6f);
+        const auto& voice=motion.voices[index];
+        if (voice.active) marker(g,x(voice.position),y(voice.level),purple);
     }
     void drawLfo(Graphics& g,int i) const {
         auto b=smallBox(true,i);
         card(g,b);
-        const auto& l=data.lfos[i];
-        auto r=b.reduced(11,6);
-        auto title=r.removeFromTop(20);
-        label(g,title.removeFromLeft(45),"LFO "+String(i+1),14,orange,true);
-        if (l.wave>=0 && l.wave<4) label(g,title,StringArray{"Triangle","Saw","Square","S & H"}[l.wave],13,textColour,true,Justification::centredRight);
-        auto footer=r.removeFromBottom(19);
+        const auto& l=motion.visual.lfos[i];
+        auto r=b.reduced(8,2);
+        auto title=r.removeFromTop(23);
+        label(g,title.removeFromLeft(40),"LFO "+String(i+1),13,orange,true);
+        if (l.wave>=0 && l.wave<4) label(g,title,StringArray{"Tri","Saw","Sqr","S&H"}[l.wave],12,textColour,true,Justification::centredRight);
+        auto footer=r.removeFromBottom(21);
         auto mode=l.mode<0 ? "Rate" : l.mode==2 ? "Sync" : i>=2 ? "Free" : l.mode?"High":"Low";
-        label(g,footer,String(mode)+"   "+number(l.rate),13,soft,true);
-        auto chart=r.reduced(1,6).toFloat();
-        grid(g,chart,5);
+        label(g,footer,String(mode)+" "+number(l.rate),12,soft,true,Justification::centred);
+        auto chart=r.reduced(1,2).toFloat();
+        grid(g,chart,4);
         if (l.wave<0 || l.wave>3) return;
-        const double amount=l.rate<0?.3:jlimit(0.,1.,l.rate/(l.mode==2?34.:i<2?255.:127.));
-        const double cycles=(l.wave==3?3.:1.)+amount*(l.wave==3?8.:3.);
+        const double cycles=curves::Motion::cycles(i,l);
+        const auto offset=std::floor(motion.phase[i]/cycles)*cycles;
         Path p;
         for (int n=0;n<=400;++n) {
             const float x=chart.getX()+chart.getWidth()*n/400;
-            const float y=chart.getCentreY()-.46f*chart.getHeight()*float(curves::lfo(l.wave,cycles*n/400.));
+            const float y=chart.getCentreY()-.46f*chart.getHeight()*float(curves::lfo(l.wave,offset+cycles*n/400.));
             if (n==0) p.startNewSubPath(x,y); else p.lineTo(x,y);
         }
-        trace(g,p,chart,orange,1.8f);
+        trace(g,p,chart,orange,1.6f);
+        if (l.rate>=0) marker(g,chart.getX()+chart.getWidth()*float((motion.phase[i]-offset)/cycles),
+            chart.getCentreY()-.46f*chart.getHeight()*float(curves::lfo(l.wave,motion.phase[i])),orange);
     }
     bool dragging=false;
 public:
     std::function<void(int,int)> onEdit;
-    Shapes() { setTooltip("Drag horizontally in the filter plot for cutoff. Hold Shift and drag vertically for resonance. Timings and response are illustrative."); }
+    Shapes() { setTooltip("Drag horizontally in the filter plot for cutoff. Hold Shift and drag vertically for resonance. The moving graphs estimate modulation from the current settings. Envelope values show attack, decay, sustain and release."); }
     void update(const Session& session,Part part) {
-        Readings next;
-        const auto lamps=session.indicators(part);
+        if (context!=session.contextId || target!=part) {
+            motion={};
+            context=session.contextId;
+            target=part;
+            last=0;
+        }
+        lights=session.indicators(part);
+        routes=session.routes(part);
+        held=session.keys(part);
         auto value=[&](const std::string& key){return session.displayValue(part,key).value_or(-1);};
-        next.filter={lamps.shape,lamps.slope,value("local_filter_frequency"),value("filter_resonance")};
+        base.filter={lights.shape,lights.slope,value("filter_frequency"),value("filter_resonance"),
+                     value("filter_dual_shape"),session.displayValue(part,"filter_separation").value_or(64)-64};
+        ampDepth=value("filter_ampenv_filter");
+        modDepth=value("filter_modenv1_filter");
+        lfoDepth=value("filter_lfo1_filter");
+        tracking=value("filter_key_tracking");
         for (int i=0;i<3;++i) {
             auto key=prefix(i);
-            next.envelopes[i]={value(key+"attack"),value(key+"decay"),value(key+"sustain"),value(key+"release"),-1,-1,lamps.loop[i]};
+            base.envelopes[i]={value(key+"attack"),value(key+"decay"),value(key+"sustain"),value(key+"release"),
+                value(key+"delay"),value(key+"hold"),lights.loop[i],value(key+"repeats")};
         }
         for (int i=0;i<4;++i) {
-            auto& l=next.lfos[i];
-            l.wave=lamps.lfoType[i];
-            l.mode=lamps.lfoSync[i];
+            auto& l=base.lfos[i];
+            l.wave=lights.lfoType[i];
+            l.mode=lights.lfoSync[i];
             if (i>=2 && l.mode==1) l.mode=2;
-            if (i<2) l.rate=value(l.mode==2?"lfo_"+std::to_string(i+1)+"_sync_rate":"local_lfo_"+std::to_string(i+1)+"_rate");
+            l.rate=value("lfo_"+std::to_string(i+1)+(l.mode==2?"_sync_rate":"_rate"));
         }
-        for (const auto& f:menuFields) {
-            if (f.menu=="Env" && (f.field=="Delay" || f.field=="HoldTime")) {
-                auto& e=next.envelopes[f.group=="Amp"?0:f.group=="Mod 1"?1:2];
-                (f.field=="Delay"?e.delay:e.hold)=session.menuValue(part,f).value_or(-1);
-            }
-            if (f.field=="FltShpMore") next.filter.dual=session.menuValue(part,f).value_or(-1);
-            if (f.field=="FltFreqSep") next.filter.separation=session.menuValue(part,f).value_or(64)-64;
-            if (f.menu=="LFO" && (f.group=="LFO 3" || f.group=="LFO 4")) {
-                auto& l=next.lfos[f.group=="LFO 3"?2:3];
-                if (f.field.ends_with(l.mode==2?"RateSync":"Rate")) l.rate=session.menuValue(part,f).value_or(-1);
-            }
-        }
-        if (data!=next) { data=next; repaint(); }
+        advance();
+    }
+    void advance(double testStep=-1) {
+        const double now=Time::getMillisecondCounterHiRes()*.001;
+        const auto dt=testStep>=0 ? testStep : last>0 ? jlimit(0.,.1,now-last) : 0.;
+        last=now;
+        motion.step(base,lights,routes,held,ampDepth,modDepth,lfoDepth,tracking,dt);
+        repaint();
     }
     void mouseDown(const MouseEvent& e) override {
         dragging=plot().contains(e.position);
@@ -214,7 +227,7 @@ public:
         const auto r=plot();
         if (e.mods.isShiftDown())
             onEdit(findParameter("filter_resonance"),jlimit(0,127,roundToInt(127*(r.getBottom()-e.position.y)/r.getHeight())));
-        else onEdit(findParameter("local_filter_frequency"),jlimit(0,255,roundToInt(255*(e.position.x-r.getX())/r.getWidth())));
+        else onEdit(findParameter("filter_frequency"),jlimit(0,255,roundToInt(255*(e.position.x-r.getX())/r.getWidth())));
     }
     void mouseUp(const MouseEvent&) override { dragging=false; }
     void paint(Graphics& g) override {

@@ -39,6 +39,8 @@ std::vector<CC> encode(int index, int channel, int raw) {
     if (!p.accepts(raw)) return {};
     const auto status = Byte(0xb0 + channel - 1);
     if (p.kind == Kind::cc) return {CC{status, Byte(p.first), Byte(raw)}};
+    if (p.kind == Kind::pair)
+        return {CC{status,Byte(p.first),Byte(raw/2)},CC{status,Byte(p.second),Byte(raw%2 ? 127 : 0)}};
     if (p.kind == Kind::nrpn)
         return {CC{status, 99, Byte(p.first)}, CC{status, 98, Byte(p.second)}, CC{status, 6, Byte(raw)}};
     return {};
@@ -184,8 +186,11 @@ Decoded Decoder::decode(std::span<const Byte> bytes, TimeMs now) {
         if (pair.high < 0 || pair.low < 0)
             return {Event::pair, ch, i, -1, label + " / partial pair"};
         const int wire = (pair.high << 7) | pair.low;
+        // Summit senders use 0/127 or 0/64 for the least significant bit.
+        const bool valid=pair.low==0 || pair.low==64 || pair.low==127;
         pair = {};
-        return {Event::pair, ch, i, wire, label + " / raw 14-bit " + to_string(wire) + " / packing unknown"};
+        return {Event::pair, ch, i, valid ? wire/64 : -1,
+                label + (valid ? " / position "+to_string(wire/64) : " / unrecognized pair "+to_string(wire))};
     }
     return {Event::cc, ch, -1, value, description + " / unmapped"};
 }

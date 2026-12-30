@@ -1,5 +1,5 @@
 #include "Session.h"
-#include "Curves.h"
+#include "Motion.h"
 
 #include <array>
 #include <algorithm>
@@ -39,6 +39,44 @@ void testWireFixtures() {
         std::vector<CC> messages;
     };
     const Fixture examples[] = {
+        {"oscillator_1_coarse", 0, 255, {{0xB0, 14, 77}, {0xB0, 46, 127}}},
+        {"oscillator_1_fine", 28, 228, {{0xB0, 15, 77}, {0xB0, 47, 127}}},
+        {"oscillator_1_lfo2_pitch", 1, 255, {{0xB0, 16, 77}, {0xB0, 48, 127}}},
+        {"oscillator_2_coarse", 0, 255, {{0xB0, 17, 77}, {0xB0, 49, 127}}},
+        {"oscillator_2_fine", 28, 228, {{0xB0, 18, 77}, {0xB0, 50, 127}}},
+        {"oscillator_2_lfo2_pitch", 1, 255, {{0xB0, 19, 77}, {0xB0, 51, 127}}},
+        {"oscillator_3_coarse", 0, 255, {{0xB0, 20, 77}, {0xB0, 52, 127}}},
+        {"oscillator_3_fine", 28, 228, {{0xB0, 21, 77}, {0xB0, 53, 127}}},
+        {"oscillator_3_lfo2_pitch", 1, 255, {{0xB0, 22, 77}, {0xB0, 54, 127}}},
+        {"mixer_osc1", 0, 255, {{0xB0, 23, 77}, {0xB0, 55, 127}}},
+        {"mixer_osc2", 0, 255, {{0xB0, 24, 77}, {0xB0, 56, 127}}},
+        {"mixer_osc3", 0, 255, {{0xB0, 25, 77}, {0xB0, 57, 127}}},
+        {"ring_1_2_level", 0, 255, {{0xB0, 26, 77}, {0xB0, 58, 127}}},
+        {"noise_level", 0, 255, {{0xB0, 27, 77}, {0xB0, 59, 127}}},
+        {"filter_lfo1_filter", 1, 255, {{0xB0, 28, 77}, {0xB0, 60, 127}}},
+        {"filter_frequency", 0, 255, {{0xB0, 29, 77}, {0xB0, 61, 127}}},
+        {"lfo_1_rate", 0, 255, {{0xB0, 30, 77}, {0xB0, 62, 127}}},
+        {"lfo_2_rate", 0, 255, {{0xB0, 31, 77}, {0xB0, 63, 127}}},
+        {"lfo_1_sync_rate", 0, 34, {{0xB0, 81, 29}}},
+        {"lfo_2_sync_rate", 0, 34, {{0xB0, 84, 29}}},
+        {"filter_modenv1_filter", 1, 127, {{0xB0, 78, 29}}},
+        {"oscillator_1_modenv1_shape", 0, 127, {{0xB0, 119, 29}}},
+        {"oscillator_2_modenv1_shape", 0, 127, {{0xB0, 40, 29}}},
+        {"oscillator_3_modenv1_shape", 0, 127, {{0xB0, 72, 29}}},
+        {"oscillator_1_lfo1_shape", 1, 127, {{0xB0, 33, 29}}},
+        {"oscillator_2_lfo1_shape", 1, 127, {{0xB0, 41, 29}}},
+        {"oscillator_3_lfo1_shape", 1, 127, {{0xB0, 73, 29}}},
+        {"arp_clock_type", 0, 6, {{0xB0, 99, 0}, {0xB0, 98, 117}, {0xB0, 6, 6}}},
+        {"arp_clock_octave", 0, 5, {{0xB0, 99, 0}, {0xB0, 98, 119}, {0xB0, 6, 5}}},
+        {"delay_sync_time", 0, 18, {{0xB0, 99, 0}, {0xB0, 98, 94}, {0xB0, 6, 18}}},
+        {"lfo_3_rate", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 1}, {0xB0, 6, 127}}},
+        {"lfo_4_rate", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 4}, {0xB0, 6, 127}}},
+        {"fm_osc3_1_modenv_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 14}, {0xB0, 6, 127}}},
+        {"fm_osc3_1_lfo_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 15}, {0xB0, 6, 127}}},
+        {"fm_osc1_2_modenv_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 18}, {0xB0, 6, 127}}},
+        {"fm_osc1_2_lfo_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 19}, {0xB0, 6, 127}}},
+        {"fm_osc2_3_modenv_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 22}, {0xB0, 6, 127}}},
+        {"fm_osc2_3_lfo_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 23}, {0xB0, 6, 127}}},
         {"voice_unison", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 3}, {0xB0, 6, 4}}},
         {"voice_unison_detune", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 4}, {0xB0, 6, 127}}},
         {"voice_spread", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 5}, {0xB0, 6, 127}}},
@@ -215,26 +253,31 @@ void testWireFixtures() {
         const int id = parameter(f.id);
         const auto& p = registry[id];
         CHECK(writable(id) && p.low == f.low && p.high == f.high);
-        CHECK(p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
+        const int example=f.messages.size()==2 ? 155 : f.messages.back()[2];
+        CHECK(p.kind==Kind::pair || p.control==Control::alternate || f.id=="arp_clock_type" ||
+              f.id=="arp_clock_octave" || p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
               || (p.caveat=="community_mapping" && p.verification=="hardware_verification_required"));
-        CHECK(encode(id, 1, f.messages.back()[2]) == f.messages);
+        CHECK(encode(id, 1, example) == f.messages);
         const bool signedDepth = f.id.ends_with("_velocity") || f.id.ends_with("_bend_range")
             || f.id=="voice_pre_glide" || f.id=="filter_separation" || f.id=="chorus_feedback"
             || f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
-            || f.id.ends_with("_manual_shape");
+            || f.id.ends_with("_manual_shape") || f.id.ends_with("_modenv1_shape")
+            || f.id.ends_with("_lfo1_shape") || f.id=="filter_modenv1_filter";
+        const bool bipolarPair=f.id.ends_with("_coarse") || f.id.ends_with("_fine") ||
+            f.id.ends_with("_lfo2_pitch") || f.id=="filter_lfo1_filter";
         for (int raw=f.low; raw<=f.high; ++raw)
-            CHECK(p.display(raw)==raw-(signedDepth ? 64 : f.id=="mod_matrix_selection" ? -1 : 0));
+            CHECK(p.display(raw)==raw-(bipolarPair ? 128 : signedDepth ? 64 : f.id=="mod_matrix_selection" ? -1 : 0));
         Session route;
         route.configure({true,1,2,3},false,true,true,0);
         route.enable(true);
-        CHECK(route.edit(Part::b,id,f.messages.back()[2],1));
+        CHECK(route.edit(Part::b,id,example,1));
         auto expected=f.messages;
         for (auto& cc:expected) cc[0]=0xB2;
         std::vector<CC> sent;
         route.tick(2,[&](CC cc){sent.push_back(cc); return true;});
         CHECK(sent==expected);
         for (auto cc:sent) route.receive(cc,3);
-        CHECK(route.get(Part::b,id).live==f.messages.back()[2] && !route.get(Part::a,id).live);
+        CHECK(route.get(Part::b,id).live==example && !route.get(Part::a,id).live);
         route.tick(100,noOutput);
         CHECK(covered.insert(id).second);
     }
@@ -267,13 +310,13 @@ void testRoundTrips() {
         for (const int channel : {1, 16}) {
             for (int raw = p.low; raw <= p.high; ++raw) {
                 const auto messages = encode(id, channel, raw);
-                CHECK(messages.size() == (p.kind == Kind::cc ? 1u : 3u));
+                CHECK(messages.size() == (p.kind == Kind::cc ? 1u : p.kind==Kind::pair ? 2u : 3u));
                 Decoded decoded;
                 for (const auto& message : messages) {
                     CHECK(message[0] == 0xB0 + channel - 1);
                     decoded = decoder.decode(message, ++now);
                 }
-                CHECK(decoded.type == (p.kind == Kind::cc ? Event::cc : Event::nrpn));
+                CHECK(decoded.type == (p.kind == Kind::cc ? Event::cc : p.kind==Kind::pair ? Event::pair : Event::nrpn));
                 CHECK(decoded.index == id && decoded.value == raw && decoded.channel == channel);
             }
         }
@@ -303,8 +346,8 @@ void testDecoder() {
     CHECK(first.index == parameter("filter_frequency"));
     CHECK(read({0xB1, 61, 64}).value == -1);
     CHECK(read({0xB0, 60, 22}).value == -1);
-    CHECK(read({0xB0, 61, 64}).value == 960); // generic 14-bit concatenation
-    CHECK(read({0xB1, 29, 2}).value == 320);
+    CHECK(read({0xB0, 61, 64}).value == 15); // 7 MSB with the extra bit set
+    CHECK(read({0xB1, 29, 2}).value == 5);
     CHECK(read({0xB0, 29, 3}).value == -1);
     now += 101;
     CHECK(read({0xB0, 61, 1}).value == -1);
@@ -423,7 +466,7 @@ void testLocalControls() {
         CHECK(s.restore(Part::a,id,6) && !state.modified());
         CHECK(s.get(Part::b,id).local==b);
     }
-    CHECK(count==23);
+    CHECK(count==2);
     s.configure({},false,true,true,7);
     CHECK(s.patchName.empty());
     s.patchName="My patch";
@@ -455,7 +498,7 @@ void testHardwareQueue() {
     s.enable(true);
     CHECK(!s.canEdit(part, fm) && !s.edit(part, fm, 42, 5));
     CHECK(!s.canEdit(part, parameter("select_tuning_table")));
-    CHECK(!s.canEdit(part, parameter("filter_frequency")));
+    CHECK(s.canEdit(part, parameter("filter_frequency")));
     CHECK(!s.edit(Part::a, resonance, 10, 6));
     CHECK(!s.restore(part, resonance, 7));
     s.receive(CC{0xB0, 79, 20}, 8);
@@ -614,8 +657,8 @@ void checkPanel(const Session& session, std::span<const Byte> frame, Part part=P
     const auto routes=session.routes(part);
     for (size_t i=0;i<routes.size();++i)
         CHECK(routes[i].depth==frame[268+4*i]-64);
-    CHECK(session.get(part,parameter("local_filter_frequency")).value()==2*frame[145]+(frame[146]>>6));
-    CHECK(session.get(part,parameter("local_global_rate")).value()==frame[frame[386]==1?366:363]);
+    CHECK(session.get(part,parameter("filter_frequency")).value()==2*frame[145]+(frame[146]>>6));
+    CHECK(session.get(part,parameter(session.showingLfo4(part)?"lfo_4_rate":"lfo_3_rate")).value()==frame[frame[386]==1?366:363]);
     CHECK(session.get(part,resonance).value()==frame[144]);
     for (const auto& [base,group]:{std::pair{160,"amp_envelope_"}, {169,"mod_envelope_1_"}, {177,"mod_envelope_2_"}}) {
         auto i=base;
@@ -720,7 +763,7 @@ void testButtonSync() {
 
 void testSnapshots() {
     const auto single=Part::single;
-    const auto cutoff=parameter("local_filter_frequency");
+    const auto cutoff=parameter("filter_frequency");
     auto file=singleFixture(0,0,"Synthetic one");
     auto parsed=SinglePatch::parse(file);
     CHECK(parsed && !parsed->slot && parsed->original==file && parsed->name=="Synthetic one");
@@ -770,9 +813,9 @@ void testSnapshots() {
     CHECK(s.get(single,attack).stored==22 && s.get(single,parameter("mod_envelope_1_attack")).value()==21);
     CHECK(s.get(single,parameter("mod_envelope_2_attack")).value()==87);
     CHECK(!s.get(single,parameter("local_master")).value());
-    CHECK(s.get(single,parameter("local_global_rate")).value()==23);
+    CHECK(s.get(single,parameter(s.showingLfo4(single)?"lfo_4_rate":"lfo_3_rate")).value()==23);
     s.switchLfo(Part::single);
-    CHECK(s.get(single,parameter("local_global_rate")).value()==46);
+    CHECK(s.get(single,parameter(s.showingLfo4(single)?"lfo_4_rate":"lfo_3_rate")).value()==46);
     s.switchLfo(Part::single);
     auto reading=[&](std::string_view menu,std::string_view group,std::string_view key) {
         for (auto& f:menuFields)
@@ -921,10 +964,10 @@ void testMulti() {
         CHECK(s.menuValue(Part::a,field)==68 && s.menuValue(Part::b,field)==62);
     }
     s.switchLfo(Part::a);
-    CHECK(s.get(Part::b,parameter("local_global_rate")).value()==49);
+    CHECK(s.get(Part::b,parameter(s.showingLfo4(Part::b)?"lfo_4_rate":"lfo_3_rate")).value()==49);
     s.switchLfo(Part::b);
-    CHECK(s.get(Part::a,parameter("local_global_rate")).value()==46);
-    CHECK(s.get(Part::b,parameter("local_global_rate")).value()==21);
+    CHECK(s.get(Part::a,parameter(s.showingLfo4(Part::a)?"lfo_4_rate":"lfo_3_rate")).value()==46);
+    CHECK(s.get(Part::b,parameter(s.showingLfo4(Part::b)?"lfo_4_rate":"lfo_3_rate")).value()==21);
     s.receive(CC{0xb2,86,44},220);
     CHECK(s.get(Part::a,attack).value()==0 && s.get(Part::b,attack).value()==44);
     CHECK(s.get(Part::b,attack).reference==127);
@@ -951,8 +994,8 @@ void testMulti() {
         checkPanel(s,original,Part::a);
         checkPanel(s,original,Part::b);
         for (auto part:{Part::a,Part::b}) if (!s.showingLfo4(part)) s.switchLfo(part);
-        CHECK(s.get(Part::a,parameter("local_global_rate")).value()==original[366]);
-        CHECK(s.get(Part::b,parameter("local_global_rate")).value()==original[878]);
+        CHECK(s.get(Part::a,parameter(s.showingLfo4(Part::a)?"lfo_4_rate":"lfo_3_rate")).value()==original[366]);
+        CHECK(s.get(Part::b,parameter(s.showingLfo4(Part::b)?"lfo_4_rate":"lfo_3_rate")).value()==original[878]);
         std::cout<<"Private Multi read passed for 55 controls per part.\n";
     }
 }
@@ -997,7 +1040,7 @@ void testPerformanceAndCurves() {
     CHECK(s.indicators(p).animate[0]==1 && !s.get(p,parameter("animate_1_hold")).pending);
     s.tick(11,noOutput);
     CHECK(wire.size()==8);
-    const int cutoff=parameter("local_filter_frequency");
+    const int cutoff=parameter("filter_frequency");
     for (int i=0;i<256;++i) {
         s.receive(CC{0xb2,29,Byte(i/2)},12+i);
         s.receive(CC{0xb2,61,Byte((i%2)*64)},12+i);
@@ -1038,6 +1081,80 @@ void testPerformanceAndCurves() {
     for (int i=0;i<9;++i) { f.dual=i; CHECK(f.ready() && std::isfinite(f.response(32))); }
     CHECK(lfo(0,.5)==1 && lfo(0,0)==-1 && lfo(1,.25)==.5 && lfo(2,.75)==-1);
     CHECK(lfo(3,.1)==lfo(3,.8) && lfo(3,.8)!=lfo(3,1.25));
+}
+
+void testKnobTargetsAndMotion() {
+    Session s;
+    s.configure({true,1,2,3},false,true,true,0);
+    s.enable(true);
+    const auto part=Part::b;
+    auto target=[&](const char* name){return registry[s.knobTarget(part,parameter(name))].id;};
+    CHECK(target("oscillator_1_manual_shape")=="oscillator_1_manual_shape");
+    CHECK(s.edit(part,parameter("oscillator_1_shape_source"),2,1));
+    CHECK(target("oscillator_1_manual_shape")=="oscillator_1_lfo1_shape");
+    CHECK(s.knobTarget(Part::a,parameter("oscillator_1_manual_shape"))==parameter("oscillator_1_manual_shape"));
+    CHECK(s.edit(part,parameter("fm_osc3_1_source"),1,2));
+    CHECK(target("fm_osc3_1_manual_amount")=="fm_osc3_1_modenv_amount");
+    CHECK(s.edit(part,parameter("delay_sync"),1,3));
+    CHECK(target("delay_time")=="delay_sync_time");
+    CHECK(s.edit(part,parameter("lfo_3_4_select"),1,4));
+    CHECK(target("lfo_3_rate")=="lfo_4_rate");
+    CHECK(s.edit(part,parameter("lfo_4_sync"),1,5));
+    CHECK(target("lfo_3_rate")=="lfo_4_sync_rate");
+    CHECK(s.edit(part,parameter("lfo_2_range"),2,6));
+    CHECK(target("lfo_2_rate")=="lfo_2_sync_rate");
+    CHECK(s.edit(part,parameter("filter_env_select"),1,7));
+    CHECK(target("filter_ampenv_filter")=="filter_modenv1_filter");
+    s.receive(Bytes{0x92,62,120},8);
+    CHECK(s.keys(part)[62]==120 && !s.keys(Part::a)[62]);
+    s.enable(false);
+    CHECK(target("lfo_3_rate")=="lfo_3_rate");
+    curves::Readings base;
+    curves::Motion m;
+    PanelReadings lights;
+    base.filter={0,1,106,34};
+    base.lfos[0]={0,128,0};
+    base.envelopes.fill({16,20,80,35,0,0,0});
+    Routes routes;
+    routes[0]={"Animate1","Direct","FiltFreq",32};
+    routes[1]={"ModWheel","Direct","Filt Res",48};
+    routes[2]={"ModWheel","Animate1","ModEnv1A",-12};
+    auto step=[&](double dt){m.step(base,lights,routes,s.keys(part),64,64,128,0,dt);};
+    step(.03);
+    CHECK(m.voices[0].level>0 && m.visual.filter==base.filter);
+    const auto first=m.phase[0];
+    lights.animate[0]=1;
+    lights.wheels.modulation=127;
+    step(.1);
+    CHECK(m.visual.filter.cutoff>106 && m.visual.filter.resonance>34);
+    CHECK(m.visual.envelopes[1].attack==0 && m.phase[0]>first);
+    lights.animate[0]=0;
+    lights.wheels.modulation=0;
+    s.receive(Bytes{0x82,62,0},9);
+    for (int i=0;i<50;++i) step(.02);
+    CHECK(!m.voices[0].active && !m.voices[0].level && m.visual==base);
+    routes[0]={"LFO1+/-","Direct","FiltFreq",63};
+    step(.04);
+    auto cutoff=m.visual.filter.cutoff;
+    step(.1);
+    CHECK(m.visual.filter.cutoff!=cutoff && base.filter.cutoff==106);
+    base.filter.cutoff=-1;
+    step(.1);
+    CHECK(m.visual.filter.cutoff==-1);
+    curves::Motion::Voice voice;
+    curves::Envelope loop{0,0,40,1,10,0,1,2};
+    voice.step(loop,true,true,.13);
+    CHECK(voice.cycles==2 && voice.position<.1);
+    voice.step(loop,true,false,.2);
+    CHECK(voice.cycles==2 && std::abs(voice.level-40./127)<.0001);
+    loop.repeats=127;
+    voice.step(loop,true,false,.2);
+    CHECK(voice.cycles>2);
+    voice.step(loop,false,false,.01);
+    loop.attack=127;
+    voice.step(loop,false,false,.05);
+    CHECK(!voice.active);
+    s.tick(200,noOutput);
 }
 
 void testKeyboardAndIndicators() {
@@ -1433,6 +1550,7 @@ int main(int argc, char** argv) {
         testHardwareQueue();
         testRouting();
         testPerformanceAndCurves();
+        testKnobTargetsAndMotion();
         testKeyboardAndIndicators();
         testCurrentReads();
         testMulti();

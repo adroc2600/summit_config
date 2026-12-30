@@ -719,8 +719,7 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
         if (inspected->name=="Initialise")
             next={"INITIALISE","Save edits first","Init on the Summit","Then Read patch"};
         if (inspected->name.ends_with("Source")) {
-            next[3]=inspected->section=="Filter" ? "App knob  Amp Env" :
-                inspected->section=="FM" ? "App knob  Manual" : "App knob  Manual";
+            next[3]="Knob  "+setting(*inspected);
         }
         if (inspected->section=="Multimode" && target!=Part::single) {
             next={"MULTI   KEYBOARD","Summit  "+setting(*inspected),
@@ -762,8 +761,8 @@ void Panel::paint(Graphics& g) {
     g.addTransform(transform);
     g.reduceClipRegion(views[view].area);
     chassis(g);
-    printing(g,view==8?0:view);
-    options(view==8?0:view,lights,fourthLfo,secondEnvelope,[&](const Option& o){ o.draw(g); });
+    printing(g,view);
+    options(view,lights,fourthLfo,secondEnvelope,[&](const Option& o){ o.draw(g); });
     for (const auto& item : panelItems) {
         if (item.id>=0 || !views[view].area.contains(item.x,item.y)) continue;
         if (view==2 && item.section=="Menu") continue;
@@ -826,7 +825,7 @@ void Panel::paint(Graphics& g) {
 }
 Rect Panel::optionBounds(const PanelItem& item,int raw) const {
     Rect bounds;
-    options(view==8?0:view,lights,fourthLfo,secondEnvelope,[&](const Option& o) {
+    options(view,lights,fourthLfo,secondEnvelope,[&](const Option& o) {
         if (item.section==o.section && item.name==o.button && raw==o.raw)
             bounds=o.bounds().transformedBy(transform).getSmallestIntegerContainer().translated(getX(),getY());
     });
@@ -841,12 +840,14 @@ Rect Panel::controlBounds(int id) const {
         if (item.id==id) return itemBounds(item);
     return {};
 }
-void Panel::drawEditor(Graphics& g,const Component& child,int id,const State& state,bool focused) {
+void Panel::drawEditor(Graphics& g,const Component& child,int id,int target,const State& state,bool focused) {
     for (const auto& item:panelItems) {
         if (item.id!=id) continue;
         g.addTransform(transform.translated(float(getX()-child.getX()),float(getY()-child.getY())));
         if (item.shape==Shape::knob || item.shape==Shape::volume) {
-            knob(g,item,&state,focused,transform.mat00);
+            auto bound=item;
+            bound.id=target;
+            knob(g,bound,&state,focused,transform.mat00);
             return;
         }
         if (item.shape==Shape::slider) fader(g,item,&state,focused,transform.mat00);
@@ -870,7 +871,7 @@ const PanelItem* Panel::itemAt(Point<int> point,int* value) const {
     auto p=point.toFloat().transformedBy(transform.inverted());
     if (!views[view].area.toFloat().contains(p)) return nullptr;
     const PanelItem* choice=nullptr;
-    options(view==8?0:view,lights,fourthLfo,secondEnvelope,[&](const Option& o) {
+    options(view,lights,fourthLfo,secondEnvelope,[&](const Option& o) {
         if (!o.bounds().contains(p)) return;
         for (const auto& c:panelItems) if (c.section==o.section && c.name==o.button) {
             choice=&c;
@@ -1089,7 +1090,7 @@ void Panel::mouseDoubleClick(const MouseEvent& e) {
         c->shape==Shape::key || c->shape==Shape::encoder || c->shape==Shape::display)) return;
     if (view) { onZoom(0); return; }
     auto p=e.getPosition().toFloat().transformedBy(transform.inverted());
-    for (int i=int(std::size(views))-2;i>0;--i)
+    for (int i=int(std::size(views))-1;i>0;--i)
         if (views[i].area.toFloat().contains(p)) {onZoom(i);return;}
 }
 } // namespace summit::hardware

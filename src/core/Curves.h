@@ -33,7 +33,7 @@ struct Filter {
 };
 
 struct Envelope {
-    int attack=-1,decay=-1,sustain=-1,release=-1,delay=-1,hold=-1,loop=-1;
+    int attack=-1,decay=-1,sustain=-1,release=-1,delay=-1,hold=-1,loop=-1,repeats=-1;
     bool ready() const { return std::min({attack,decay,sustain,release})>=0; }
     bool operator==(const Envelope&) const = default;
 };

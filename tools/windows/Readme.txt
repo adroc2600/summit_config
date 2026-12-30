@@ -1,16 +1,16 @@
-Summit Studio 0.8.0 | Windows 11 x64 development preview
+Summit Studio 0.9.0 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
 
-The initial Simulator session opens no MIDI ports. Try a cyan-marked knob,
-Panel only, and Escape. Set Local On and CC/NRPN Rec+Tran on the Summit.
-Match the mode and channels in Settings, click Connect USB and check both
-ports. USB edits start enabled for a named Summit pair and stay enabled
-through patch changes. Click USB edits on to stop parameter output.
-For passive monitoring clear Enable edits on Summit USB and Auto-read
+USB MIDI is selected at startup. Parameter edits and automatic patch reads
+default on for a unique Summit input and output. Factory names refresh in
+the background. For offline use select Offline simulator in Settings.
+Set Local On and CC/NRPN Rec+Tran on the Summit. Match the mode and channels
+in Settings. Click USB edits on to stop parameter output.
+For passive monitoring start disconnected and turn off edits and Auto-read
 before connecting. Avoid performance gestures and patch changes.
-See HARDWARE_TESTING.md. 170 mappings support MIDI. Purple knobs and patch labels are
+See HARDWARE_TESTING.md. 208 mappings support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
@@ -38,8 +38,8 @@ Summit for patch audio. Physical notes light the keys. Settings includes
 an optional Computer note tone.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
-Shapes plots the filter, three envelopes and four LFOs. Drag the filter
-graph for local cutoff. Shift-drag for resonance. Wheels and Animate pads
+Front Panel graphs estimate filter, envelope and LFO movement from the
+patch and performance. Drag the filter graph for cutoff. Shift-drag for resonance. Wheels and Animate pads
 use the selected output independently of parameter output. Use Hold for
 latched Animate. Select menus on the physical Summit separately.
 

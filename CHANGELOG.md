@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 · Live front panel
+
+- Place the filter response, envelope stages and LFO traces beneath the keyboard. Animate estimated modulation from supported routes, notes, wheels and Animate controls.
+- Default to USB MIDI, parameter edits and automatic patch reads for a unique Summit pair. Refresh the factory name index in the background on launch.
+- Connect 21 formerly local controls to MIDI. Add 17 alternate targets so shared knobs follow source, LFO selection and sync. Keep Master Volume and Arp Tempo local.
+- Check 208 parameter mappings in software. Verify representative paired controls on virtual MIDI ports. Physical Summit and native Windows checks remain pending.
+
 ## 0.8.0 · Panel and menu control
 
 - Add two-way FM source, envelope Loop, LFO 3 and 4 selection, waveform and sync. Mark 27 additional Summit mappings for physical verification.

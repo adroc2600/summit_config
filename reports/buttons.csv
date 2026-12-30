@@ -29,13 +29,13 @@ Multimode,Split,App keyboard,,Shift-click a key to set the first Part B note. Th
 Multimode,Dual,App keyboard,,Plays the selected part. The physical layout stays unchanged.
 Oscillator 1,Range,MIDI parameter,oscillator_1_range,Changes the selected part. Received values update its setting.
 Oscillator 1,Wave,MIDI parameter,oscillator_1_wave,Changes the selected part. Received values update its setting.
-Oscillator 1,Source,MIDI parameter,oscillator_1_shape_source,Changes the selector. The amount knob keeps its fixed target.
+Oscillator 1,Source,MIDI parameter,oscillator_1_shape_source,Selects the source and binds the amount knob to its independent value.
 Oscillator 2,Range,MIDI parameter,oscillator_2_range,Changes the selected part. Received values update its setting.
 Oscillator 2,Wave,MIDI parameter,oscillator_2_wave,Changes the selected part. Received values update its setting.
-Oscillator 2,Source,MIDI parameter,oscillator_2_shape_source,Changes the selector. The amount knob keeps its fixed target.
+Oscillator 2,Source,MIDI parameter,oscillator_2_shape_source,Selects the source and binds the amount knob to its independent value.
 Oscillator 3,Range,MIDI parameter,oscillator_3_range,Changes the selected part. Received values update its setting.
 Oscillator 3,Wave,MIDI parameter,oscillator_3_wave,Changes the selected part. Received values update its setting.
-Oscillator 3,Source,MIDI parameter,oscillator_3_shape_source,Changes the selector. The amount knob keeps its fixed target.
+Oscillator 3,Source,MIDI parameter,oscillator_3_shape_source,Selects the source and binds the amount knob to its independent value.
 LFO 1,Type,MIDI parameter,lfo_1_wave,Changes the selected part. Received values update its setting.
 LFO 1,Range,MIDI parameter,lfo_1_range,Changes the selected part. Received values update its setting.
 LFO 2,Type,MIDI parameter,lfo_2_wave,Changes the selected part. Received values update its setting.
@@ -43,9 +43,9 @@ LFO 2,Range,MIDI parameter,lfo_2_range,Changes the selected part. Received value
 LFO 3 and 4,Select,MIDI parameter (provisional),lfo_3_4_select,Switches the bank of shared controls and opens the corresponding page.
 LFO 3 and 4,Type,MIDI parameter (provisional),lfo_3_wave lfo_4_wave,Acts on the selected global LFO.
 LFO 3 and 4,Sync,MIDI parameter (provisional),lfo_3_sync lfo_4_sync,Acts on the selected global LFO.
-FM,Osc 3 to Osc 1 Source,MIDI parameter (provisional),fm_osc3_1_source,Changes the selector. The amount knob keeps its fixed target.
-FM,Osc 1 to Osc 2 Source,MIDI parameter (provisional),fm_osc1_2_source,Changes the selector. The amount knob keeps its fixed target.
-FM,Osc 2 to Osc 3 Source,MIDI parameter (provisional),fm_osc2_3_source,Changes the selector. The amount knob keeps its fixed target.
+FM,Osc 3 to Osc 1 Source,MIDI parameter (provisional),fm_osc3_1_source,Selects the source and binds the amount knob to its independent value.
+FM,Osc 1 to Osc 2 Source,MIDI parameter (provisional),fm_osc1_2_source,Selects the source and binds the amount knob to its independent value.
+FM,Osc 2 to Osc 3 Source,MIDI parameter (provisional),fm_osc2_3_source,Selects the source and binds the amount knob to its independent value.
 Amp Envelope,Loop,MIDI parameter (provisional),amp_envelope_loop,Changes the selected part. Received values update its setting.
 Mod Envelopes,Select,MIDI parameter,mod_envelope_select,Switches the bank of shared controls and opens the corresponding page.
 Mod Envelopes,Loop,MIDI parameter (provisional),mod_envelope_1_loop mod_envelope_2_loop,Acts on the selected modulation envelope.
@@ -55,7 +55,7 @@ Arp,Arp On,MIDI parameter,arp_clock_on,Changes the selected part. Received value
 Arp,Key Latch,MIDI parameter,arp_clock_key_latch,Changes the selected part. Received values update its setting.
 Filter,Shape,MIDI parameter,filter_shape,"Sends LP, BP and HP. A patch can display Dual."
 Filter,Slope,MIDI parameter,filter_slope,Changes the selected part. Received values update its setting.
-Filter,Source,MIDI parameter,filter_env_select,Changes the selector. The amount knob keeps its fixed target.
+Filter,Source,MIDI parameter,filter_env_select,Selects the source and binds the amount knob to its independent value.
 Delay,Sync,MIDI parameter,delay_sync,Changes the selected part. Received values update its setting.
 Reverb,Size,MIDI parameter,reverb_type,Changes the selected part. Received values update its setting.
 Chorus,Type,MIDI parameter (provisional),chorus_type,Changes the selected part. Received values update its setting.

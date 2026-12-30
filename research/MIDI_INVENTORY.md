@@ -12,15 +12,17 @@ This snapshot separates Novation’s published Summit tables from additional Sum
 | --- | ---: | ---: | ---: | ---: |
 | CC | 52 | 4 | 0 | 56 |
 | CC pair | 0 | 18 | 0 | 18 |
-| NRPN | 99 | 103 | 0 | 202 |
+| NRPN | 99 | 111 | 0 | 210 |
 | No CC/NRPN | 0 | 0 | 1 | 1 |
-| Total | 151 | 125 | 1 | 277 |
+| Total | 151 | 133 | 1 | 285 |
 
-No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 27 supplemental NRPNs. They exclude other controls without published mappings, such as the FX matrix. No Peak-specific messages or dump offsets have been imported.
+No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 35 supplemental NRPNs. They exclude other controls without published mappings, such as the FX matrix. No Peak-specific messages or dump offsets have been imported.
 
 ## Supplementary Summit mappings
 
-Rows 251–277 carry `community_mapping` and `hardware_verification_required`. The [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py) supplies 25 addresses and ranges, including three FM sources, the three envelope loops, global LFO selector and waveforms, envelope timing and additional menu settings. For rows 260–261 the [Summit track of the Hapax definition](https://squarp.community/t/novation-summit-and-peak-instrument-definition-comprehensive/8103) lists the two binary Sync selectors at 25/25 and 25/26. The separate clock division parameters at 25/2 and 25/5 use values 0–34. Compare the selector, division and waveform independently on each LFO. A payload offset or a label by itself is insufficient evidence for an NRPN.
+Rows 251–285 carry `community_mapping` and `hardware_verification_required`. The [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py) supplies 33 addresses and ranges, including three FM sources, the three envelope loops, global LFO selector and waveforms, envelope timing and additional menu settings. For rows 260–261 the [Summit track of the Hapax definition](https://squarp.community/t/novation-summit-and-peak-instrument-definition-comprehensive/8103) lists the two binary Sync selectors at 25/25 and 25/26. The separate clock division parameters at 25/2 and 25/5 use values 0–34. Compare the selector, division and waveform independently on each LFO. A payload offset or a label by itself is insufficient evidence for an NRPN.
+
+Rows 278–285 add global LFO free rates and the two alternate amounts per FM knob. The same study gives the CC pair order and the 0/127 low-controller encoding for the 18 published pairs. See [the protocol](../MIDI_PROTOCOL.md) for accepted inputs. Keep the published caveats on the chart even when an editor is enabled.
 
 No community code is embedded. These are implementation references pending hardware measurements. See [panel and menu evidence](../docs/TRANSFER_RESEARCH.md) and the [test plan](../HARDWARE_TESTING.md).
 

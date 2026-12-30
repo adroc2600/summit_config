@@ -1,13 +1,13 @@
-# Development verification · 0.8.0
+# Development verification · 0.9.0
 
 Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
 | Test | Result | Scope |
 |---|---|---|
 | windows_generator | Passed | Explicit and automatic Visual Studio selection, separate build directories, CMake version requirements and invalid year handling |
-| inventory | Passed | 277 MIDI rows, matrix and clock label sets, address and range checks |
+| inventory | Passed | 285 MIDI rows, matrix and clock label sets, address and range checks |
 | research | Passed | 84 numbered control groups, 131 panel records, 314 menu entries, editor links, local documentation links |
-| core | Passed | Independent wire fixtures, 170 MIDI ranges, signed conversions, 23 local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration, bank bounds and all 16 Global channels, C017 ordering, interruption and stale selection tests |
+| core | Passed | Independent wire fixtures, 208 MIDI ranges, signed conversions, two local ranges and no-send checks, delayed simulation, routing, invalid input, expiry, pending observations, references and restoration, bank bounds and all 16 Global channels, C017 ordering, interruption and stale selection tests |
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
@@ -17,9 +17,11 @@ The full Test.command run passed 8 of 8. A separate Debug core-only build passed
 
 ### Two-way switches
 
+The desktop test checks USB startup defaults without network or hardware I/O, then selects the simulator. The graph strip shares Front Panel with the keyboard and supports direct cutoff editing. Motion tests cover key gates and release, LFO movement, Animate and wheel control, product and depth of a slot, independent base values and unknown cutoff. Routing tests cover sync and source selection. Hardware phase and exact modulation timing remain unmeasured.
+
 The desktop test checks all 66 [button targets](buttons.csv) at three sizes. It exercises 35 switch bindings including both banks on shared buttons, plus octave steps and consecutive Glide presses. It tests the selected row and Value buttons with each of the 90 new menu parameters. Core tests cover edit permissions, routing, mode sequences, discarded work, readback and reception with output disabled. Tests compare a received patch frame with the bytes available for export. The interactive system folder chooser still needs a manual check.
 
-The virtual CoreMIDI test checks 49 controller messages after C017. It sends Oscillator 1 Wave, Range and Shape Source, LFO 1 Type, Chorus Type, three FM selectors, three loop flags, global LFO selection, both global waveforms and sync switches, and Oscillator Diverge. It returns different values, checks that they supersede submitted edits and rejects echoed panel messages. No physical Summit was used.
+The virtual CoreMIDI test checks 57 controller messages after C017. It sends Oscillator 1 Wave, Range and Shape Source, LFO 1 Type, Chorus Type, three FM selectors, three loop flags, global LFO selection, both global waveforms and sync switches, Oscillator Diverge, cutoff, Oscillator 1 Coarse, Mixer Oscillator 2 and LFO 1 Rate. It returns different values, checks that they supersede submitted edits and rejects echoed panel messages. No physical Summit was used.
 
 ### Shapes and performance
 
@@ -35,7 +37,7 @@ The optional fixture tests compare voice mode, source selectors, LFO types, filt
 
 The startup smoke check inspects all 1,024 Single and Multi program entries without a user cache, network request or MIDI input. It also checks simulator labels and fallback from a malformed cache.
 
-These are transport and display checks. The per-parameter coverage table covers 170 MIDI mappings. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
+These are transport and display checks. The per-parameter coverage table covers 208 MIDI mappings. A separate macOS check exercised the JUCE HTTPS client and reloaded all 1,024 names from a temporary local cache. Single and Multi C017 were checked against the published list. The desktop test also accepted the local copy of the public response supplied via `SUMMIT_TEST_APPENDIX` and rejected truncated data. Normal desktop tests use synthetic data and do not contact the network. No physical program selection, hardware name readback or knob refresh was verified.
 
 ### Automatic reads
 
@@ -57,4 +59,4 @@ The Windows ZIP passed archive integrity checks. LLVM inspection showed AMD64 PE
 
 ## Hardware gate
 
-No physical Summit acceptance test was performed. Zero of 277 rows have physical evidence. The Single and Multi readers share a mapping for 197 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.
+No physical Summit acceptance test was performed. Zero of 285 rows have physical evidence. The Single and Multi readers share a mapping for 225 MIDI inventory rows and additional display fields. The MIDI and simulator results establish software behavior only. See [the hardware checklist](../HARDWARE_TESTING.md) for the outstanding acceptance checks and the requested evidence.

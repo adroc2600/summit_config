@@ -1,6 +1,13 @@
 # Summit acceptance record
 
-**Status for 0.8.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.0 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+
+## USB startup and knob checks
+
+1. Start with the Summit disconnected for a passive test. Check that USB is selected and both default preferences are on. Clear both before connecting for passive recording. Verify background factory-name refresh and offline fallback.
+2. With an expendable patch and both settings enabled, check the named USB pair at launch and after reconnect. Compare all [paired knobs](PARAMETER_REFERENCE.md) in both directions. Check adjacent odd and even values, endpoints, MIDI order and current patch readback.
+3. Alternate each Shape, FM and Filter source. Test every free and sync rate and both global LFOs. Verify the other amount stays unchanged. Check the part channel in Multi.
+4. Choose a patch with a known Animate or wheel assignment. Compare the direction of the moving cutoff, resonance, envelope and LFO previews with the sound and the settings. Check the MIDI Monitor for unintended outgoing edits while the graphs run.
 
 ## Shapes and performance acceptance
 

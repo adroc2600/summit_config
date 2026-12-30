@@ -78,8 +78,13 @@ public:
         entry.onEscapeKey = [this] { entry.setVisible(false); grabKeyboardFocus(); };
         entry.onFocusLost = [this] { entry.setVisible(false); };
     }
-    void update(const State& state, bool enabled, bool highlighted) {
-        if (s == state && enabled == active && selected == highlighted) return;
+    void update(int target,const State& state, bool enabled, bool highlighted) {
+        if (registry[target].id!=p.id) {
+            p=registry[target];
+            setTitle(str(p.name));
+            entry.setVisible(false);
+            dragging=false;
+        } else if (s == state && enabled == active && selected == highlighted) return;
         s = state;
         auto tip = str(p.name) + "   " + valueText(p, s.value());
         if (s.pending) tip += str(" → ") + valueText(p,s.pending) + " (pending)";
@@ -109,14 +114,16 @@ public:
     void mouseDown(const MouseEvent& e) override {
         select();
         if (e.mods.isPopupMenu()) { restore(); return; }
+        dragging=active;
         start = suggested();
         if (active && p.control == Control::toggle) change(1 - start);
     }
     void mouseDrag(const MouseEvent& e) override {
-        if (!active || !selected || p.control == Control::toggle || e.mods.isPopupMenu()) return;
+        if (!dragging || !active || !selected || p.control == Control::toggle || e.mods.isPopupMenu()) return;
         const float scale = e.mods.isShiftDown() ? 0.1f : 0.8f;
         change(jlimit(p.low, p.high, start - roundToInt(e.getDistanceFromDragStartY() * scale)));
     }
+    void mouseUp(const MouseEvent&) override { dragging=false; }
     void mouseDoubleClick(const MouseEvent&) override { editNumber(); }
     bool keyPressed(const KeyPress& key) override {
         if (key == KeyPress::returnKey) { editNumber(); return true; }
@@ -166,9 +173,10 @@ public:
     std::function<void(int)> change;
 
 private:
-    const Parameter& p;
+    Parameter p;
     const Colour color;
     State s;
+    bool dragging=false;
     int start = 0;
     bool selected = false, active = false, compact = false;
     TextEditor entry;

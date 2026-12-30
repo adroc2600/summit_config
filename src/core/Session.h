@@ -69,7 +69,7 @@ public:
     using Keys = std::array<Byte,128>;
     bool playKey(Part, int number, int velocity, TimeMs, const SendNote&);
     void releaseKey(TimeMs, const SendNote&);
-    Keys keys() const;
+    Keys keys(std::optional<Part> part={}) const;
     PerformanceState wheelPositions(Part part) const { return wheels[int(part)]; }
     using SendPerformance=std::function<bool(Performance)>;
     bool perform(Part, Gesture, int value, TimeMs, const SendPerformance&);
@@ -117,6 +117,7 @@ public:
     const SinglePatch* savedSingle(PatchSlot) const;
     const State* menuState(Part, const MenuField&) const;
     std::optional<int> menuValue(Part, const MenuField&) const;
+    int knobTarget(Part part,int id) const;
     bool showingLfo4(Part part) const { return fourth[int(part)]; }
     void switchLfo(Part);
     // App-keyboard routing only. The Multi dump remains the source of the hardware layout.
@@ -156,7 +157,7 @@ private:
     std::optional<int> patchValue(Part, int payload, bool pair=false) const;
     bool preview = false;
     std::array<bool,3> fourth{};
-    std::array<State,3> otherRate{};
+
     void useSnapshot(TimeMs replaceBefore = -1);
     void acceptSingle(SinglePatch, TimeMs replaceBefore = -1);
     struct Selection { PatchSlot slot; int channel; TimeMs started; bool resumeEdits; TimeMs bankSent = -1; };

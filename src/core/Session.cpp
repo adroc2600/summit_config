@@ -61,7 +61,6 @@ void Session::invalidate() {
     panelInput.reset();
     enable(false);
     states = {};
-    otherRate={};
     fourth={};
     program.reset();
     programChannel = 0;
@@ -135,14 +134,15 @@ void Session::releaseKey(TimeMs now, const SendNote& send) {
     }
 }
 
-Session::Keys Session::keys() const {
+Session::Keys Session::keys(std::optional<Part> part) const {
     Keys visible{};
     for (int ch=1;ch<=16;++ch) {
-        if (ch!=routing.global && !routing.destination(ch)) continue;
+        if (ch!=routing.global && (!routing.destination(ch) || (part && routing.destination(ch)!=part))) continue;
         for (size_t n=0;n<visible.size();++n)
             visible[n]=std::max(visible[n],incomingNotes[ch-1][n]);
     }
-    for (const auto& note:playing) if (note) visible[note->number]=Byte(note->velocity);
+    for (const auto& note:playing) if (note && (!part || routing.destination(note->channel)==part))
+        visible[note->number]=Byte(note->velocity);
     return visible;
 }
 
@@ -252,13 +252,6 @@ void Session::useSnapshot(TimeMs replaceBefore) {
     for (const auto part:{Part::single,Part::a,Part::b}) {
         if (!routing.channel(part)) continue;
         auto& controls=states[int(part)];
-        // Each part has two free rates sharing one panel control.
-        for (const auto& field:menuFields) {
-            if (field.menu!="LFO" || (field.field!="L3Rate" && field.field!="L4Rate")) continue;
-            auto& rate=(field.field=="L4Rate")==showingLfo4(part) ? controls[findParameter("local_global_rate")]
-                                                      : otherRate[int(part)];
-            merge(rate,patchValue(part,field.payload));
-        }
         for (const auto& field:snapshotFields) {
             auto value=patchValue(part,field.payload,field.pair);
             if (value && !acceptsObservation(registry[field.parameter],*value)) value.reset();
@@ -327,10 +320,43 @@ bool Session::linkPreview(PatchSlot slot) {
     return true;
 }
 
+// A panel knob keeps its physical ID. Resolve the actual parameter before
+// queueing so a later change of source cannot retarget a pending gesture.
+int Session::knobTarget(Part part,int id) const {
+    struct Binding { int knob, selector, second, third; };
+    static const Binding sources[]{
+        {findParameter("oscillator_1_manual_shape"),findParameter("oscillator_1_shape_source"),
+            findParameter("oscillator_1_modenv1_shape"),findParameter("oscillator_1_lfo1_shape")},
+        {findParameter("oscillator_2_manual_shape"),findParameter("oscillator_2_shape_source"),
+            findParameter("oscillator_2_modenv1_shape"),findParameter("oscillator_2_lfo1_shape")},
+        {findParameter("oscillator_3_manual_shape"),findParameter("oscillator_3_shape_source"),
+            findParameter("oscillator_3_modenv1_shape"),findParameter("oscillator_3_lfo1_shape")},
+        {findParameter("fm_osc3_1_manual_amount"),findParameter("fm_osc3_1_source"),
+            findParameter("fm_osc3_1_modenv_amount"),findParameter("fm_osc3_1_lfo_amount")},
+        {findParameter("fm_osc1_2_manual_amount"),findParameter("fm_osc1_2_source"),
+            findParameter("fm_osc1_2_modenv_amount"),findParameter("fm_osc1_2_lfo_amount")},
+        {findParameter("fm_osc2_3_manual_amount"),findParameter("fm_osc2_3_source"),
+            findParameter("fm_osc2_3_modenv_amount"),findParameter("fm_osc2_3_lfo_amount")},
+        {findParameter("filter_ampenv_filter"),findParameter("filter_env_select"),findParameter("filter_modenv1_filter"),-1},
+        {findParameter("delay_time"),findParameter("delay_sync"),findParameter("delay_sync_time"),-1},
+        {findParameter("lfo_1_rate"),findParameter("lfo_1_range"),-1,findParameter("lfo_1_sync_rate")},
+        {findParameter("lfo_2_rate"),findParameter("lfo_2_range"),-1,findParameter("lfo_2_sync_rate")},
+        {findParameter("lfo_3_rate"),findParameter("lfo_3_sync"),findParameter("lfo_3_sync_rate"),-1},
+        {findParameter("lfo_4_rate"),findParameter("lfo_4_sync"),findParameter("lfo_4_sync_rate"),-1}
+    };
+    static const int global3=findParameter("lfo_3_rate"), global4=findParameter("lfo_4_rate");
+    if (id==global3 && showingLfo4(part)) id=global4;
+    for (auto& b:sources) if (b.knob==id) {
+        const auto& state=get(part,b.selector);
+        const auto source=state.pending ? state.pending : state.value();
+        if (source==1 && b.second>=0) return b.second;
+        if (source==2 && b.third>=0) return b.third;
+    }
+    return id;
+}
+
 void Session::switchLfo(Part part) {
-    static const int rate=findParameter("local_global_rate");
     const auto i=int(part);
-    std::swap(states[i][rate],otherRate[i]);
     fourth[i]=!fourth[i];
 }
 
@@ -340,10 +366,6 @@ void Session::syncLfo(Part part) {
 
 const State* Session::menuState(Part part, const MenuField& field) const {
     if (field.parameter>=0) return &get(part,field.parameter);
-    if (field.menu=="LFO" && (field.field=="L3Rate" || field.field=="L4Rate")) {
-        if ((field.field=="L4Rate")!=showingLfo4(part)) return &otherRate[int(part)];
-        return &get(part,findParameter("local_global_rate"));
-    }
     return nullptr;
 }
 
@@ -407,22 +429,6 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
     if (target && !preview) {
         if (decoded.type==Event::pitch || decoded.type==Event::modulation)
             observePerformance(*target,decoded.type==Event::pitch ? Gesture::pitch : Gesture::modulation,decoded.value,now,false);
-        // Display a normalized 8-bit position only on exact 14-bit grid points.
-        // Do not send these pairs or infer a missing half.
-        if (decoded.type==Event::pair && decoded.value>=0 && decoded.value%64==0) {
-            const auto key=registry[decoded.index].id;
-            const auto local=key=="filter_frequency" ? "local_filter_frequency" :
-                key=="lfo_1_rate" ? "local_lfo_1_rate" : key=="lfo_2_rate" ? "local_lfo_2_rate" : nullptr;
-            if (local) {
-                auto& state=states[int(*target)][findParameter(local)];
-                if (now>=state.lastEdit && now>=state.lastObservation) {
-                    state.local.reset();
-                    state.live=decoded.value/64;
-                    state.lastObservation=now;
-                    decoded.text+=" / normalized "+to_string(*state.live);
-                }
-            }
-        }
     }
     if (decoded.type==Event::mode) {
         // Never treat a bare CC 62 as a mode change. It is also an LFO rate byte.
@@ -450,7 +456,8 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             if (autoRead) requestCurrent(now);
         }
         decoded.text += " / context cleared";
-    } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn) && decoded.index>=0) {
+    } else if (!preview && (decoded.type == Event::cc || decoded.type == Event::nrpn ||
+                           (decoded.type==Event::pair && decoded.value>=0)) && decoded.index>=0) {
         const int id = decoded.index;
         const bool isPanel=!simulated && (registry[id].control==Control::panel || registry[id].control==Control::toggle || registry[id].control==Control::menu);
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
@@ -715,8 +722,6 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
     for (auto part : {Part::single, Part::a, Part::b}) {
         if (!routing.channel(part)) continue;
         int seed = (number + 128 * (bank - 1)) * 13 + (part == Part::b ? 31 : 0);
-        auto& alternate=otherRate[int(part)];
-        alternate.local=alternate.reference=(seed+31)%128;
         for (int id=0;id<int(registry.size());++id) {
             const auto& p = registry[id];
             if (!p.editable()) {

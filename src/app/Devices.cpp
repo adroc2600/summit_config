@@ -107,7 +107,6 @@ bool Devices::scan() {
         if (in.isNotEmpty() && out.isNotEmpty()) {
             inputId = in;
             outputId = out;
-            selected = true;
         }
     }
     updateConnections();

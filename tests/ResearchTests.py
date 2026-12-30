@@ -23,7 +23,7 @@ panel = load("research/panel.csv")
 menus = load("research/menus.csv")
 editors = load("research/editor.csv")
 ids = {r['id'] for r in editors}
-standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu')}
+standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu', 'alternate')}
 switches = {r["id"] for r in editors if r["type"] == "panel"}
 menu_ids = {r["id"] for r in editors if r["type"] == "menu"}
 check(len(ids)==len(editors) and len(switches)==47 and len(menu_ids)==90, "Editor coverage changed")
