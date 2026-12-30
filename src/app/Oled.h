@@ -12,6 +12,10 @@ inline String oledValue(const Session& session,Part part,const MenuField& field)
     auto value=session.menuValue(part,field);
     if (!value) return str("—");
     auto key=field.field;
+    if ((field.menu=="Mod" || field.menu=="FX Mod") && key!="Depth") {
+        auto name=matrixLabel(field,*value);
+        return name.empty() ? "Code "+String(*value) : str(name);
+    }
     const int v=*value;
     if (key=="KeySync" || key=="FadeSync" || key=="Common") return choice(v,{"Off","On"});
     if (key=="Phase" && field.menu=="LFO" && v<=120) return v ? String((v-1)*3) : String("Free");
@@ -22,7 +26,7 @@ inline String oledValue(const Session& session,Part part,const MenuField& field)
     if (key=="FixedNote" && !v) return "Off";
     if (key=="Repeats" && field.menu=="LFO" && !v) return "Off";
     if (key=="Repeats" && field.menu=="Env" && v==127) return "On";
-    if (key=="Unison") return choice(v,{"1","2","3","4","8"});
+    if (key=="Unison") return String(Session::unisonVoices.at(size_t(v)));
     if (key=="SpreadMode") return choice(v,{"Diverge","Alternt","Diverge2","NoteVal"});
     if (key=="AudioInput") return choice(v,{"Off","PreFilt","PostFilt"});
     if (key=="Type" && field.menu=="Arp/Clock") return choice(v,{"Up","Down","UpDown1","UpDown2","Played","Random","Chord"});
@@ -41,18 +45,19 @@ public:
     bool active() const {return section.isNotEmpty();}
     bool patchPage() const {return (section=="Single" || section=="Multi") && page==0;}
     bool patchSelection() const {return patchPage() && (section=="Multi" ? row>=2 : row<=2);}
-    static Screen home(const Session& session,const String& title,int selected=0) {
-        // Novation's Patch Information screens. Category is the browser filter,
-        // independent of the category tag stored with a sound.
-        const bool multi=session.routing.multi;
-        const auto slot=session.displayedSlot();
-        String number=str("—"), bank=str("—");
-        if (slot) {
-            number=String(slot->number).paddedLeft('0',3);
-            bank=String::charToString("ABCD"[slot->bank-1]);
-        } else if (session.program && session.programChannel==session.routing.global) {
-            number=String(*session.program).paddedLeft('0',3);
+    static String patchValue(const Session& session,bool bank) {
+        if (auto slot=session.displayedSlot()) {
+            if (bank) return String::charToString("ABCD"[slot->bank-1]);
+            return String(slot->number).paddedLeft('0',3);
         }
+        if (!bank && session.program && session.programChannel==session.routing.global)
+            return String(*session.program).paddedLeft('0',3);
+        return str("—");
+    }
+    static Screen home(const Session& session,const String& title,int selected=0,std::optional<PatchSlot> preview={}) {
+        const bool multi=session.routing.multi;
+        const String number=preview ? String(preview->number).paddedLeft('0',3) : patchValue(session,false);
+        const String bank=preview ? String::charToString("ABCD"[preview->bank-1]) : patchValue(session,true);
         Screen lines{title.substring(0,16).paddedRight(' ',17)+(multi?"1/4":"1/1"),{},{},{}};
         if (multi) {
             lines[2]="MultiPatch "+number;
@@ -120,7 +125,7 @@ public:
                 for (int n=1;n<=2;++n) for (int count:{3,2,2}) add("LFO "+String(n),count);
                 for (int n=3;n<=4;++n) for (int i=0;i<2;++i) add("LFO "+String(n),3);
             } else if (menu=="Voice") {
-                for (int count:{3,2,2,3,2}) add("VOICE",count);
+                for (int count:{2,3,2,3,2}) add("VOICE",count);
             } else {
                 while (next<fields.size()) {
                     auto group=fields[next]->group;
@@ -142,28 +147,53 @@ public:
         const auto& rows=pages[size_t(page)].rows;
         return row<=int(rows.size()) ? rows[size_t(row-1)] : nullptr;
     }
-    bool follow(int id) {
-        if (id<0) return false;
-        for (const auto& field:menuFields) if (field.parameter==id) {
-            if (registry[id].control==Control::matrix) {
-                for (int i=0;i<20;++i) for (int c=0;c<4;++c) {
-                    if (matrixFields()[i][c]!=&field) continue;
-                    open(str(field.menu),i%16);
-                    secondSource=c==sourceB;
-                    row=c<2 ? 1 : c;
+    static String fieldValue(const Session& session,Part part,const MenuField& f,const String& title) {
+        if (f.menu=="Save" && f.field=="Name") return title;
+        if (f.menu=="Settings" && f.group=="MIDI" && session.routing.valid()) {
+            if (f.field=="Globl Chan") return String(session.routing.global)+" app";
+            if (session.routing.multi && f.field=="PartA Chan") return String(session.routing.a)+" app";
+            if (session.routing.multi && f.field=="PartB Chan") return String(session.routing.b)+" app";
+        }
+        return oledValue(session,part,f);
+    }
+    // The endless encoder has no independent position. Resolve exactly the
+    // row that Page, Row and Value are acting on, including both matrix inputs.
+    String selectedValue(const Session& session,Part part,const String& title) const {
+        if (!active()) return patchValue(session,false);
+        if (auto* field=selectedField()) {
+            if (patchPage()) {
+                if (field->field=="Category") return "All";
+                return patchValue(session,field->field=="Bank");
+            }
+            return fieldValue(session,part,*field,title);
+        }
+        if (section=="Multi" && page==1 && row==3) return "All";
+        return str("—");
+    }
+    bool select(const MenuField& field) {
+        if (field.menu=="Mod" || field.menu=="FX Mod") {
+            for (int i=0;i<20;++i) for (int c=0;c<4;++c) {
+                if (matrixFields()[i][c]!=&field) continue;
+                open(str(field.menu),i%16);
+                secondSource=c==sourceB;
+                row=c<2 ? 1 : c;
+                return true;
+            }
+            return false;
+        }
+        open(str(field.menu));
+        for (size_t i=0;i<pages.size();++i)
+            for (size_t j=0;j<pages[i].rows.size();++j)
+                if (pages[i].rows[j]==&field) {
+                    page=int(i);
+                    row=int(j)+1;
                     return true;
                 }
-                return false;
-            }
-            open(str(field.menu));
-            for (size_t i=0;i<pages.size();++i)
-                for (size_t j=0;j<pages[i].rows.size();++j)
-                    if (pages[i].rows[j]==&field) {
-                        page=int(i);
-                        row=int(j)+1;
-                        return true;
-                    }
-        }
+        return false;
+    }
+    bool follow(int id) {
+        if (id<0) return false;
+        for (const auto& field:menuFields) if (field.parameter==id) return select(field);
         return false;
     }
     Screen render(const Session& session,Part part,const String& title) const {
@@ -192,13 +222,7 @@ public:
             result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
             for (int i=0;i<int(p.rows.size());++i) {
                 auto& f=*p.rows[size_t(i)];
-                auto value=oledValue(session,part,f);
-                if (f.field=="Name" && f.menu=="Save") value=title;
-                if (f.menu=="Settings" && f.group=="MIDI" && session.routing.valid()) {
-                    if (f.field=="Globl Chan") value=String(session.routing.global)+" app";
-                    if (session.routing.multi && f.field=="PartA Chan") value=String(session.routing.a)+" app";
-                    if (session.routing.multi && f.field=="PartB Chan") value=String(session.routing.b)+" app";
-                }
+                auto value=fieldValue(session,part,f,title);
                 if (const auto* s=session.menuState(part,f); s && s->pending) value="~"+value;
                 auto label=str(f.field).substring(0,11);
                 if (f.field=="Name" && value.length()>13) label.clear();

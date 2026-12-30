@@ -1,5 +1,6 @@
 #include "Session.h"
 #include <charconv>
+#include <algorithm>
 
 namespace summit {
 static std::string performanceDescription(Performance event) {
@@ -133,8 +134,17 @@ std::array<int,2> Session::voiceActivity(Part selected) const {
             b+=held(routing.b,note) || (global && (layer || selected==Part::b));
         }
     }
-    if (!routing.multi) b=a>8 ? a-8 : 0;
-    return {a>8?8:a,b>8?8:b};
+    auto voices=[this](Part part,int notes,int limit) {
+        if (!notes) return 0;
+        const auto mode=displayValue(part,"voice_mode");
+        if (mode && *mode<=2) notes=1; // Mono, legato and rotating mono
+        const auto raw=displayValue(part,"voice_unison").value_or(0);
+        const int stack=unisonVoices.at(size_t(raw));
+        return std::min(limit,notes*stack);
+    };
+    if (routing.multi) return {voices(Part::a,a,8),voices(Part::b,b,8)};
+    const int total=voices(Part::single,a,16);
+    return {std::min(total,8),std::max(0,total-8)};
 }
 
 PanelReadings Session::indicators(Part part,bool compare) const {

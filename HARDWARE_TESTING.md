@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.3 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.4 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -40,6 +40,13 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 3. Compare each route on Mod Map with its hardware slot. Include both depth signs, both sources, zero depth, a route using Animate and one FX slot. Press both Animate pads. Check the compact display, search Mod Map for each pad, and compare the assignment count separately from the Hold observation. Edit each field in both directions for slots 1, 16, FX 1 and FX 4 on both parts. Verify the channel, source order, signed depth, destination, panel display and no echo. Check each remaining slot before marking its mapping verified.
 4. With low monitoring levels, Local On and MIDI echo disabled, press two physical keys. Confirm the sounding notes, highlights, Active Voices count, separate releases and no outgoing notes. Compare Multi row colours and note that held notes cannot identify the hardware voice allocator. Check optional Computer note tone separately.
 5. Verify the output destination first. Test a white key, drag onto a black key and release. Compare the pitch and channel in MIDI Monitor, including A and B. Check tab changes and loss of focus while a note is down. Stop if a note sticks. Check computer audio with Simulator and hardware MIDI disconnected.
+
+## Unison, display and Value
+
+1. Save edits first and keep the monitoring level low. In Single Poly hold one key and choose each Unison setting on Voice page 1. Compare the encoder, menu and LED count with 1, 2, 3, 4 and 8. Check another held note, all three mono modes, release and the 16-light limit. Record release tails separately.
+2. In a Multi Layer test A at 2 and B at 4. One Global key should light two blue and four orange lamps. Check part-channel notes and the eight-light limit on each row. Confirm that MIDI echo does not double the count.
+3. For each menu button compare a press alone with a mapped value change. Record any navigation-only traffic with firmware, port and channel. Select Unison, move Resonance and check that Value edits Resonance during the temporary readout. After the timeout check Unison again. Confirm the new readout agrees with the selected row on both matrix sources, destination and signed depth. Check that inbound changes generate no echo.
+4. Check the home patch and bank readouts. A drag must send no program before release. Cancel the selection or lock patches to block it. Verify that Master Volume shows HW until marked manually, that a marker sends nothing and that changing Patch Level leaves the marker alone.
 
 ## Controlled test
 

@@ -535,6 +535,11 @@ void testLocalControls() {
         ++count;
         CHECK(!writable(id) && p.first==-1 && p.second==-1);
         auto& state=s.get(Part::a,id);
+        if (p.id=="local_master") {
+            CHECK(!state.value() && !state.reference);
+            CHECK(s.edit(Part::a,id,42,1));
+            s.baseline(Part::a);
+        }
         CHECK(state.local && state.reference==state.local && !state.live && !state.stored);
         const auto b=s.get(Part::b,id).local;
         for (int v=p.low;v<=p.high;++v) {
@@ -1028,6 +1033,64 @@ Bytes multiFixture() {
     a.pop_back();
     a.insert(a.end(),b.begin()+14,b.end());
     return a;
+}
+
+void testUnisonLamps() {
+    Session s;
+    s.configure({},false,true,true,0);
+    auto sound=singleFixture(0,0,"Stack");
+    sound[48]=3; // Poly
+    sound[49]=4; // eight voices per key
+    s.receive(sound,1);
+    auto single=[&]{return s.voiceActivity(Part::single);};
+    s.receive(Bytes{0x90,60,80},2);
+    CHECK(single()==std::array{8,0});
+    const int counts[]{1,2,3,4,8};
+    for (Byte code=0;code<5;++code) {
+        s.receive(CC{0xb0,99,0},3);
+        s.receive(CC{0xb0,98,3},4);
+        s.receive(CC{0xb0,6,code},5);
+        CHECK(single()==std::array{counts[code],0});
+    }
+    s.receive(Bytes{0x90,64,100},6);
+    s.receive(Bytes{0x90,67,100},7);
+    CHECK(single()==std::array{8,8});
+    s.enable(true);
+    const auto unison=parameter("voice_unison");
+    CHECK(s.edit(Part::single,unison,3,8));
+    CHECK(single()==std::array{8,4});
+    for (int mode:{0,1,2,3,4}) {
+        for (auto cc:encode(parameter("voice_mode"),1,mode)) s.receive(cc,9);
+        CHECK(single()==std::array{mode<3?4:8,mode<3?0:4});
+    }
+    s.receive(Bytes{0x90,60,0},10);
+    CHECK(single()==std::array{8,0});
+    s.receive(CC{0xb0,123,0},11);
+    CHECK(single()==std::array{0,0});
+    s.configure({true,1,2,3},false,true,true,12);
+    auto both=multiFixture();
+    both[429]=0;
+    both[48]=3; both[560]=4;
+    both[49]=1; both[561]=3;
+    s.receive(both,13);
+    auto multi=[&]{return s.voiceActivity(Part::a);};
+    auto send=[](Note){return true;};
+    CHECK(s.playKey(Part::a,60,80,14,send));
+    CHECK(multi()==std::array{2,4});
+    s.receive(Bytes{0x90,60,80},15); // echo
+    CHECK(multi()==std::array{2,4});
+    s.receive(Bytes{0x91,63,80},16);
+    s.receive(Bytes{0x92,64,80},17);
+    s.receive(Bytes{0x92,67,80},18);
+    CHECK(multi()==std::array{4,8});
+    s.releaseKey(19,send);
+    s.receive(Bytes{0x80,60,0},20);
+    s.receive(Bytes{0x82,67,0},21);
+    CHECK(multi()==std::array{2,4});
+    for (auto cc:encode(unison,3,4)) s.receive(cc,22);
+    CHECK(multi()==std::array{2,8});
+    s.receive(Bytes{0xc0,4},23);
+    CHECK(multi()==std::array{0,0});
 }
 
 void testPerformanceRouting() {
@@ -1729,6 +1792,10 @@ void testCurrentReads() {
 void testPatchSelection() {
     const PatchSlot c17{3,17};
     CHECK(c17.code()=="C017");
+    CHECK(PatchSlot{1,0}.offset(-514,false)==PatchSlot{4,126});
+    CHECK(PatchSlot{4,127}.offset(514,false)==PatchSlot{1,1});
+    CHECK(PatchSlot{2,17}.offset(-6,true)==PatchSlot{4,17});
+    CHECK(PatchSlot{4,17}.offset(6,true)==PatchSlot{2,17});
     CHECK(PatchSlot{1,0}.step(-1)==PatchSlot{4,127});
     CHECK(PatchSlot{4,127}.step(1)==PatchSlot{1,0});
     for (int i=0;i<512;++i) {
@@ -1913,6 +1980,7 @@ int main(int argc, char** argv) {
         testInitialiseAndMatrix();
         testMulti();
         testMultiSelection();
+        testUnisonLamps();
         testPerformanceRouting();
         testPatchSelection();
         testSnapshots();

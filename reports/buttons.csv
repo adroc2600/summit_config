@@ -19,8 +19,8 @@ Menu,Voice,App display,,Opens the corresponding app pages. The Summit screen has
 Menu,FX,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
 Menu,FX Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
 Menu,Settings,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Value -,Contextual,,Adjusts an editable row or selected control. Edits selected matrix fields or changes the selected patch number or bank.
-Menu,Value +,Contextual,,Adjusts an editable row or selected control. Edits selected matrix fields or changes the selected patch number or bank.
+Menu,Value -,Contextual,,Adjusts the displayed parameter or selected matrix field. On the patch screen it changes the selected patch number or bank.
+Menu,Value +,Contextual,,Adjusts the displayed parameter or selected matrix field. On the patch screen it changes the selected patch number or bank.
 Menu,Save,File export,,Export the last received current patch unchanged. Store to memory on the Summit.
 Multipart Control,A,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.
 Multipart Control,B,App routing,,Selects the part for editing and performance. Hardware part selection stays independent.

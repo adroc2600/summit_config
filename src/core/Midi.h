@@ -39,6 +39,7 @@ struct PatchSlot {
     bool valid() const { return bank >= 1 && bank <= 4 && number >= 0 && number <= 127; }
     bool operator==(const PatchSlot&) const = default;
     PatchSlot step(int direction) const;
+    PatchSlot offset(int steps,bool bankOnly) const;
     std::string code() const;
 };
 

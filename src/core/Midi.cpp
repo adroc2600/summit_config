@@ -6,8 +6,14 @@ namespace summit {
 using std::to_string;
 
 PatchSlot PatchSlot::step(int direction) const {
-    const int index = ((bank - 1) * 128 + number + (direction < 0 ? -1 : 1) + 512) % 512;
-    return {1 + index / 128, index % 128};
+    return offset(direction<0 ? -1 : 1,false);
+}
+
+PatchSlot PatchSlot::offset(int steps,bool bankOnly) const {
+    if (!valid()) return *this;
+    if (bankOnly) return {1+(bank-1+steps%4+4)%4,number};
+    const int index=((bank-1)*128+number+steps%512+512)%512;
+    return {1+index/128,index%128};
 }
 
 std::string PatchSlot::code() const {

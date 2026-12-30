@@ -1,5 +1,5 @@
 #pragma once
-#include "Controls.h"
+#include "Oled.h"
 
 namespace summit {
 // Always read from the selected part. Initial settings are documentation only.
@@ -56,6 +56,9 @@ class MenuBrowser final : public Component, private ListBoxModel {
     }
     int getNumRows() override {return int(rows.size());}
     void selectedRowsChanged(int) override {updateDetail();}
+    void listBoxItemClicked(int i,const MouseEvent&) override {
+        if (i>=0 && i<getNumRows() && onSelect) onSelect(*rows[size_t(i)]);
+    }
 
     std::pair<String,String> reading(const MenuField& f) const {
         const bool single=f.menu=="Single";
@@ -82,11 +85,9 @@ class MenuBrowser final : public Component, private ListBoxModel {
         const auto* state=session.menuState(part,f);
         String source=state && state->pending ? "Pending" : session.simulated ? "Sim" : state && state->live ? "MIDI" :
                       state && state->local ? "Local" : session.hasCurrent() ? "Summit" : "Backup";
-        auto text=String(*value-f.bias);
-        if ((f.menu=="Mod" || f.menu=="FX Mod") && f.field!="Depth") {
-            const auto name=matrixLabel(f,*value);
-            text=name.empty() ? "Code "+text : str(name)+" ("+text+")";
-        }
+        auto text=hardware::oledValue(session,part,f);
+        if ((f.menu=="Mod" || f.menu=="FX Mod") && f.field!="Depth" && !matrixLabel(f,*value).empty())
+            text+=" ("+String(*value)+")";
         return {text,source};
     }
 
@@ -116,11 +117,15 @@ class MenuBrowser final : public Component, private ListBoxModel {
     }
 public:
     std::function<void(const MenuField&,int)> onStep;
+    std::function<void(const MenuField&)> onSelect;
     MenuBrowser(const Session& s,const Part& p) : session(s),part(p) {
         for (int i=0;i<titles.size();++i) {
             auto& button=sections[size_t(i)];
             button.setButtonText(titles[i]);
-            button.onClick=[this,i]{open(titles[i]);};
+            button.onClick=[this,i]{
+                open(titles[i]);
+                if (auto* f=selectedField(); f && onSelect) onSelect(*f);
+            };
             addAndMakeVisible(button);
         }
         for (auto* button:{&decrement,&increment}) {
@@ -150,17 +155,19 @@ public:
         search.setText({},false);
         rebuild();
     }
-    bool follow(int id) {
-        if (id<0 || search.getText().trim().isNotEmpty()) return false;
-        for (const auto& field:menuFields) if (field.parameter==id) {
-            const auto menu=str(field.menu);
-            if (section!=menu) open(menu);
-            for (int i=0;i<int(rows.size());++i) if (rows[i]==&field) {
-                fields.selectRow(i);
-                fields.scrollToEnsureRowIsOnscreen(i);
-                return selectedField()==&field;
-            }
+    bool select(const MenuField& field) {
+        if (section!=str(field.menu)) open(str(field.menu));
+        for (int i=0;i<int(rows.size());++i) if (rows[i]==&field) {
+            fields.selectRow(i);
+            fields.scrollToEnsureRowIsOnscreen(i);
+            return selectedField()==&field;
         }
+        return false;
+    }
+    bool searching() const {return search.getText().trim().isNotEmpty();}
+    bool follow(int id) {
+        if (id<0 || searching()) return false;
+        for (const auto& field:menuFields) if (field.parameter==id) return select(field);
         return false;
     }
     void update(String name,String source) {

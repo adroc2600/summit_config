@@ -482,8 +482,7 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
                            (decoded.type==Event::pair && decoded.value>=0)) && decoded.index>=0) {
         const int id = decoded.index;
         const auto& parameter=registry[id];
-        const bool isPanel=!simulated && (parameter.control==Control::panel || parameter.control==Control::toggle ||
-            parameter.control==Control::menu || parameter.control==Control::matrix ||
+        const bool isPanel=!simulated && (parameter.editable() ||
             std::any_of(std::begin(menuFields),std::end(menuFields),[id](const MenuField& f){return f.parameter==id;}));
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
         else if (!target) {
@@ -845,7 +844,7 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
             const int value = p.low + seed % (p.high - p.low + 1);
             auto& s = states[int(part)][id];
             if (p.localOnly()) {
-                s.local = s.reference = value;
+                if (p.id!="local_master") s.local = s.reference = value;
                 continue;
             }
             s.stored = s.reference = s.live = value;

@@ -50,6 +50,7 @@ public:
 };
 
 inline String valueText(const Parameter& p, std::optional<int> raw) {
+    if (p.id=="local_master") return raw ? "M"+String(*raw) : String("HW");
     if (!raw) return str("—");
     if (p.control == Control::toggle) return *raw == 1 ? "On" : "Off";
     return String(p.display(*raw));

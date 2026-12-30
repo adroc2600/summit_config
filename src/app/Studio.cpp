@@ -227,7 +227,10 @@ public:
         };
         modMap.switchPart=[this]{target.setSelectedId(part==Part::a?2:1,sendNotificationSync);};
         instrument.onMenu=[this](String title) {
-            if (title.isNotEmpty()) menus.open(title);
+            if (title.isNotEmpty()) {
+                menus.open(title);
+                if (auto* field=instrument.selectedField()) menus.select(*field);
+            }
             noticeUntil=0;
             sync();
         };
@@ -266,13 +269,6 @@ public:
             sync();
         };
         instrument.onName=[this]{ if (patchTitle.isEnabled()) patchTitle.showEditor(); };
-        instrument.onValue=[this](const MouseEvent& e,bool drag) {
-            for (auto& c:controls) if (c->id==selected && c->isVisible()) {
-                if (drag) c->mouseDrag(e);
-                else c->mouseDown(e);
-                break;
-            }
-        };
         for (auto& item:hardware::panelItems) if (item.id>=0) largeOrder.push_back(item.id);
         previous.onClick=[this]{largePage=(largePage+pageCount-1)%pageCount; resized(); sync();};
         next.onClick=[this]{largePage=(largePage+1)%pageCount; resized(); sync();};
@@ -317,10 +313,14 @@ public:
                 else raw=current && *current<param.high ? *current+1 : param.low;
             }
             if (session.edit(part,id,raw,nowMs())) {
+                if (page==0) instrument.showAdjustment(id,nowMs());
                 if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
                     instrument.openMenu("Osc",2+2*(param.id[11]-'1'));
-                if (!simulated) message(str(param.label)+"   /   "+valueText(param,raw)+"   /   Unconfirmed MIDI edit");
-                else noticeUntil=0;
+                if (!simulated) {
+                    auto* field=instrument.selectedField();
+                    auto value=field && field->parameter==id ? hardware::oledValue(session,part,*field) : valueText(param,raw);
+                    message(str(param.label)+"   /   "+value+"   /   Unconfirmed MIDI edit");
+                } else noticeUntil=0;
             }
             sync();
         };
@@ -343,14 +343,16 @@ public:
             sync();
         };
         instrument.onStep=[this](int step) {
+            if (const int id=instrument.adjustmentId(); id>=0) {
+                const auto& p=registry[id];
+                if (auto value=session.displayValue(part,p.id))
+                    instrument.onEdit(id,jlimit(p.low,p.high,*value+step));
+                return;
+            }
             if (auto field=instrument.selectedField()) {
                 if (instrument.patchSelection()) {
                     auto slot=session.displayedSlot().value_or(destination());
-                    if (field->field=="Number") choosePatch(slot.step(step));
-                    else if (field->field=="Bank") {
-                        slot.bank=(slot.bank-1+step+4)%4+1;
-                        choosePatch(slot);
-                    }
+                    choosePatch(slot.offset(step,field->field=="Bank"));
                     return;
                 }
                 stepField(*field,step);
@@ -362,7 +364,11 @@ public:
             auto v=session.displayValue(part,p.id);
             instrument.onEdit(id,jlimit(p.low,p.high,v.value_or(p.low)+step));
         };
-        menus.onStep=[this](const MenuField& field,int step){stepField(field,step);};
+        menus.onSelect=[this](const MenuField& field){instrument.followField(field);};
+        menus.onStep=[this](const MenuField& field,int step){
+            instrument.followField(field);
+            stepField(field,step);
+        };
         modMap.onEdit=instrument.onEdit;
         instrument.onInitialise=[this] {
             const String init=session.routing.multi ? "Init Multi" : "Init Patch";
@@ -428,11 +434,17 @@ public:
             c->drawCompact = [this](Graphics& g,const Component& view,int index,const State& state,bool focus) {
                 instrument.drawEditor(g,view,index,session.knobTarget(part,index),state,focus);
             };
-            c->select = [this,id] { instrument.closeDisplay(); noticeUntil=0; selected = id; sync(); };
+            c->select = [this,id] {
+                if (registry[id].control==Control::toggle || registry[id].id=="local_master") instrument.closeDisplay();
+                noticeUntil=0;
+                selected=id;
+                sync();
+            };
             c->change = [this,id](int raw) {
                 const auto destination=session.knobTarget(part,id);
                 if (!session.canEdit(part,destination)) message("Output locked. Check the port, channel and firmware in Settings.");
-                else session.edit(part,destination,raw,nowMs());
+                else if (session.edit(part,destination,raw,nowMs()))
+                    instrument.showAdjustment(destination,nowMs());
                 sync();
             };
             c->restore = [this,id] { selected = id; restoreOne(); };
@@ -500,6 +512,9 @@ public:
             for (auto* c : groups[i]) c->setVisible(i == page);
         }
         if (page == 1) monitor.update();
+        if (page==4 && !menus.searching()) {
+            if (auto* field=instrument.selectedField()) menus.select(*field);
+        }
         resized();
         sync();
     }
@@ -856,7 +871,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.3\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.9.4\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -1119,8 +1134,8 @@ void Studio::sync() {
     baseline.setEnabled(online && valid);
     const auto& s = session.get(part,selectedTarget());
     restore.setEnabled(selectionVisible() && session.canEdit(part,selectedTarget()) && s.reference && (s.modified() || s.pending));
+    instrument.setDisplay(session,part,patchText(),nowMs());
     if (page == 0) {
-        if (!detailed()) instrument.setDisplay(session,part,selectedTarget(),patchText());
         for (auto& c : controls) {
             const auto id=session.knobTarget(part,c->id);
             auto state=session.get(part,id);
@@ -1220,6 +1235,9 @@ void Studio::timerCallback() {
     if (now - lastPaint >= 65) {
         lastPaint = now;
         if (page == 1) monitor.update();
+        if (page==4 && !menus.searching()) {
+            if (auto* field=instrument.selectedField()) menus.select(*field);
+        }
         sync();
     }
 }
@@ -1396,7 +1414,8 @@ void Studio::paint(Graphics& g) {
     if (panelOnly) {
         bottom=bottom.withLeft(patchTitle.getRight()+12).withRight(usbEdits.getX()-10);
         String selectedValue=selectionVisible() ? str(p.label)+"   "+valueText(p,state.value()) : zoom.getText();
-        if (state.pending && selectionVisible()) selectedValue+=str(" → ")+valueText(p,state.pending);
+        if (instrument.showingMenu()) selectedValue=instrument.displaySummary();
+        else if (state.pending && selectionVisible()) selectedValue+=str(" → ")+valueText(p,state.pending);
         label(g,bottom,noticeUntil>nowMs()?notice:readInfo.isNotEmpty()?readInfo:context+"    /    "+selectedValue,15,soft,true);
         return;
     }
@@ -1407,6 +1426,9 @@ void Studio::paint(Graphics& g) {
         label(g,bottom,session.canEdit(part,switchId) ?
             "Click a choice or use Value -/+ to change it. Esc returns to the patch display." :
             "Viewing only. Check USB edits, the selected ports and the MIDI channels in Settings.",14,soft);
+    }
+    else if (page==0 && !detailed() && instrument.showingMenu()) {
+        label(g,bottom,instrument.displaySummary(),14,mint,true);
     }
     else if (page==0 && !selectionVisible()) {
         label(g,bottom,"Double-click the panel background to return to the full Summit.",14,soft);
@@ -1447,6 +1469,12 @@ void Studio::paint(Graphics& g) {
                     return;
                 }
                 if (instrument.inspectingAnimate()) return;
+                if (instrument.adjusting()) {
+                    const auto& control=registry[instrument.adjustmentId()];
+                    label(g,info.removeFromTop(40),str(control.name)+"    /    "+control.address(),16,mint,true);
+                    label(g,info.withTrimmedRight(simulated?118:0),"Value −/+ or drag the encoder to adjust. Click the display to return.",14,soft);
+                    return;
+                }
                 if (instrument.saving()) {
                     label(g,info.removeFromTop(40),session.hasCurrent() ?
                         "Last received sound only. Use Read patch to include recent edits." :
@@ -1477,6 +1505,16 @@ void Studio::paint(Graphics& g) {
             auto number=[&](const String& title, const String& value, Colour color, int width) {
                 label(g,top.removeFromLeft(width),title+"   "+value,15,color,true);
             };
+            if (p.id=="local_master") {
+                number("Manual",state.local ? String(*state.local)+"%" : str("—"),purple,164);
+                const auto& level=session.get(part,findParameter("mixer_patch_level"));
+                auto v=session.displayValue(part,"mixer_patch_level");
+                number("Patch Level",v ? String(*v)+(level.pending?" pending":"") : str("—"),
+                       level.pending ? orange : level.fromPatch() ? blue : textColour,210);
+                label(g,info.withTrimmedRight(simulated?118:0),
+                    "HW means Master Volume is unavailable via MIDI. M marks a manual estimate. Edit Patch Level on Voice page 3.",14,soft);
+                return;
+            }
             number(state.fromPatch()?"Patch":p.localOnly()?"Local":"Live",valueText(p,state.value()),state.fromPatch()?blue:p.localOnly()?purple:textColour,108);
             number("Ref",valueText(p,state.reference),purple,92);
             auto delta=state.value() && state.reference ? String(*state.value()-*state.reference) : str("—");
@@ -1487,7 +1525,6 @@ void Studio::paint(Graphics& g) {
             if (state.pending) number("Edit",valueText(p,state.pending),orange,90);
             label(g,info.withTrimmedRight(simulated?234:0).withTrimmedBottom(6),
                 simulated ? "Cyan = MIDI   /   Purple = local only   /   Orange = pending   /   Menus shows all 314 fields." :
-                p.id=="local_master" ? "Master Volume is hardware only. The patch has no Master Volume value. Dragging here sets a local marker." :
                 p.firmware=="2.1" && !session.firmware21 ? "Confirm Summit firmware 2.1 or later in Settings to enable this control." :
                 session.hasCurrent() ? "Blue = current Summit patch   /   Cyan = MIDI   /   Purple = local only   /   Orange = pending" :
                 session.activeMulti() ? "Blue = Multi backup   /   Select A or B to see the values for that part." :
@@ -1565,7 +1602,9 @@ bool Studio::smoke(const File& directory) {
         c->select();
         const auto& p=registry[session.knobTarget(part,c->id)];
         const auto& state=session.get(part,session.knobTarget(part,c->id));
-        if (!state.value()) return false;
+        if (p.id=="local_master") {
+            if (state.value() || valueText(p,state.value())!="HW" || valueText(p,42)!="M42") return false;
+        } else if (!state.value()) return false;
         const int value=state.value()==p.low ? p.high : p.low;
         c->change(value);
         if (p.localOnly() ? state.local!=value || state.pending.has_value() : state.pending!=value) return false;
@@ -1638,7 +1677,32 @@ bool Studio::smoke(const File& directory) {
         }
         return false;
     };
+    auto turnValue=[&](int dy) {
+        for (const auto& item:hardware::panelItems) if (item.shape==hardware::Shape::encoder) {
+            auto point=instrument.itemBounds(item).getCentre();
+            if (getComponentAt(point)!=&instrument) return false;
+            auto local=instrument.getLocalPoint(this,point).toFloat();
+            MouseEvent down{Desktop::getInstance().getMainMouseSource(),local,
+                ModifierKeys::leftButtonModifier,1,0,0,0,0,&instrument,&instrument,{},local,{},1,false};
+            instrument.mouseDown(down);
+            auto up=down.withNewPosition(local.translated(0,float(dy)));
+            const auto slot=session.displayedSlot();
+            instrument.mouseDrag(up);
+            sync();
+            if (instrument.patchSelection() && (session.displayedSlot()!=slot ||
+                !instrument.lines()[1].contains(instrument.valueReadout()))) return false;
+            instrument.mouseUp(up);
+            sync();
+            return true;
+        }
+        return false;
+    };
     sync();
+    if (instrument.valueReadout()!="017" || !turnValue(-14) || session.displayedSlot()!=PatchSlot{3,19} ||
+        instrument.valueReadout()!="019" || !turnValue(14) || session.displayedSlot()!=PatchSlot{3,17}) {
+        Logger::writeToLog("Value drag failed on patch display / "+instrument.valueReadout());
+        return false;
+    }
     if (!instrument.lines()[0].endsWith("1/1") || !instrument.lines()[1].startsWith("Patch ") ||
         !instrument.lines()[1].contains("017") || !instrument.lines()[2].startsWith("Bank ") ||
         !instrument.lines()[3].contains("Category   All")) return false;
@@ -1648,9 +1712,19 @@ bool Studio::smoke(const File& directory) {
         !hit("Menu","Row 2") || !instrument.lines()[1].contains("Patch") ||
         !hit("Menu","Value +") || session.displayedSlot()!=PatchSlot{3,18} ||
         !hit("Menu","Value -") || session.displayedSlot()!=PatchSlot{3,17} ||
-        !hit("Menu","Row 3") || !hit("Menu","Value -") || session.displayedSlot()!=PatchSlot{2,17} ||
+        !hit("Menu","Row 3") || instrument.valueReadout()!="C" ||
+        !hit("Menu","Value -") || session.displayedSlot()!=PatchSlot{2,17} || instrument.valueReadout()!="B" ||
         !hit("Menu","Value +") || session.displayedSlot()!=PatchSlot{3,17} ||
         !hit("Menu","Row 4") || !instrument.lines()[3].endsWith(">")) return false;
+    instrument.closeDisplay();
+    session.simulateMove(part,findParameter("voice_unison"),4,nowMs());
+    if (!hit("Menu","Voice") || instrument.valueReadout()!="8" || !instrument.lines()[1].contains("Unison") ||
+        !turnValue(4) || instrument.valueReadout()!="4" || !hit("Menu","Row 3") ||
+        !instrument.lines()[2].contains("UniDetune") || !hit("Menu","Page Next") ||
+        !instrument.lines()[1].contains("Spread")) {
+        Logger::writeToLog("Value drag failed on Voice page / "+instrument.valueReadout());
+        return false;
+    }
     instrument.closeDisplay();
     for (const auto& item:hardware::panelItems) if (item.shape==hardware::Shape::wheel) {
         auto bounds=instrument.itemBounds(item);
@@ -1671,10 +1745,15 @@ bool Studio::smoke(const File& directory) {
         !hit("Animate","Hold") || session.indicators(part).animate[1]!=0) return false;
     if (!hit("Menu","Mod") || !hit("Menu","Page Next") || !instrument.lines()[0].contains("Slot 2")) return false;
     if (!hit("Menu","Page Previous") || !instrument.lines()[0].contains("Slot 1")) return false;
-    if (instrument.selectedField()!=matrixFields()[0][sourceA] || !hit("Menu","Row 2") ||
-        instrument.selectedField()!=matrixFields()[0][sourceB] || !hit("Menu","Row 3") ||
-        instrument.selectedField()!=matrixFields()[0][destinationColumn] || !hit("Menu","Row 4") ||
-        instrument.selectedField()!=matrixFields()[0][depthColumn]) return false;
+    if (instrument.selectedField()!=matrixFields()[0][sourceA] || instrument.valueReadout()!="LFO1+/-" ||
+        !hit("Menu","Row 2") || instrument.selectedField()!=matrixFields()[0][sourceB] ||
+        instrument.valueReadout()!="ModWheel" || !hit("Menu","Row 3") ||
+        instrument.selectedField()!=matrixFields()[0][destinationColumn] || instrument.valueReadout()!="FiltFreq" ||
+        !hit("Menu","Row 4") || instrument.selectedField()!=matrixFields()[0][depthColumn] ||
+        instrument.valueReadout()!="+32") {
+        Logger::writeToLog("Matrix Value display / "+instrument.valueReadout());
+        return false;
+    }
     show(0);
     if (!shapes.isVisible() || !instrument.isVisible()) return false;
     const auto cutoffId=findParameter("filter_frequency");
@@ -1749,14 +1828,23 @@ bool Studio::smoke(const File& directory) {
         if (targets!=66) return false;
         if (width==1560) {
             setSize(1560,952);
+            session.simulateMove(part,findParameter("voice_unison"),3,nowMs());
             instrument.onKey(60,103);
-            if (instrument.activeLights()!=std::array{1,0}) return false;
+            if (instrument.activeLights()!=std::array{4,0}) return false;
             shapes.advance(.18);
             {
                 FileOutputStream out(directory.getChildFile("front-panel.png"));
                 if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() ||
                     !PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),out)) return false;
             }
+            if (!hit("Menu","Voice") || instrument.valueReadout()!="4" ||
+                instrument.activeLights()!=std::array{4,0}) return false;
+            {
+                FileOutputStream out(directory.getChildFile("unison.png"));
+                if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() ||
+                    !PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),out)) return false;
+            }
+            instrument.closeDisplay();
             instrument.onKey(-1,0);
             if (instrument.activeLights()!=std::array{0,0}) return false;
             setSize(1560,794);
@@ -1905,7 +1993,7 @@ bool Studio::smoke(const File& directory) {
             if (sent!=encode(id,1,requested) || session.get(part,id).pending ||
                 session.displayValue(part,key)!=received.back()[2]) return false;
             if (id==findParameter("oscillator_1_wave") && requested==1) {
-                if (instrument.lines()[2]!="Sine" || switchId!=id || !switchButtons[0].getToggleState() ||
+                if (instrument.lines()[2]!="Sine" || instrument.valueReadout()!="Sine" || switchId!=id || !switchButtons[0].getToggleState() ||
                     !switchButtons[2].isVisible() || switchButtons[2].getButtonText()!="Saw") return false;
                 switchButtons[2].onClick();
                 if (session.indicators(part).wave[0]!=2 || !switchButtons[2].getToggleState()) return false;
@@ -1926,13 +2014,37 @@ bool Studio::smoke(const File& directory) {
         session.enable(true);
         for (auto cc:encode(id,1,p.low)) session.receive(cc,1);
         sync();
-        if (!menus.follow(id) || instrument.selectedField()!=&field || !hit("Menu","Value +") ||
-            session.menuValue(part,field)!=p.low+1 || !hit("Menu","Value -") ||
+        if (!menus.follow(id) || instrument.selectedField()!=&field ||
+            instrument.valueReadout()!=hardware::oledValue(session,part,field) || !hit("Menu","Value +") ||
+            session.menuValue(part,field)!=p.low+1 || instrument.valueReadout()!=hardware::oledValue(session,part,field) ||
+            !hit("Menu","Value -") ||
             session.menuValue(part,field)!=p.low) {
             Logger::writeToLog("Menu value failed / "+str(p.id));
             return false;
         }
     }
+    // A knob temporarily takes over the readout. Value edits the visible
+    // parameter and the previous page and its selection survive the timeout.
+    session.configure({},false,true,true,0);
+    session.enable(true);
+    auto receiveValue=[&](const char* id,int value) {
+        for (auto cc:encode(findParameter(id),1,value)) session.receive(cc,nowMs());
+        sync();
+    };
+    receiveValue("voice_unison",4);
+    if (instrument.valueReadout()!="8" || !instrument.lines()[1].contains("Unison") ||
+        !instrument.displaySummary().contains("Unison    8")) return false;
+    receiveValue("filter_resonance",61);
+    if (!instrument.adjusting() || instrument.valueReadout()!="61" || !turnValue(-4) ||
+        instrument.valueReadout()!="62" || session.displayValue(part,"voice_unison")!=4 ||
+        !hit("Menu","Value -") || instrument.valueReadout()!="61") {
+        Logger::writeToLog("Knob readout / "+instrument.valueReadout());
+        return false;
+    }
+    instrument.setDisplay(session,part,patchText(),nowMs()+2000);
+    if (instrument.adjusting() || instrument.valueReadout()!="8" || !instrument.lines()[1].contains("Unison")) return false;
+    receiveValue("oscillator_2_wave",4);
+    if (!instrument.lines()[0].endsWith("5/8") || !instrument.lines()[1].contains("WaveMore")) return false;
     // Both octave buttons and the enlarged choices share one signed parameter.
     session.configure({},false,true,true,0);
     session.enable(true);

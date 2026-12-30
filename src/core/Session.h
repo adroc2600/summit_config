@@ -75,7 +75,9 @@ public:
     bool playKey(Part, int number, int velocity, TimeMs, const SendNote&);
     void releaseKey(TimeMs, const SendNote&);
     Keys keys(std::optional<Part> part={}) const;
-    // Counts of held notes for the two LED rows, not hardware voice IDs.
+    // Estimate active voices from held pitches and the selected sound. The
+    // Summit does not report individual voice allocation or release tails.
+    static constexpr std::array<int,5> unisonVoices{1,2,3,4,8};
     std::array<int,2> voiceActivity(Part selected) const;
     int multiMode() const;
     bool fullScalePads=true;

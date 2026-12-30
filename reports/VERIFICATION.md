@@ -1,6 +1,6 @@
-# Development verification · 0.9.3
+# Development verification · 0.9.4
 
-Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
+Run on 2026-12-30 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
 | Test | Result | Scope |
 |---|---|---|
@@ -14,6 +14,12 @@ Run on 2026-12-29 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception, exact Single C017 bytes, the Global mode NRPN, Multi B008 bank and program bytes, one Global Multi note, Animate on A and B, return to Single via A, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
+
+### Unison, display and Value
+
+The core tested five Unison settings from MIDI, Single and Multi patch fixtures, all five voice modes, pending edits, note release, duplicate pitches and separate Multi voice limits. It also tested patch and bank wraparound in both directions. The desktop simulator held one key at Unison 4 and checked four active lamps and the Value readout before releasing it.
+
+The desktop test dragged Value on the patch and Voice pages. It checked the bank letter, matrix source names, destination, signed depth and mapped menu fields. Injected input selected Unison 8 and then Resonance 61. Dragging Value adjusted Resonance and the timeout returned to Unison. Oscillator 2 More selected page 5. The test also checked the HW and manual Master Volume labels. These tests exercise the app display. Hardware menu navigation, volume and voice allocation have no physical test result.
 
 ### Two-way switches
 
@@ -29,7 +35,7 @@ Literal fixtures cover the 47 panel and 90 menu mappings. The core exercises all
 
 ### Keyboard, indicator and modulation checks
 
-The 0.9.3 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Interactive mode dialog choices and physical synth responses need manual verification.
+The 0.9.4 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Interactive mode dialog choices and physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 

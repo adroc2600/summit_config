@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4 · Unison and the Value encoder
+
+- Active Voices estimates each part’s voice use from Unison and Voice Mode. A held key at Unison 4 lights four lamps.
+- Value follows the selected row, switch, patch or bank. Dragging on the patch screen previews the destination and requests one selection on release.
+- Show the matching menu row for incoming parameters. A knob or slider can temporarily show its current and saved values before returning to the previous page.
+- Mark Master Volume as hardware only. Show any manual marker separately from the sound’s Patch Level. Menu navigation on the instrument remains independent.
+
 ## 0.9.3 · Matrix editing and patch synchronisation
 
 - Edit both sources, destination and signed depth in all 16 main slots and four FX slots. Incoming messages update the panel, Menus, Mod Map and Animate indicators.

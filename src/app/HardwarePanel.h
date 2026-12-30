@@ -33,7 +33,11 @@ class Panel final : public Component, public SettableTooltipClient {
 public:
     Panel();
     void setView(int);
-    void setDisplay(const Session&, Part, int selected, const String& title);
+    void setDisplay(const Session&, Part, const String& title,TimeMs now);
+    const String& valueReadout() const {return encoderValue;}
+    String displaySummary() const;
+    void showAdjustment(int id,TimeMs now);
+    void followField(const MenuField&);
     void resized() override;
     void paint(Graphics&) override;
     void mouseMove(const MouseEvent&) override;
@@ -47,7 +51,9 @@ public:
     void releaseKey();
     void closeDisplay();
     void openMenu(String,int page=0);
-    bool showingMenu() const {return oled.active() || inspected;}
+    bool showingMenu() const {return oled.active() || inspected || adjustment>=0;}
+    bool adjusting() const {return adjustment>=0;}
+    int adjustmentId() const {return adjustment;}
     bool inspectingAnimate() const {return inspected && inspected->section=="Animate";}
     std::array<int,2> activeLights() const {return voices;}
     bool saving() const { return oled.name()=="Save"; }
@@ -65,7 +71,6 @@ public:
     void releaseControls();
     void cancelHold();
     void setCompare(bool active) { comparing=active; repaint(); }
-    std::function<void(const MouseEvent&,bool)> onValue;
     std::function<void()> onName, onInitialise;
     std::function<void(String)> onMenu;
     std::function<void()> onLfo;
@@ -106,7 +111,10 @@ private:
     String setting(const PanelItem&) const;
     std::array<State,4> modulation{};
     bool secondEnvelope=false, fourthLfo=false;
-    bool simulated = false, draggingValue = false;
+    bool simulated=false, draggingPatch=false;
+    int adjustment=-1;
+    TimeMs adjustmentUntil=0;
+    std::optional<PatchSlot> currentSlot;
     String encoderValue;
     Colour encoderColour;
     const PanelItem* itemAt(Point<int>,int* value=nullptr) const;

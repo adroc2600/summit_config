@@ -69,11 +69,11 @@ void button(Graphics& g, const PanelItem& c, bool on=false, Colour light=amber) 
     if (pad || small) print(g,x,y,str(c.caption),8.6f,21,Justification::centred,black);
     else print(g,x,y+11,str(c.caption),8.55f,36);
 }
-void readout(Graphics& g, float x, float y, const String& value, Colour colour, float scale) {
+void readout(Graphics& g, float x, float y, const String& value, Colour colour, float scale,float width=36) {
     const float size=jlimit(13.f,18.f,10.5f/scale);
     g.setColour(Colour(0xff101417));
-    g.fillRoundedRectangle(box(x,y,36,14),3);
-    print(g,x,y,value,size,35,Justification::centred,colour);
+    g.fillRoundedRectangle(box(x,y,width,14),3);
+    print(g,x,y,value,size,width-1,Justification::centred,colour);
 }
 void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focus=false, float scale=1.f) {
     const bool large=c.name=="Frequency" || c.shape==Shape::volume;
@@ -127,8 +127,8 @@ void knob(Graphics& g, const PanelItem& c, const State* state=nullptr, bool focu
         if (current) {
             auto a=angle(*current);
             line(a,1.4f,metal,1.85f,black);
-            line(a,metal,radius,2.4f,ink);
-        } else if (c.shape==Shape::volume) print(g,x,y,"HW",9,18,Justification::centred,black);
+            line(a,metal,radius,2.4f,c.shape==Shape::volume ? purple : ink);
+        }
         if (state->modified()) {
             Path arc;
             arc.addCentredArc(x,y,tick-2,tick-2,0,angle(*state->reference),angle(*current),true);
@@ -532,8 +532,42 @@ String Panel::setting(const PanelItem& c) const {
     if (section=="Chorus" && id=="Type") return choice(lights.chorus,{"2 Tap","4 Tap","Ensemble"});
     return {};
 }
-void Panel::closeDisplay() { oled.close(); inspected=nullptr; repaint(); }
+String Panel::displaySummary() const {
+    if (adjusting()) return str(registry[adjustment].name)+"    "+encoderValue;
+    if (auto* field=oled.selectedField()) {
+        auto text=oled.name()+"    /    "+str(field->field)+"    "+encoderValue;
+        if (field->parameter>=0) text+="    /    "+str(registry[field->parameter].address());
+        return text;
+    }
+    if (inspected) return str(inspected->section)+"    /    "+str(inspected->name)+"    "+setting(*inspected);
+    return display[0];
+}
+
+void Panel::closeDisplay() { adjustment=-1; oled.close(); inspected=nullptr; repaint(); }
+
+void Panel::followField(const MenuField& field) {
+    if ((field.menu=="Single" && part!=Part::single) || (field.menu=="Multi" && part==Part::single)) return;
+    adjustment=-1;
+    inspected=nullptr;
+    oled.select(field);
+    repaint();
+}
+
+static bool isContinuous(const Parameter& p) {
+    return p.control==Control::knob || p.control==Control::alternate || p.control==Control::fader ||
+        (p.id.starts_with("mod_envelope_") && p.control==Control::panel && !p.id.ends_with("_loop")
+         && p.id!="mod_envelope_select");
+}
+
+void Panel::showAdjustment(int id,TimeMs now) {
+    if (!isContinuous(registry[id]) || registry[id].id=="local_master") return;
+    if (auto* field=oled.selectedField(); field && field->parameter==id) return;
+    inspected=nullptr;
+    adjustment=id;
+    adjustmentUntil=now+1500;
+}
 void Panel::openMenu(String menu,int index) {
+    adjustment=-1;
     inspected=nullptr;
     oled.open(menu,index);
     repaint();
@@ -664,7 +698,7 @@ void Panel::dragController(const MouseEvent& e) {
 
 void Panel::releaseControls() {
     releaseKey();
-    draggingValue=false;
+    draggingPatch=false;
     dragField=-1;
     auto* item=dragging;
     dragging=nullptr;
@@ -682,9 +716,19 @@ void Panel::cancelHold() {
 }
 void Panel::focusLost(FocusChangeType) { releaseControls(); }
 void Panel::visibilityChanged() { if (!isShowing()) releaseControls(); }
-void Panel::mouseUp(const MouseEvent&) { releaseControls(); }
-void Panel::setDisplay(const Session& session, Part target, int selected, const String& title) {
+void Panel::mouseUp(const MouseEvent&) {
+    const int move=draggingPatch && oled.patchSelection() ? dragStep : 0;
+    releaseControls();
+    if (move) onStep(move); // One selection on release, never a burst of programs.
+}
+void Panel::setDisplay(const Session& session, Part target, const String& title,TimeMs now) {
     const bool changed=context!=session.contextId || target!=part;
+    if (now>=adjustmentUntil && dragField!=adjustment) adjustment=-1;
+    if (changed) {
+        adjustment=-1;
+        draggingPatch=false;
+        dragField=-1;
+    }
     if (context!=session.contextId) {
         latch=false;
         latched={};
@@ -706,10 +750,18 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
     if (auto input=session.lastPanelInput(); input && inputRevision!=input->revision) {
         inputRevision=input->revision;
         if (target==input->part && !session.get(target,input->id).pending) {
-            if (registry[input->id].id=="mod_matrix_selection" && slot>=0) openMenu("Mod",slot);
+            draggingPatch=false;
+            adjustment=-1;
+            const auto& param=registry[input->id];
+            const auto raw=session.displayValue(target,param.id);
+            if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
+                openMenu("Osc",2+2*(param.id[11]-'1'));
+            else if (param.id=="filter_shape" && raw==3) openMenu("Voice",4);
+            else if (param.id=="mod_matrix_selection" && slot>=0) openMenu("Mod",slot);
             else if (registry[input->id].id=="mod_envelope_select") openMenu("Env",secondEnvelope?4:2);
             else if (registry[input->id].id=="lfo_3_4_select") openMenu("LFO",fourthLfo?8:6);
             else if (oled.follow(input->id)) inspected=nullptr;
+            else if (isContinuous(param)) showAdjustment(input->id,now);
             else for (const auto& c:panelItems) {
                 if (c.shape!=Shape::button || parameterId(c)!=input->id) continue;
                 oled.close();
@@ -724,14 +776,26 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
     voices=activity;
     lights=indications;
     keys=noteState;
-    const auto& p=registry[selected];
-    const auto& s=session.get(target,selected);
-    auto value = valueText(p,s.pending ? s.pending : s.value());
-    auto colour = s.pending ? orange : p.localOnly() ? purple : cyan;
+    auto value=oled.selectedValue(session,target,title);
+    auto colour=cyan;
+    if (auto* field=oled.selectedField()) {
+        if (auto* state=session.menuState(target,*field))
+            colour=state->pending ? orange : state->fromPatch() ? blue : state->local ? purple : cyan;
+    }
+    currentSlot=session.displayedSlot();
     auto next=oled.active() ? oled.render(session,target,title) : Oled::home(session,title);
+    if (draggingPatch && currentSlot && dragStep && oled.patchSelection()) {
+        const bool bank=oled.selectedField()->field=="Bank";
+        const auto candidate=currentSlot->offset(dragStep,bank);
+        value=bank ? String::charToString("ABCD"[candidate.bank-1]) : String(candidate.number).paddedLeft('0',3);
+        next=Oled::home(session,"Release to load",1+int(session.routing.multi)+int(bank),candidate);
+        colour=orange;
+    }
     if (!oled.active() && inspected) {
         next={str(inspected->section).toUpperCase(),str(inspected->name),setting(*inspected),title};
         const int id=parameterId(*inspected);
+        value=inspectedSwitch()>=0 || inspected->shape==Shape::wheel ? setting(*inspected) : str("—");
+        if (id>=0 && session.get(target,id).pending) colour=orange;
         if (id>=0 && session.get(target,id).pending) next[3]=session.simulated ? "Simulator" : "Edit / unconfirmed";
         if (inspected->name.ends_with("Source")) {
             next[3]="Knob  "+setting(*inspected);
@@ -755,6 +819,15 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
             if (row==3) next[3]="Atk "+num(lights.attack[i])+"   Rel "+num(lights.release[i]);
         }
     }
+    if (adjustment>=0) {
+        const auto& param=registry[adjustment];
+        const auto& state=session.get(target,adjustment);
+        value=valueText(param,state.pending ? state.pending : state.value());
+        colour=state.pending ? orange : state.fromPatch() ? blue : param.localOnly() ? purple : cyan;
+        next={str(param.section).toUpperCase().substring(0,20),str(param.label).substring(0,20),
+              String(state.pending?"Edit       ":"Value      ")+value,
+              "Saved      "+valueText(param,state.stored)};
+    }
     static const int ids[2][4]{
         {findParameter("mod_envelope_1_attack"),findParameter("mod_envelope_1_decay"),
          findParameter("mod_envelope_1_sustain"),findParameter("mod_envelope_1_release")},
@@ -769,7 +842,7 @@ void Panel::setDisplay(const Session& session, Part target, int selected, const 
             mod[n].pending.reset();
         }
     }
-    if (!redraw && next==display && target==part && colour==encoderColour && session.simulated==simulated && mod==modulation) return;
+    if (!redraw && next==display && target==part && value==encoderValue && colour==encoderColour && session.simulated==simulated && mod==modulation) return;
     modulation=mod;
     encoderValue=value;
     encoderColour=colour;
@@ -790,7 +863,7 @@ void Panel::paint(Graphics& g) {
         switch(item.shape) {
             case Shape::encoder:
                 knob(g,item);
-                readout(g,item.x,item.y+18,encoderValue,encoderColour,transform.mat00);
+                readout(g,item.x,item.y+19,encoderValue,encoderColour,transform.mat00,56);
                 break;
             case Shape::volume:
             case Shape::knob: knob(g,item); break;
@@ -945,8 +1018,10 @@ String Panel::describe(const PanelItem& c) const {
     if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
         return title+"   /   Editor mode indicator. Set the instrument and Settings to the same mode.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";
-    if (c.shape==Shape::encoder) return "Drag to change the selected control.";
-    if (c.shape==Shape::led) return "Estimated from held MIDI notes. In Multi, the blue row shows A and the orange row shows B.";
+    if (c.shape==Shape::encoder) return "Value   /   "+encoderValue+
+        (adjusting() ? "   /   Drag to edit this value." : oled.patchSelection() || !showingMenu() ? "   /   Drag to browse. Release to select a patch or bank." :
+            "   /   Drag to edit the selected row. Hold Shift for finer steps.");
+    if (c.shape==Shape::led) return "Estimated from held notes, voice mode and Unison. In Multi, the blue row shows A and the orange row shows B.";
     return title+"   /   Hardware only in this build"+(c.context.empty()?String():"   /   "+str(c.context));
 }
 void Panel::mouseMove(const MouseEvent& e) {
@@ -965,7 +1040,7 @@ void Panel::stepPage(int delta) {
     if (oled.name()=="Mod") onEdit(findParameter("mod_matrix_selection"),oled.index());
 }
 void Panel::mouseDown(const MouseEvent& e) {
-    draggingValue=false;
+    draggingPatch=false;
     dragField=-1;
     if (const int key=keyAt(e.getPosition()); key>=0) {
         if (e.mods.isShiftDown() && lights.keyboardLayout==1) { onSplit(key); return; }
@@ -976,11 +1051,23 @@ void Panel::mouseDown(const MouseEvent& e) {
     }
     int raw=-1;
     if (auto* c=itemAt(e.getPosition(),&raw)) {
+        if (adjusting()) {
+            if (c->shape==Shape::encoder) {
+                dragField=adjustment;
+                dragStep=0;
+                return;
+            }
+            if (c->name=="Value +" || c->name=="Value -") {
+                onStep(c->name=="Value +" ? 1 : -1);
+                return;
+            }
+            adjustment=-1;
+            if (c->shape==Shape::display) { onMenu(oled.name()); return; }
+        }
         if (c->shape==Shape::wheel || c->shape==Shape::slider) {
             grabKeyboardFocus();
-            closeDisplay();
             dragging=c;
-            if (c->shape==Shape::wheel) inspected=c;
+            if (c->shape==Shape::wheel) { closeDisplay(); inspected=c; }
             else alternateId=parameterId(*c);
             onMenu({});
             dragController(e);
@@ -1073,16 +1160,16 @@ void Panel::mouseDown(const MouseEvent& e) {
             }
 
         }
-        else if (c->shape==Shape::encoder && (oled.selectedField() || inspectedSwitch()>=0)) {
-            dragField=oled.selectedField()?oled.selectedField()->parameter:inspectedSwitch();
-            dragStep=0;
-            if (dragField<0) onInfo(oled.patchSelection() ? "Use Value -/+ to change the patch or bank." :
-                "This row has no verified MIDI control.");
-        }
-        else if (c->shape==Shape::encoder && showingMenu()) onInfo("Use Page to browse. Click the display to return to the selected control.");
         else if (c->shape==Shape::encoder) {
-            draggingValue=true;
-            onValue(e,false);
+            if (!showingMenu()) openMenu(part==Part::single ? "Single" : "Multi");
+            dragStep=0;
+            if (oled.patchSelection()) {
+                if (!currentSlot) onInfo("Select a known bank and patch before scrolling with Value.");
+                else draggingPatch=true;
+            } else {
+                dragField=oled.selectedField()?oled.selectedField()->parameter:inspectedSwitch();
+                if (dragField<0) onInfo("This row has no verified MIDI control.");
+            }
         } else if (c->shape==Shape::display) {
             if (showingMenu()) {closeDisplay(); onMenu({});}
             else onName();
@@ -1098,11 +1185,13 @@ void Panel::mouseDrag(const MouseEvent& e) {
     if (keyGesture) dragKey(e);
     else if (dragging) dragController(e);
     else if (dragField>=0) {
-        if (dragField!=(oled.selectedField()?oled.selectedField()->parameter:inspectedSwitch())) return;
+        if (dragField!=(adjusting()?adjustment:oled.selectedField()?oled.selectedField()->parameter:inspectedSwitch())) return;
         const int delta=-e.getDistanceFromDragStartY()/(e.mods.isShiftDown()?12:4);
         if (delta!=dragStep) onStep(delta-dragStep);
         dragStep=delta;
-    } else if (draggingValue) onValue(e,true);
+    } else if (draggingPatch) {
+        dragStep=-e.getDistanceFromDragStartY()/(e.mods.isShiftDown()?18:7);
+    }
 }
 void Panel::mouseDoubleClick(const MouseEvent& e) {
     if (auto* c=itemAt(e.getPosition()); c && c->shape==Shape::wheel) {

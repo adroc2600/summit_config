@@ -1,4 +1,4 @@
-Summit Studio 0.9.3 | Windows 11 x64 development preview
+Summit Studio 0.9.4 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -23,7 +23,8 @@ Sent is an unconfirmed request. Check the display on the instrument.
 In USB MIDI select both Summit ports. Match Single or Multi and the channels.
 Auto-read requests the current sound on connection and patch changes. It
 works with parameter output off. Enable it manually for other port names.
-Master Volume is hardware only. If needed, click Retry read, send PCurrent
+Master Volume shows HW. M indicates a manual estimate only.
+If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound. Match three distinct channels.
 If the app shows Multi and the Summit is still in Single, use Settings >
@@ -42,8 +43,13 @@ route the app keys only. Save can export the last received .syx file.
 Click or drag on the keys for a simulator tone. In USB mode the keys play
 the selected MIDI output even with parameter output off. Monitor the
 Summit for patch audio. Multi notes use Global unless you select an app
-layout override. Active Voices estimates held notes. Settings includes
-an optional Computer note tone.
+layout override. Active Voices estimates held voices using Unison and
+Voice Mode for each part. Settings includes an optional Computer note tone.
+
+Value shows the active row or temporary control. Dragging Value on the
+patch page previews a selection until release. Save edits before switching.
+Incoming MIDI changes can select a row. Open the same menu on each device
+to compare screens. The physical display has separate navigation.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Front Panel graphs estimate filter, envelope and LFO movement from the
