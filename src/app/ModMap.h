@@ -239,8 +239,10 @@ public:
                 if (registry[input->id].control==Control::matrix) {
                     for (int i=0;i<20;++i) for (auto* field:matrixFields()[i])
                         if (field->parameter==input->id && selectedSlot!=i) select(i);
-                } else if (registry[input->id].id=="mod_matrix_selection")
-                    select(session.displayValue(part,"mod_matrix_selection").value_or(0));
+                } else if (registry[input->id].matrixSelector()) {
+                    const auto id=registry[input->id].id;
+                    select((id=="fx_mod_matrix_selection" ? 16 : 0)+session.displayValue(part,id).value_or(0));
+                }
             }
         }
         refreshEditor();

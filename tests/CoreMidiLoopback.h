@@ -69,6 +69,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb2,99,62},{0xb2,98,0},{0xb2,6,0},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,2},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,6},
+                {0xb0,99,0},{0xb0,98,125},{0xb0,6,15},
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,9},
+                {0xb0,99,25},{0xb0,98,8},{0xb0,6,3},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,0}
             };
             const int i=panelStage.load();
@@ -177,7 +180,7 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         }
         if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
                              (backToSingle && !shared && !multi && panelStage==63 && patchBytes==61) ||
-                             (shared && !multi && panelStage==(initialising?75:66) && patchBytes==(initialising?106:91)) ||
+                             (shared && !multi && panelStage==(initialising?84:66) && patchBytes==(initialising?106:91)) ||
                              (multi && panelStage==60 && patchBytes==46 && session.sentSlot==PatchSlot{2,8}))) {
             // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
             Bytes response(multi ? 1039 : 527);
@@ -224,19 +227,31 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                     return;
                 }
                 if (!initialising) {
+                    auto send=[this](CC cc){return devices.send(cc);};
+                    if (panelStage==66) {
+                        if (!session.selectScreen(Part::single,"Osc",now,send) ||
+                            !session.selectMatrixPage(Part::single,findParameter("mod_matrix_selection"),15,now,send))
+                            return finish(false,"Main matrix page failed");
+                        return;
+                    }
+                    if (panelStage==75) {
+                        if (!session.selectMatrixPage(Part::single,findParameter("fx_mod_matrix_selection"),3,now,send))
+                            return finish(false,"FX matrix page failed");
+                        return;
+                    }
+                    if (panelStage!=81) return;
                     initialising=true;
-                    for (auto name:{"Osc","Mod","Single"})
-                        if (!session.selectScreen(Part::single,name,now,[this](CC cc){return devices.send(cc);}))
-                            return finish(false,"Menu selection failed");
+                    if (!session.selectScreen(Part::single,"Single",now,send))
+                        return finish(false,"Menu selection failed");
                     session.enablePatches(true);
                     if (!session.initialiseSingle(now,[this]{return devices.initialiseSingle();}))
                         return finish(false,"Could not submit Single Init");
                     sentFixture=false;
                     return;
                 }
-                finish(noteStage==4 && performanceStage==12 && panelStage==75 && patchBytes==106 && initFrames==1 &&
+                finish(noteStage==4 && performanceStage==12 && panelStage==84 && patchBytes==106 && initFrames==1 &&
                        session.initCheck()==InitCheck::matched,
-                       "CoreMIDI loopback checked Single C017, Multi B008, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies, channel detection, separate-channel Single return, shared-channel guard, menus and temporary Single Init readback");
+                       "CoreMIDI loopback checked Single C017, Multi B008, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies, channel detection, separate-channel Single return, shared-channel guard, Mod and FX Mod pages, menus and temporary Single Init readback");
                 return;
             }
             if (!panelQueued) {

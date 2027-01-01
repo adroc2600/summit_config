@@ -1,4 +1,4 @@
-Summit Studio 0.9.6 | Windows 11 x64 development preview
+Summit Studio 0.9.7 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -10,7 +10,7 @@ Set Local On and CC/NRPN Rec+Tran on the Summit. Match the mode and channels
 in Settings. Click USB edits on to stop parameter output.
 For passive monitoring start disconnected and turn off edits and Auto-read
 before connecting. Avoid performance gestures and patch changes.
-See HARDWARE_TESTING.md. 288 mappings support MIDI. Purple knobs and patch labels are
+See HARDWARE_TESTING.md. 289 mappings support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
@@ -32,7 +32,8 @@ Read channels in app Settings to match. With all channels on 1, Multi
 ignores the Single and menu requests. Press Single on the Summit to exit.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.
-Save edits first. Click Single to request a return via the selected part.
+Save edits first. Click Multi or Single once to switch without a dialog.
+Single uses the selected part channel. Multi uses Global.
 The app can retry once if Auto-read gets no reply and the route stays idle.
 On Summit USB, automatic reads also check for changes while idle.
 Confirm Single Initialise to replace unsaved edits with the temporary
@@ -40,7 +41,9 @@ Novation Init Patch. Auto-read checks its name and mapped values. Multi
 Initialise loads both parts from a Bank D slot, normally D127.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
-Select a row and use Value -/+ to edit, or Page to browse. In Mod Map
+Select a row and use Value -/+ to edit. Page selects slots in Mod and
+FX Mod in both directions. Select the same part on both devices. For other
+menus use Page separately on each device. In Mod Map
 select a slot to edit both sources, destination and depth. FM Source, Loop and the global LFO controls
 need a hardware check. Save your work before switching Single or Multi.
 Mode changes require Summit firmware 2.2 or later. Layer, Split and Dual

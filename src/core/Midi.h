@@ -58,6 +58,7 @@ struct Parameter {
     bool accepts(int raw) const { return low >= 0 && raw >= low && raw <= high; }
     int display(int raw) const { return raw - bias; }
     bool editable() const { return control != Control::none; }
+    bool matrixSelector() const { return id=="mod_matrix_selection" || id=="fx_mod_matrix_selection"; }
     bool localOnly() const { return editable() && kind == Kind::none; }
     std::string address() const;
 };

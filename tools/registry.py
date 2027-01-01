@@ -59,6 +59,14 @@ for i, row in enumerate(rows):
     supplement = (row['source'] in ('summit_parameters', 'summit_hapax')
                   and row['verification'] == 'hardware_verification_required'
                   and row['caveat'] == 'community_mapping' and kind == 'nrpn' and key in snapshots)
+    # The extra page selector was checked in both directions in stock 126.778.
+    if key == 'fx_mod_matrix_selection':
+        if (kind, a, b, low, high, row['source'], row['caveat'], row['verification'],
+            snapshots[key]['payload'], snapshots[key]['encoding'], spec.get('type')) != (
+                'nrpn', 25, 8, 0, 3, 'summit_2_2_stock', 'firmware_emulation',
+                'hardware_verification_required', '356', 'byte', 'panel'):
+            raise ValueError('Unexpected Summit FX Mod page selector')
+        supplement = True
     # Preserve the incomplete appendix rows verbatim. Resolve only the
     # cross-referenced Summit slots described in docs/TRANSFER_RESEARCH.md.
     matrix = re.fullmatch(r'(fx_)?mod_matrix_([1-9]|1[0-6])_(source1|source2|depth|destination)',key)

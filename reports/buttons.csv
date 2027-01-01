@@ -2,14 +2,14 @@ section,button,action,parameter_ids,behavior
 Master,Initialise,Confirmed Init,,Temporary Novation Init Patch in Single. Bank D in Multi replaces both parts. Check readback before editing.
 Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
 Master,Single,Mode request,,Firmware 2.2 return on the selected part channel. Use distinct channels. On a shared channel press Single on the instrument.
-Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
+Master,Multi,Mode request,,Firmware 2.2 immediate switch on Global. Follows matching mode NRPN input. Save edits first.
 Master,Patch -,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Master,Patch +,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Menu,Row 2,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 3,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 4,App display,,Selects a display row. Opens patch details from the home screen.
-Menu,Page Previous,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
-Menu,Page Next,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
+Menu,Page Previous,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects main and FX modulation slots over MIDI. Other sections remember the page locally.
+Menu,Page Next,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects main and FX modulation slots over MIDI. Other sections remember the page locally.
 Menu,Osc,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
 Menu,Env,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
 Menu,LFO,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.

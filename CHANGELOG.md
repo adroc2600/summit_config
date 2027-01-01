@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.7 · Mode buttons and modulation pages
+
+- Click Single or Multi once to request a switch. Save edits first. Set Global 1, Part A 2 and Part B 3 on Summit Settings 4/33 for switching in both directions. A shared Global channel blocks the return to Single.
+- Follow all 16 Mod slots and four FX Mod slots on each part. Page and explicit Panel jumps from Mod Map request the section and slot. Incoming selectors update the display without echo.
+- Remember locally browsed pages in ordinary USB menus. Show when Page requires a separate press on the instrument. Explain the hardware-only Master Volume control on selection.
+- Added offline tests with stock firmware 2.2 build 2121 (126.778), synthetic Single and Multi frames, desktop clicks and virtual CoreMIDI. Physical Summit and Windows runtime checks remain open.
+
 ## 0.9.6 · Summit 126.778 channel routing, menus and Single Init
 
 - Read the three channel assignments from Summit USB on connection and follow live settings edits. Guard the unsupported return to Single on a shared Global channel. Provide manual channel matching and a read retry.

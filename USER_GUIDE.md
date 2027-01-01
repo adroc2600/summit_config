@@ -1,4 +1,4 @@
-# Using Summit Studio 0.9.6
+# Using Summit Studio 0.9.7
 
 ## Connect a Summit
 
@@ -43,7 +43,7 @@ Drag **Pitch** up or down. It springs back to centre on release. The **Modulatio
 
 ## Mode and patch buttons
 
-- On firmware 2.2 with USB edits enabled, **Multi** asks for confirmation. **Single** uses the selected part’s channel. If the app is already on the Single home page, **Single** or **Settings → Send Single** can request the change on Part A. The app follows received mode selections. A question mark means that the switch is unconfirmed. Both patch buffers can answer in either mode, so check the hardware display. Save your work before switching.
+- With firmware 2.2, both USB MIDI ports connected and parameter output enabled, save your edits and click **Multi** or **Single** once. Both switch immediately without a dialog. The app sends Multi on Global and Single on the selected part’s channel. With the patch screen open, click the mode again to retry. The app uses Part A for a Single retry. Hardware selections also update the app. A question mark means the switch is unconfirmed. Both patch buffers can answer in either mode, so check the hardware display.
 - The home screen shows the sound name, **Patch**, **Bank** and **Category**. Category displays the app’s unfiltered **All** setting. The Summit’s own filter is unavailable over MIDI. A dash means an unreported number or bank. **Row 2** selects the number and **Row 3** the bank. In Multi the number and bank are on **Rows 3 and 4**. The encoder normally shows the patch number. Select the bank row to see the bank letter instead. Drag to preview a destination, then release to request one selection. Both the encoder and **Value −/+** follow Load confirmation and patch lock rules. Page through the Multi to see the selected part, levels and split, and octave pages. Unverified fields stay blank or show a dash.
 - **Save** opens the Save pages. In the regular panel view, **Export received .syx** writes a new file in the folder you choose. It copies the exact last received Single or Multi. To include later edits, click **Read patch** first and wait for a successful reply. File preview, local labels and pending edits cannot change the exported bytes. Use the Summit to store a patch in memory.
 - **Initialise** in Single asks before replacing the temporary sound with Novation’s Init Patch. Make sure the hardware is in Single. Save any edits you want to keep. Stored programs are untouched. The app checks the returned name and mapped values when Auto-read is on. In Multi, Initialise loads a Bank D program, normally D127, and replaces both parts. The slot can contain a custom patch. Use the Summit to reset just one part. **Lock patches** blocks both app actions.
@@ -53,7 +53,7 @@ Drag **Pitch** up or down. It springs back to centre on release. The **Modulatio
 
 ### MIDI channels and returning to Single
 
-On Summit Settings page **4/33**, set **PartA Chan** to **2**, **PartB Chan** to **3** and **Globl Chan** to **1**. On page **6/33**, choose **Rec+Tran** for **CC/NRPN** and **Bank/Patch**. Save the settings on the Summit if you want them to persist. The app follows transmitted channel edits. In app **Settings**, click **Read channels** to check all three. **Use 1 / 2 / 3** sets just the app’s routing if a read fails. The app never writes the hardware settings.
+On Summit Settings page **4/33**, set **PartA Chan** to **2**, **PartB Chan** to **3** and **Globl Chan** to **1**. On page **6/33**, choose **Rec+Tran** for **CC/NRPN** and **Bank/Patch**. To keep the changes after power-off, press **Save** with Settings open only if you also want the current patch as the startup sound. [Novation’s Settings guide](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) explains this behavior. The app follows transmitted channel edits. In app **Settings**, click **Read channels** to check all three. **Use 1 / 2 / 3** sets just the app’s routing if a read fails. The app never writes the hardware settings.
 
 With all three channels on 1 the Summit accepts the command to enter Multi, then ignores Single and menu requests sent to Global. Press **Single** on the hardware to return. The app can still receive the selection, play Global notes, select programs and read either sound. Separate channels also enable per-part edits, wheels, Animate and app keyboard overrides. Avoid partially overlapping assignments.
 
@@ -139,7 +139,9 @@ Other ways to load values are available from Front Panel.
 
 With USB edits enabled on firmware 2.2, press **Osc**, **Env**, **LFO**, **Arp/Clock**, **Mod**, **Voice**, **FX**, **FX Mod** or **Settings** on the app panel to select that menu on the Summit. Press the same button again to return both displays to the current patch page. Hardware selections travel back with **CC/NRPN** set to **Rec+Tran**. In Multi, use separate channels. With output off, you can still browse locally.
 
-The app reconstructs the four lines from the selected section and known values. Hardware **Page** and row buttons can move silently, so a remembered page, cursor position, pop-up or unreported setting can differ. The app follows supported parameter changes and main modulation slot selection. **Page** and the row buttons browse locally. **Esc** closes the app display. **Save** opens the local export view.
+The two displays can follow **Page** presses in **Mod** (slots 1–16) and **FX Mod** (slots 1–4). In Multi, select the same part on both sides. Each part has its own slots and the Summit shows the part selected on the instrument. Changing the slot leaves the sources, destination and depth untouched.
+
+For **Osc**, **Env**, **LFO**, **Arp/Clock**, **Voice**, **FX**, **Settings** and the Multi home pages, use the Page buttons on each device. Those buttons sent no general MIDI page selection in tests. The app remembers the last page you browsed in each ordinary menu during this connection. Adjusting a mapped field on the Summit can bring up the matching row in the app. Cursor positions and temporary readouts can differ. **Esc** closes the app display. **Save** opens the local export view.
 
 Use **Value −/+** or drag the encoder to change the selected editable row. The readout shows the selected value, including signed depths and named choices. A tilde marks an unconfirmed edit. Read the current patch first if a value is missing. On **Mod** and **FX Mod**, **Page** browses slots and **Value** edits the selected field.
 
@@ -155,7 +157,7 @@ Open **Mod Map**. Select a row or use **Edit slot**. The first 16 slots are the 
 
 1. Pick **Source A**, **Source B** and **Destination**. Use **Direct** for an unused second source.
 2. Drag **Depth** or type a value from −64 to +63. If the current depth is unknown, type a value in the empty field and press Return. Double-click the slider to return to zero. Positive amounts extend right in cyan and negative amounts extend left in orange. Zero disables the route.
-3. Turn on **Active only** for nonzero depths. Search for a source or destination such as **Mod wheel** or **Filter cutoff**. Double-click a row or click **Panel** to open its slot on the app display.
+3. Turn on **Active only** for nonzero depths. Search for a source or destination such as **Mod wheel** or **Filter cutoff**. Double-click a row or click **Panel** to open its slot on the app display and request the same slot on the Summit with USB edits enabled. Single-clicking a row only selects it in Mod Map.
 4. On the panel, **Page** moves between slots. The second row selects a source. Press it again to switch A/B. Rows three and four select destination and depth. Use **Value −/+** or drag the encoder.
 
 Incoming matrix messages update the selected part’s display and routing. If the synth sends no message, the next successful idle read can still update the values. A pending edit awaits a reply. Some live matrix mappings come from community research and still need hardware confirmation. The main filter separation destination is display-only.

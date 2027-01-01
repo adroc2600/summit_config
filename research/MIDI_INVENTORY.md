@@ -12,11 +12,11 @@ This snapshot separates Novation’s published Summit tables from additional Sum
 | --- | ---: | ---: | ---: | ---: |
 | CC | 52 | 4 | 0 | 56 |
 | CC pair | 0 | 18 | 0 | 18 |
-| NRPN | 99 | 127 | 0 | 226 |
+| NRPN | 99 | 128 | 0 | 227 |
 | No CC/NRPN | 0 | 0 | 1 | 1 |
-| Total | 151 | 149 | 1 | 301 |
+| Total | 151 | 150 | 1 | 302 |
 
-No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 51 supplemental NRPNs, including 16 FX matrix fields. No Peak-specific messages or dump offsets have been imported.
+No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 51 community NRPNs and one FX slot selector from stock firmware emulation. No Peak-specific messages or dump offsets have been imported.
 
 ## Supplementary Summit mappings
 
@@ -28,9 +28,11 @@ No community code is embedded. These are implementation references pending hardw
 
 Rows 286–301 hold the four FX slots from the [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py#L257-L270). For the main matrix the appendix snapshot retains its missing selectors and printed ranges. The registry resolves only the 16 named main slots against [supplementary evidence](../docs/TRANSFER_RESEARCH.md#matrix-and-initialise). The coverage report uses the resolved caveats. Validate all 80 addresses and their value order on hardware.
 
+Row 302 carries `firmware_emulation` and `hardware_verification_required`. [Stock Summit 2.2 build 2121](../docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests) sent and received FX Mod slot selection on NRPN 25/8. The raw values 0–3 select slots 1–4.
+
 ## Reading the data
 
-`id` is a stable key. `section` groups records for the editor. `name`, `kind`, `number`, `range` and `default` preserve technical labels and values from the indicated source, with whitespace normalized. CC pairs occupy a single quoted CSV field. NRPN numbers use the two decimal selector bytes in source order. `raw_min` and `raw_max` parse the leading numeric interval only. Empty fields mean unknown. A program must distinguish empty fields from zero. `source_row` numbers the combined snapshot starting at one. `source` identifies the appendix, the firmware addendum, `summit_parameters` or `summit_hapax`.
+`id` is a stable key. `section` groups records for the editor. `name`, `kind`, `number`, `range` and `default` preserve technical labels and values from the indicated source, with whitespace normalized. CC pairs occupy a single quoted CSV field. NRPN numbers use the two decimal selector bytes in source order. `raw_min` and `raw_max` parse the leading numeric interval only. Empty fields mean unknown. A program must distinguish empty fields from zero. `source_row` numbers the combined snapshot starting at one. `source` identifies the appendix, the firmware addendum, `summit_parameters`, `summit_hapax` or `summit_2_2_stock`.
 
 `verification` classifies the address and usable range. `caveat` contains zero or more flags separated by `|`. These flags call out gaps and inconsistencies encountered during review. Always validate the encoding, units, firmware and routing before promoting a mapping. In particular, preserve distinct values for Init, stored patch, loaded reference, live value, observed physical position and any edit awaiting observation.
 

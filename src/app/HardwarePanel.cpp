@@ -574,6 +574,14 @@ void Panel::openMenu(String menu,int index,int row) {
     repaint();
 }
 
+void Panel::openSection(std::string_view name) {
+    const auto section=str(name);
+    if (name=="Mod" || name=="FX Mod")
+        openMenu(section,jmax(0,matrixPages[name=="FX Mod"]));
+    else
+        openMenu(section,simulated ? 0 : rememberedPages[section]);
+}
+
 int Panel::keyAt(Point<int> point) const {
     if (view) return -1;
     const auto p=point.toFloat().transformedBy(transform.inverted());
@@ -723,12 +731,6 @@ void Panel::mouseUp(const MouseEvent&) {
     if (move) onStep(move); // One selection on release, never a burst of programs.
 }
 void Panel::setDisplay(const Session& session, Part target, const String& title,TimeMs now) {
-    // At startup an inactive Single buffer can answer while the synth is
-    // actually in Multi. An explicit Single press at home must reach a part.
-    retrySingle=(!session.simulated && !session.routing.multi && !session.routing.shared() && !oled.active()) ||
-        session.singleCheck()==SingleCheck::failed ||
-        (!session.routing.multi && (session.readStatus()==PatchRead::wrongMode ||
-                                   (session.readStatus()==PatchRead::timedOut && !session.hasCurrent())));
     const bool changed=context!=session.contextId || target!=part;
     if (now>=adjustmentUntil && dragField!=adjustment) adjustment=-1;
     if (changed) {
@@ -743,10 +745,14 @@ void Panel::setDisplay(const Session& session, Part target, const String& title,
         if (!oled.patchSelection() || target!=part) closeDisplay();
         secondEnvelope=false;
     }
-    const int newSlot=session.displayValue(target,"mod_matrix_selection").value_or(-1);
-    if (newSlot!=slot && newSlot>=0 && oled.name()=="Mod" && oled.index()!=newSlot)
-        oled.open("Mod",newSlot);
-    slot=newSlot;
+    const std::array nextPages{session.displayValue(target,"mod_matrix_selection").value_or(-1),
+                               session.displayValue(target,"fx_mod_matrix_selection").value_or(-1)};
+    if (oled.matrix()) {
+        const auto index=oled.name()=="FX Mod";
+        if ((changed || nextPages[index]!=matrixPages[index]) && nextPages[index]>=0 && oled.index()!=nextPages[index])
+            oled.open(oled.name(),nextPages[index]);
+    }
+    matrixPages=nextPages;
     auto indications=session.indicators(target,comparing);
     if (changed || indications.modEnvelope!=lights.modEnvelope)
         secondEnvelope=indications.modEnvelope==1;
@@ -764,7 +770,7 @@ void Panel::setDisplay(const Session& session, Part target, const String& title,
             if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
                 openMenu("Osc",2+2*(param.id[11]-'1'));
             else if (param.id=="filter_shape" && raw==3) openMenu("Voice",4);
-            else if (param.id=="mod_matrix_selection" && slot>=0) openMenu("Mod",slot);
+            else if (param.matrixSelector() && raw) openMenu(param.id=="mod_matrix_selection" ? "Mod" : "FX Mod",*raw);
             else if (registry[input->id].id=="mod_envelope_select") openMenu("Env",secondEnvelope?4:2);
             else if (registry[input->id].id=="lfo_3_4_select") openMenu("LFO",fourthLfo?8:6);
             else if (oled.follow(input->id)) inspected=nullptr;
@@ -1008,10 +1014,14 @@ String Panel::describe(const PanelItem& c) const {
         "Load Init Multi from Bank D. Save any edits first.";
     if (c.name=="Save") return "Open Save and export the last received patch as a .syx file.";
     if (c.section=="Master" && (c.name=="Multi" || c.name=="Single"))
-        return "Show this mode or request a mode change on Summit firmware 2.2 or later.";
+        return simulated ? "Select mode or open its patch page." :
+            title+"   /   Switch immediately on firmware 2.2. Save any changes first.";
     if (opensMenu(c)) return "Open "+str(c.name)+" on both displays with USB edits enabled. Press again to return.";
     if (c.name=="Compare") return "Hold to see the reference values, then release to see the current controls.";
     if (c.shape==Shape::key) return "Play with a click or drag. Release to stop.";
+    if (!simulated && c.section=="Menu" && c.name.starts_with("Page "))
+        return oled.matrix() ? "Select a slot on both displays. In Multi, select the same part on the Summit." :
+            "Browse the app display. Use Page on the Summit separately for this menu.";
     if (c.section=="Menu" && c.context=="Navigation") return title+" / Browse the on-panel display.";
     if (c.shape==Shape::wheel) return title+"   /   Drag vertically. Double-click to reset.";
     if (c.section=="Multimode") return "Route app keys in Multi. Shift-click a key to set the app split. The Summit layout stays unchanged.";
@@ -1023,9 +1033,6 @@ String Panel::describe(const PanelItem& c) const {
     if (isModSelect(c)) return "Show modulation envelope 1 or 2 in the editor.";
     if (c.section=="Mod Envelopes" && c.shape==Shape::slider) return title+" / Drag the selected envelope slider";
     if (isPatchButton(c)) return title+"   /   Switch patches immediately. Save edits on the Summit first.";
-    if (c.section=="Master" && (c.name=="Single" || c.name=="Multi"))
-        return retrySingle && c.name=="Single" ? "Retry Single on the Summit. Save any changes first." :
-            title+"   /   Select mode or open its patch page. Save any changes first.";
     if (c.shape==Shape::display) return showingMenu() ? "Return to patch display" : "Click to label this patch locally.";
     if (c.shape==Shape::encoder) return "Value   /   "+encoderValue+
         (adjusting() ? "   /   Drag to edit this value." : oled.patchSelection() || !showingMenu() ? "   /   Drag to browse. Release to select a patch or bank." :
@@ -1045,8 +1052,15 @@ void Panel::stepPage(int delta) {
     if (!oled.active() && !inspected) openMenu(part==Part::single?"Single":"Multi");
     if (!oled.active()) { onInfo("Choose a menu first to browse its pages."); return; }
     oled.step(delta);
+    if (!simulated && !oled.matrix() && oled.name()!="Save" && oled.name()!="Single" && oled.name()!="Multi")
+        rememberedPages[oled.name()]=oled.index();
     onMenu(oled.name());
-    if (oled.name()=="Mod") onEdit(findParameter("mod_matrix_selection"),oled.index());
+    if (oled.matrix()) {
+        onEdit(findParameter(oled.name()=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),oled.index());
+    } else if (!simulated && oled.size()>1 && oled.name()!="Save") {
+        onInfo(oled.name()+" "+String(oled.index()+1)+"/"+String(oled.size())+
+               " in the app. Use Page "+(delta>0 ? "+" : "-")+" on the Summit to match.");
+    }
 }
 void Panel::mouseDown(const MouseEvent& e) {
     draggingPatch=false;
@@ -1111,13 +1125,12 @@ void Panel::mouseDown(const MouseEvent& e) {
             onInitialise();
         }
         else if (opensMenu(*c)) {
-            if (c->section=="Master" && ((c->name=="Single")!=(part==Part::single) ||
-                                          (c->name=="Single" && retrySingle))) {
+            if (c->section=="Master" && (!simulated || (c->name=="Single")!=(part==Part::single))) {
                 onMode(c->name=="Multi");
                 if (!simulated) return;
             }
             if (oled.name()==str(c->name)) closeDisplay();
-            else openMenu(str(c->name),c->name=="Mod"?jmax(0,slot):0);
+            else openSection(c->name);
             onMenu(oled.name());
             if (!simulated) {
                 if (c->name=="Save") {

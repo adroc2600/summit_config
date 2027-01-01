@@ -125,6 +125,7 @@ public:
     SingleCheck singleCheck() const {return singleResult;}
     bool switchMode(Part source,bool multi,TimeMs,const Send&);
     bool selectScreen(Part,std::string_view,TimeMs,const Send&);
+    bool selectMatrixPage(Part,int id,int page,TimeMs,const Send&);
     std::string_view takeScreen() { auto name=incomingScreen; incomingScreen={}; return name; }
     int channelRow() const { return settingsRow; }
     unsigned channelRevision=0;

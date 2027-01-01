@@ -178,6 +178,7 @@ void testWireFixtures() {
         {"voice_audio_input", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 11}, {0xB0, 6, 2}}},
         {"lfo_3_sync_rate", 0, 34, {{0xB0, 99, 25}, {0xB0, 98, 2}, {0xB0, 6, 34}}},
         {"lfo_4_sync_rate", 0, 34, {{0xB0, 99, 25}, {0xB0, 98, 5}, {0xB0, 6, 34}}},
+        {"fx_mod_matrix_selection", 0, 3, {{0xB0, 99, 25}, {0xB0, 98, 8}, {0xB0, 6, 3}}},
         {"mod_matrix_selection", 0, 15, {{0xB0, 99, 0}, {0xB0, 98, 125}, {0xB0, 6, 15}}},
         {"voice_mode", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 2}, {0xB0, 6, 4}}},
         {"voice_keyboard_octave", 61, 67, {{0xB0, 99, 0}, {0xB0, 98, 6}, {0xB0, 6, 67}}},
@@ -336,6 +337,7 @@ void testWireFixtures() {
         const int example=f.messages.size()==2 ? 155 : f.messages.back()[2];
         CHECK(p.kind==Kind::pair || p.control==Control::alternate || f.id=="arp_clock_type" ||
               f.id=="arp_clock_octave" || p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
+              || (f.id=="fx_mod_matrix_selection" && p.caveat=="firmware_emulation" && p.verification=="hardware_verification_required")
               || (p.caveat=="community_mapping" && p.verification=="hardware_verification_required"));
         CHECK(encode(id, 1, example) == f.messages);
         const bool signedDepth = (p.control==Control::matrix && f.id.ends_with("_depth"))
@@ -347,7 +349,7 @@ void testWireFixtures() {
         const bool bipolarPair=f.id.ends_with("_coarse") || f.id.ends_with("_fine") ||
             f.id.ends_with("_lfo2_pitch") || f.id=="filter_lfo1_filter";
         for (int raw=f.low; raw<=f.high; ++raw)
-            CHECK(p.display(raw)==raw-(bipolarPair ? 128 : signedDepth ? 64 : f.id=="mod_matrix_selection" ? -1 : 0));
+            CHECK(p.display(raw)==raw-(bipolarPair ? 128 : signedDepth ? 64 : (f.id=="mod_matrix_selection" || f.id=="fx_mod_matrix_selection") ? -1 : 0));
         Session route;
         route.configure({true,1,2,3},false,true,true,0);
         route.enable(true);
@@ -733,6 +735,8 @@ void checkPanel(const Session& session, std::span<const Byte> frame, Part part=P
         ++count;
     }
     CHECK(count==55);
+    CHECK(session.displayValue(part,"mod_matrix_selection")==frame[265]);
+    CHECK(session.displayValue(part,"fx_mod_matrix_selection")==frame[370]);
     auto lights=session.indicators(part);
     CHECK(lights.voice==frame[48] && lights.shape==frame[142] && lights.slope==frame[141]);
     CHECK(lights.modEnvelope==frame[168] && lights.env==frame[150]);
@@ -1249,6 +1253,68 @@ void testSummitChannelsAndInit() {
     CHECK(s.requestPatch({1,2},4300) && !s.initialiseSingle(4301,init));
     s.loss(1,4302);
     CHECK(!s.initialiseSingle(4303,init) && sent==1);
+}
+
+void testMatrixPages() {
+    const int main=parameter("mod_matrix_selection"), fx=parameter("fx_mod_matrix_selection");
+    Session s;
+    std::vector<CC> sent;
+    const auto send=[&](CC cc){sent.push_back(cc); return true;};
+    for (auto part:{Part::single,Part::a,Part::b}) {
+        const bool multi=part!=Part::single;
+        const Byte ch=Byte(0xb0+int(part));
+        s.configure({multi,1,2,3},false,true,true,0);
+        CHECK(!s.selectMatrixPage(part,fx,1,1,send));
+        s.enable(true);
+        auto frame=multi ? multiFixture() : singleFixture(0,0,"Pages");
+        frame[265]=6;
+        frame[370]=2;
+        if (multi) {
+            frame[777]=13;
+            frame[882]=3;
+        }
+        s.receive(frame,2);
+        CHECK(s.get(part,main).value()==(part==Part::b?13:6));
+        CHECK(s.get(part,fx).value()==(part==Part::b?3:2));
+        CHECK(!s.selectMatrixPage(part,fx,4,3,send));
+        CHECK(!s.selectMatrixPage(part,main,-1,3,send));
+        CHECK(!s.selectMatrixPage(part,resonance,2,3,send));
+        CHECK(!s.selectMatrixPage(multi?Part::single:Part::a,main,1,3,send));
+        CHECK(sent.empty());
+        TimeMs now=10;
+        for (bool effects:{false,true}) {
+            const int id=effects ? fx : main;
+            const Byte section=effects ? 9 : 6, msb=effects ? 25 : 0, lsb=effects ? 8 : 125;
+            const int count=effects ? 4 : 16;
+            for (int i=0;i<count;++i) {
+                // The page we request can already be the last received page.
+                CHECK(s.selectMatrixPage(part,id,i,now,send));
+                CHECK(s.displayValue(part,registry[id].id)==i);
+                s.tick(now+1,send);
+                CHECK(sent==std::vector<CC>{{ch,99,62},{ch,98,0},{ch,6,section},
+                                           {ch,99,msb},{ch,98,lsb},{ch,6,Byte(i)}});
+                sent.clear();
+                const auto next=Byte((i+1)%count);
+                for (auto cc:{CC{ch,99,msb},CC{ch,98,lsb},CC{ch,6,next}}) s.receive(cc,now+2);
+                CHECK(s.lastPanelInput()->part==part && s.lastPanelInput()->id==id);
+                CHECK(!s.get(part,id).pending && s.get(part,id).live==next);
+                if (multi) CHECK(!s.get(part==Part::a?Part::b:Part::a,id).live);
+                s.tick(now+30,noOutput);
+                now+=40;
+            }
+        }
+        // Rapid paging should only dispatch the latest slot value.
+        CHECK(s.selectMatrixPage(part,fx,1,now,send) && s.selectMatrixPage(part,fx,2,now+1,send));
+        s.tick(now+21,send);
+        CHECK(sent.size()==9 && sent.back()==CC{ch,6,2});
+        sent.clear();
+        s.tick(now+50,noOutput);
+        CHECK(!s.selectMatrixPage(part,main,1,now+60,[](CC){return false;}) && !s.armed);
+        s.tick(now+90,noOutput);
+    }
+    s.configure({true,1,1,1},false,true,true,0);
+    s.enable(true);
+    CHECK(!s.selectMatrixPage(Part::b,fx,1,10,noOutput));
 }
 
 void testScreenButtons() {
@@ -2302,6 +2368,7 @@ int main(int argc, char** argv) {
         testModes();
         testSummitChannelsAndInit();
         testScreenButtons();
+        testMatrixPages();
         testSharedChannels();
         testTransfersAndLoss();
         std::ofstream evidence(argv[1]);

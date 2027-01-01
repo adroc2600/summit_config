@@ -213,7 +213,10 @@ bool Session::edit(Part part, int id, int raw, TimeMs now) {
         state.lastEdit=now;
         return true;
     }
-    if (state.pending == raw || (!state.pending && state.live == raw)) return false;
+    // An explicit matrix page selection can restore a page changed on the
+    // instrument while its previous selection was still unconfirmed.
+    if ((simulated || !registry[id].matrixSelector()) &&
+        (state.pending == raw || (!state.pending && state.live == raw))) return false;
     auto same = [=](const Intent& item) { return item.part == part && item.id == id; };
     auto it = std::find_if(outgoing.begin(), outgoing.end(), same);
     if (it != outgoing.end()) *it = {part, id, raw, now};
@@ -818,6 +821,14 @@ bool Session::selectScreen(Part source,std::string_view name,TimeMs now,const Se
     return sendScreen(routing.channel(source),screen,now,send);
 }
 
+bool Session::selectMatrixPage(Part source,int id,int page,TimeMs now,const Send& send) {
+    if (!canEdit(source,id) || !registry[id].matrixSelector() || !registry[id].accepts(page)) return false;
+    // Slot selection alone can change a hidden slot without showing its menu.
+    // Reassert the section for explicit Page presses and Mod Map jumps only.
+    const auto name=registry[id].id=="mod_matrix_selection" ? "Mod" : "FX Mod";
+    return selectScreen(source,name,now,send) && edit(source,id,page,now);
+}
+
 bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {
     const int channel=routing.modeChannel(source,nextMulti);
     if (!sendScreen(channel,int(nextMulti),now,send)) return false;
@@ -1044,7 +1055,7 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
             }
             if (p.control==Control::panel || p.control==Control::menu) {
                 auto& state=states[int(part)][id];
-                const int value=p.id=="mod_matrix_selection" || p.id=="animate_1_hold" || p.id=="animate_2_hold" ? 0 :
+                const int value=p.matrixSelector() || p.id=="animate_1_hold" || p.id=="animate_2_hold" ? 0 :
                     p.low+(seed+id*17)%(p.high-p.low+1);
                 state.live=state.stored=state.reference=value;
                 state.lastObservation=now;

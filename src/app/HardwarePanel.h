@@ -51,6 +51,8 @@ public:
     void releaseKey();
     void closeDisplay();
     void openMenu(String,int page=0,int row=1);
+    void openSection(std::string_view);
+    void resetPages() { rememberedPages.clear(); }
     bool showingMenu() const {return oled.active() || inspected || adjustment>=0;}
     bool adjusting() const {return adjustment>=0;}
     int adjustmentId() const {return adjustment;}
@@ -102,7 +104,9 @@ private:
     const PanelItem* dragging=nullptr;
     std::array<bool,2> latched{}, shortcut{};
     bool releaseShortcuts(bool all);
-    int alternateId=-1, slot=-1;
+    int alternateId=-1;
+    std::array<int,2> matrixPages{-1,-1};
+    std::map<String,int> rememberedPages;
     void stepPage(int delta);
     void dragController(const MouseEvent&);
     int parameterId(const PanelItem&) const;
@@ -112,7 +116,7 @@ private:
     String setting(const PanelItem&) const;
     std::array<State,4> modulation{};
     bool secondEnvelope=false, fourthLfo=false;
-    bool simulated=false, draggingPatch=false, retrySingle=false;
+    bool simulated=false, draggingPatch=false;
     int adjustment=-1;
     TimeMs adjustmentUntil=0;
     std::optional<PatchSlot> currentSlot;

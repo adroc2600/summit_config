@@ -289,3 +289,4 @@ fx_mod_matrix_4_source1,328,byte,0
 fx_mod_matrix_4_source2,329,byte,0
 fx_mod_matrix_4_depth,330,byte,64
 fx_mod_matrix_4_destination,331,byte,0
+fx_mod_matrix_selection,356,byte,0

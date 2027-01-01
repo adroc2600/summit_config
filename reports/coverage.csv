@@ -300,3 +300,4 @@ fx_mod_matrix_4_source1,hardware_verification_required,1,1,1,0,1,community_mappi
 fx_mod_matrix_4_source2,hardware_verification_required,1,1,1,0,1,community_mapping
 fx_mod_matrix_4_depth,hardware_verification_required,1,1,1,0,1,community_mapping
 fx_mod_matrix_4_destination,hardware_verification_required,1,1,1,0,1,community_mapping
+fx_mod_matrix_selection,hardware_verification_required,1,1,1,0,1,firmware_emulation

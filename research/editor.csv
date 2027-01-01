@@ -287,3 +287,4 @@ fx_mod_matrix_4_source1,FX 4 Source A,matrix,0,guide,Modulation slot 4 / Source 
 fx_mod_matrix_4_source2,FX 4 Source B,matrix,0,guide,Modulation slot 4 / Source B. Check the result on the Summit.
 fx_mod_matrix_4_depth,FX 4 Depth,matrix,64,guide,Modulation slot 4 / Depth. Check the result on the Summit.
 fx_mod_matrix_4_destination,FX 4 Destination,matrix,0,guide,Modulation slot 4 / Destination. Check the result on the Summit.
+fx_mod_matrix_selection,FX Mod slot,panel,-1,2.2,Selected slot in the FX modulation matrix.

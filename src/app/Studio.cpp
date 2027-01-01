@@ -227,6 +227,7 @@ public:
             show(0);
             instrument.openMenu(index<16?"Mod":"FX Mod",index%16);
             noticeUntil=0;
+            if (!simulated) instrument.onEdit(findParameter(index<16 ? "mod_matrix_selection" : "fx_mod_matrix_selection"),index%16);
             sync();
         };
         modMap.switchPart=[this]{target.setSelectedId(part==Part::a?2:1,sendNotificationSync);};
@@ -309,8 +310,11 @@ public:
         };
         instrument.onEdit=[this](int id,int raw) {
             if (id<0) return;
-            if (id==findParameter("mod_matrix_selection") && !session.armed) return;
             auto& param=registry[id];
+            if (param.matrixSelector() && !session.armed) {
+                if (!simulated) message("Local page. Enable parameter output and connect both Summit MIDI ports to select a slot.");
+                return;
+            }
             if (!session.canEdit(part,id)) {
                 message(session.routing.sharedMulti() ? "Part edits need different Global, A and B channels on both devices." :
                     !session.firmware21 && param.firmware=="2.1" ?
@@ -326,7 +330,13 @@ public:
                 else if (!current && param.low==0 && param.high==1) raw=1;
                 else raw=current && *current<param.high ? *current+1 : param.low;
             }
-            if (session.edit(part,id,raw,nowMs())) {
+            if (param.matrixSelector() && !simulated) {
+                const bool sent=devices.inputOpen() && devices.outputOpen() &&
+                    session.selectMatrixPage(part,id,raw,nowMs(),[this](const CC& cc){return devices.send(cc);});
+                if (!sent) message("Local page. Check MIDI ports and wait for any transfer to finish.");
+                else if (session.routing.multi)
+                    message(str(param.label)+" "+String(param.display(raw))+" requested. Select the same part on the Summit to see it.");
+            } else if (session.edit(part,id,raw,nowMs())) {
                 if (page==0) instrument.showAdjustment(id,nowMs());
                 if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
                     instrument.openMenu("Osc",2+2*(param.id[11]-'1'));
@@ -447,6 +457,8 @@ public:
                 if (registry[id].control==Control::toggle || registry[id].id=="local_master") instrument.closeDisplay();
                 noticeUntil=0;
                 selected=id;
+                if (!simulated && registry[id].id=="local_master")
+                    message("The Summit does not send Master Volume over MIDI. Voice page 3 controls Patch Level separately.");
                 sync();
             };
             c->change = [this,id](int raw) {
@@ -550,7 +562,8 @@ private:
     PatchSlot destination() const { return {bank.getSelectedId(),programs.getSelectedId()-1}; }
     void stepField(const MenuField&,int);
     std::optional<PatchSlot> initialSlot() const;
-    void chooseMode(bool,bool fromMenu=false);
+    void chooseMode(bool);
+    void submitMode(bool,const Session::Send&);
     bool confirmPatch(PatchAction) const;
     void choosePatch(PatchSlot,PatchAction=PatchAction::load);
     void sendPatch(PatchSlot,PatchAction);
@@ -783,55 +796,37 @@ void Studio::confirmSingleInit() {
         }));
 }
 
-void Studio::chooseMode(bool multi,bool fromMenu) {
+void Studio::chooseMode(bool multi) {
     if (simulated) return;
     if (!session.armed || !devices.inputOpen() || !devices.outputOpen()) {
-        message("Switching mode requires USB edits and both Summit MIDI ports.");
+        message("Switching mode requires parameter output and both Summit MIDI ports.");
         return;
     }
+    submitMode(multi,[this](const CC& cc){return devices.send(cc);});
+}
+
+void Studio::submitMode(bool multi,const Session::Send& send) {
     const auto route=session.routing;
+    // A press inside the current mode's menu returns to its patch display.
+    // At home an explicit press retries the transition even if our mode is stale.
+    const bool home=page==0 && route.multi==multi && instrument.showingMenu() && !route.sharedMulti();
     const auto source=multi ? Part::single : (part==Part::b ? Part::b : Part::a);
-    const int channel=route.modeChannel(source,multi);
-    if (!multi && route.shared()) {
-        message("Press Single on the Summit, or set Global 1, A 2, B 3 on Summit Settings page 4 and click Read channels in app Settings.");
+    if (!home && !multi && route.shared()) {
+        message("Press Single on the Summit. For one-click switching, set Global 1, A 2, B 3 on Summit Settings 4/33, then click Read channels.");
         return;
     }
-    if (!channel) {
-        message("Match the Summit channels in Settings. Use three distinct channels or one shared channel.");
+    if (!home && !route.modeChannel(source,multi)) {
+        message("Check MIDI channels. Set Global 1, A 2, B 3 on Summit Settings 4/33 and click Read channels.");
         return;
     }
-    if (!multi) {
-        releasePerformance();
-        const bool sent=session.switchMode(source,false,nowMs(),[this](const CC& cc){return devices.send(cc);});
+    if (!home) releasePerformance();
+    const bool sent=home ? session.selectScreen(part,multi?"Multi":"Single",nowMs(),send)
+                         : session.switchMode(source,multi,nowMs(),send);
+    if (sent) {
+        instrument.closeDisplay();
         noticeUntil=0;
-        sync();
-        if (!sent) message("Single mode request failed. Check the MIDI ports and routing.");
-        return;
-    }
-    String body="Output "+outputs.getText()+"\\nGlobal channel "+String(channel)
-        +"\\n\\nUse Summit firmware 2.2 or later with CC/NRPN set to Rec+Tran. Switching can discard unsaved edits.";
-    if (route.shared()) body+="\n\nAll three channels are shared. In Multi, use Single on the instrument to return, or set separate channels on Summit Settings page 4.";
-    if (fromMenu) body+=" Choose App only if the instrument is already in Multi.";
-    auto* callback=ModalCallbackFunction::create(
-        [safe=Component::SafePointer<Studio>(this),context=session.contextId,fromMenu](int choice) {
-            if (!choice || !safe || safe->session.contextId!=context || safe->simulated) return;
-            if (fromMenu && choice==2) {
-                safe->mode.setSelectedId(2,dontSendNotification);
-                safe->configure();
-                return;
-            }
-            if (!safe->devices.inputOpen() || !safe->devices.outputOpen()) return;
-            safe->releasePerformance();
-            const auto sent=safe->session.switchMode(Part::single,true,nowMs(),
-                [safe](const CC& cc){return safe->devices.send(cc);});
-            safe->sync();
-            safe->message(sent ? "Multi requested on Global. Check the Summit display." :
-                "Mode switch failed. Check both ports and the MIDI Monitor.");
-        });
-    if (fromMenu)
-        AlertWindow::showYesNoCancelBox(MessageBoxIconType::WarningIcon,"Switch Summit to Multi?",body,
-            "Switch Summit","App only","Cancel",this,callback);
-    else AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon,"Switch Summit to Multi?",body,"Switch","Cancel",this,callback);
+    } else message("Mode request failed. Wait for MIDI transfers to finish and check both ports.");
+    sync();
 }
 
 bool Studio::confirmPatch(PatchAction action) const {
@@ -840,7 +835,7 @@ bool Studio::confirmPatch(PatchAction action) const {
     if (!loadConfirmed || !session.patchOutput() || !session.displayedSlot()) return true;
     for (auto p : {Part::single,Part::a,Part::b})
         for (int id=0;id<int(registry.size());++id) {
-            if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
+            if (!registry[id].editable() || registry[id].matrixSelector()) continue;
             const auto& state=session.get(p,id);
             if (state.modified() || state.pending || state.local || state.lastEdit>=0) return true;
         }
@@ -937,7 +932,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.6\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio 0.9.7\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -994,13 +989,13 @@ void Studio::prepareSettings() {
         chB.onChange();
         message("App channels set to Global 1, A 2 and B 3. Match them on Summit Settings page 4 and save the settings.");
     };
-    mode.setTooltip("With USB edits on, Single requires separate part channels. Save any edits first.");
+    mode.setTooltip("Switch immediately with parameter output on. Set separate part channels and save edits first.");
     mode.onChange = [this] {
         const bool multi=mode.getSelectedId()==2;
         if (!simulated && session.armed && devices.inputOpen() && devices.outputOpen() && multi!=session.routing.multi) {
-            // Keep the source route until the player decides how to switch.
+            // Keep the source route until the request has been sent.
             mode.setSelectedId(session.routing.multi ? 2 : 1,dontSendNotification);
-            chooseMode(multi,true);
+            chooseMode(multi);
             return;
         }
         configure();
@@ -1110,6 +1105,7 @@ void Studio::refreshDevices(bool force) {
 }
 
 void Studio::configure(bool readRouting) {
+    instrument.resetPages();
     releasePerformance();
     noteMonitor.close();
     if (!simulated) devices.discardQueued();
@@ -1255,7 +1251,7 @@ void Studio::sync() {
     if (auto name=session.takeScreen(); !name.empty()) {
         if (name=="Single" || name=="Multi") instrument.closeDisplay();
         else if (name=="Settings" && session.channelRow()) instrument.openMenu("Settings",3,session.channelRow());
-        else instrument.openMenu(str(name),name=="Mod" ? session.displayValue(part,"mod_matrix_selection").value_or(0) : 0);
+        else instrument.openSection(name);
         instrument.setDisplay(session,part,patchText(),nowMs());
         menus.open(str(name));
         if (auto* field=instrument.selectedField()) menus.select(*field);
@@ -1533,7 +1529,7 @@ void Studio::paint(Graphics& g) {
     const auto program = patchPosition();
     int changes=0, pending=0;
     for (int id=0;id<int(registry.size());++id) {
-        if (!registry[id].editable() || registry[id].id=="mod_matrix_selection") continue;
+        if (!registry[id].editable() || registry[id].matrixSelector()) continue;
         changes += session.get(part,id).modified() ? 1 : 0;
         pending += session.get(part,id).pending ? 1 : 0;
     }
@@ -2303,7 +2299,58 @@ bool Studio::smoke(const File& directory) {
             sync();
             if (instrument.showingMenu() || clicks.size()!=2) return false;
         }
+        // Reopening an ordinary section should remember a locally browsed
+        // page. Page keys must never masquerade as a section or patch edit.
+        clicks.clear();
+        if (!hit("Menu","Osc") || !hit("Menu","Page Next") || !instrument.lines()[0].endsWith("2/9") ||
+            hit("Menu","Osc") || clicks!=std::vector<std::string_view>{"Osc","Single"}) return false;
+        session.receive(CC{0xb0,6,2},0);
+        sync();
+        if (!instrument.lines()[0].endsWith("2/9") || clicks.size()!=2) return false;
+        instrument.resetPages();
+        instrument.closeDisplay();
+        const auto realEdit=instrument.onEdit;
+        std::vector<std::pair<int,int>> edits;
+        instrument.onEdit=[&](int id,int value){edits.emplace_back(id,value);};
+        if (!hit("Menu","FX Mod") || !hit("Menu","Page Previous") || !instrument.lines()[0].contains("FxSlot 4") ||
+            !hit("Menu","Page Next") || !instrument.lines()[0].contains("FxSlot 1")) return false;
+        const int fxId=findParameter("fx_mod_matrix_selection");
+        if (edits!=std::vector<std::pair<int,int>>{{fxId,3},{fxId,0}}) return false;
+        for (auto cc:{CC{0xb0,99,25},CC{0xb0,98,8},CC{0xb0,6,3}}) session.receive(cc,0);
+        sync();
+        if (!instrument.lines()[0].contains("FxSlot 4") || edits.size()!=2) return false;
+        show(5);
+        auto* selectedSlot=dynamic_cast<ComboBox*>(modMap.findChildWithID("slot"));
+        if (!selectedSlot || selectedSlot->getSelectedId()!=20) return false;
+        modMap.inspect(17);
+        if (page!=0 || !instrument.lines()[0].contains("FxSlot 2") || edits.size()!=3 ||
+            edits.back()!=std::pair{fxId,1}) return false;
+        instrument.onEdit=realEdit;
         instrument.onScreenButton=real;
+        const auto realMode=instrument.onMode;
+        std::vector<CC> requests;
+        instrument.onMode=[&](bool multi) {
+            submitMode(multi,[&](CC cc){requests.push_back(cc);return true;});
+        };
+        session.enable(true);
+        hit("Master","Multi");
+        if (!session.routing.multi || mode.getSelectedId()!=2 || requests.size()!=3 ||
+            requests.back()!=CC{0xb0,6,1}) return false;
+        target.setSelectedId(2,sendNotificationSync);
+        hit("Master","Single");
+        if (session.routing.multi || mode.getSelectedId()!=1 || requests.size()!=6 ||
+            requests.back()!=CC{0xb2,6,0}) return false;
+        hit("Master","Single");
+        if (requests.size()!=9 || requests.back()!=CC{0xb1,6,0}) return false;
+        session.configure({true,1,1,1},false,true,true,0);
+        session.enable(true);
+        sync();
+        hit("Master","Single");
+        if (!session.routing.multi || mode.getSelectedId()!=2 || requests.size()!=9) return false;
+        instrument.onMode=realMode;
+        session.configure({},false,true,true,0);
+        sync();
+        instrument.closeDisplay();
         session.receive(CC{0xb0,99,64},0);
         session.receive(CC{0xb0,98,42},0);
         session.receive(CC{0xb0,6,3},0);
