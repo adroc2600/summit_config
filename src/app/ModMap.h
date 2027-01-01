@@ -127,8 +127,17 @@ private:
     void selectedRowsChanged(int i) override {
         if (i>=0 && i<getNumRows() && rows[i]!=selectedSlot) select(rows[i]);
     }
+    // Selection also changes during filtering and MIDI input. Only deliberate
+    // gestures may ask the Summit to open a slot.
+    void listBoxItemClicked(int i,const MouseEvent& event) override {
+        if (i>=0 && i<getNumRows() && event.getNumberOfClicks()==1 && onChoose) onChoose(rows[i]);
+    }
+    void returnKeyPressed(int i) override {
+        if (i>=0 && i<getNumRows() && onChoose) onChoose(rows[i]);
+    }
     void listBoxItemDoubleClicked(int i,const MouseEvent&) override {
-        if (i>=0 && i<getNumRows() && inspect) inspect(rows[i]);
+        // The first click already selected the slot on both devices.
+        if (i>=0 && i<getNumRows() && showPanel) showPanel();
     }
     void paintListBoxItem(int row,Graphics& g,int w,int h,bool selected) override {
         if (row<0 || row>=getNumRows()) return;
@@ -162,15 +171,27 @@ private:
         } else label(g,number,str("—"),16,soft,false,Justification::centredRight);
     }
 public:
-    std::function<void(int)> inspect;
-    std::function<void()> switchPart;
+    std::function<void(int)> onChoose;
+    std::function<void()> showPanel, switchPart;
+    void followPanel(int index) {
+        if (index>=0 && index!=selectedSlot) select(index);
+    }
+    void inspect(int index) {
+        onChoose(index);
+        showPanel();
+    }
     std::function<void(int,int)> onEdit;
     ModMap(const Session& s,const Part& p):session(s),part(p) {
         addAndMakeVisible(slot);
         slot.setComponentID("slot");
         slot.setName("Edit slot");
         for (int i=0;i<20;++i) slot.addItem(String(i<16 ? "Mod " : "FX ")+String(i%16+1),i+1);
-        slot.onChange=[this]{select(slot.getSelectedItemIndex());};
+        slot.onChange=[this]{
+            const int index=slot.getSelectedItemIndex();
+            if (index<0) return;
+            select(index);
+            if (onChoose) onChoose(index);
+        };
         for (int i=0;i<3;++i) {
             auto& box=choices[i];
             addAndMakeVisible(box);

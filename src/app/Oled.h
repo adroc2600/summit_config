@@ -81,7 +81,10 @@ public:
     }
     int size() const {return matrix() ? (section=="Mod" ? 16 : 4) : int(pages.size());}
     void step(int delta) {
-        if (auto n=size()) { secondSource=false; page=(page+delta+n)%n; row=section=="Multi" && page==0 ? 2 : 1; }
+        if (page+delta<0 || page+delta>=size()) return;
+        page+=delta;
+        secondSource=false;
+        row=section=="Multi" && page==0 ? 2 : 1;
     }
     void open(String menu,int position=0) {
         section=menu;

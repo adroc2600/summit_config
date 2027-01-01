@@ -174,6 +174,10 @@ public:
     bool canEdit(Part, int id) const;
     const State& get(Part, int id) const;
     bool edit(Part, int id, int raw, TimeMs);
+    bool canRandomize(Part) const;
+    int randomize(Part, std::uint32_t seed, TimeMs);
+    bool hasRandomUndo(Part part) const { return !randomUndo[int(part)].empty(); }
+    int undoRandom(Part, TimeMs);
     bool restore(Part, int id, TimeMs);
     void baseline(Part);
     void receive(std::span<const Byte>, TimeMs);
@@ -235,6 +239,8 @@ private:
     void dispatchPatch(TimeMs, const Send&, const SendProgram&);
     struct Intent { Part part; int id, raw; TimeMs time; };
     std::array<std::array<State, registry.size()>, 3> states {};
+    struct RandomEdit { int id, before, after; };
+    std::array<std::vector<RandomEdit>,3> randomUndo;
     Decoder decoder;
     std::deque<Intent> outgoing, replies;
     TimeMs nextSend = 0, lastPartial = -1;

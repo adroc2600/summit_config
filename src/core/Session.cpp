@@ -195,6 +195,7 @@ void Session::enable(bool on) {
     armed = on && connected && routing.valid() && !selection && !preview;
     if (!armed) {
         retrySingle.reset();
+        randomUndo={};
         if (selection) selection->resumeEdits=false;
         outgoing.clear();
         replies.clear();
@@ -237,6 +238,7 @@ bool Session::edit(Part part, int id, int raw, TimeMs now) {
     auto same = [=](const Intent& item) { return item.part == part && item.id == id; };
     auto it = std::find_if(outgoing.begin(), outgoing.end(), same);
     if (it != outgoing.end()) *it = {part, id, raw, now};
+    else if (registry[id].matrixSelector()) outgoing.push_front({part,id,raw,now});
     else outgoing.push_back({part, id, raw, now});
     std::erase_if(replies, same);
     state.lastEdit = now;
@@ -765,6 +767,7 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
                 if (both->partNames[i]!="Init Patch" || multi->partNames[i]==both->partNames[i]) continue;
                 auto part=i==0 ? Part::a : Part::b;
                 states[int(part)]={};
+                randomUndo[int(part)].clear();
                 std::erase_if(outgoing,[part](const auto& intent){return intent.part==part;});
             }
         }
@@ -856,9 +859,12 @@ bool Session::selectScreen(Part source,std::string_view name,TimeMs now,const Se
 bool Session::selectMatrixPage(Part source,int id,int page,TimeMs now,const Send& send) {
     if (!canEdit(source,id) || !registry[id].matrixSelector() || !registry[id].accepts(page)) return false;
     // Slot selection alone can change a hidden slot without showing its menu.
-    // Reassert the section for explicit Page presses and Mod Map jumps only.
+    // Give the section its own MIDI dispatch interval. A slot must not
+    // get bundled into the same timer tick or wait behind a random patch.
     const auto name=registry[id].id=="mod_matrix_selection" ? "Mod" : "FX Mod";
-    return selectScreen(source,name,now,send) && edit(source,id,page,now);
+    if (!selectScreen(source,name,now,send) || !edit(source,id,page,now)) return false;
+    nextSend=std::max(nextSend,now+20);
+    return true;
 }
 
 bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {

@@ -139,6 +139,7 @@ class Studio final : public Component, private Timer {
     PatchNames names;
     ComboBox bank, programs;
     TextButton loadPatch{"Load"}, backPatch{"Patch -"}, patch{"Patch +"};
+    TextButton randomPatch{"Random"}, undoRandom{"Undo"};
     ToggleButton autoRead{"Auto-read patches on USB"};
     bool preferReads=true, customReadPort=false;
     bool patchesLocked=false, loadConfirmed=false;
@@ -209,7 +210,8 @@ public:
             tabs[i].onClick = [this,i] { show(i); };
         }
         groups[0] = {&instrument, &zoom, &isolate, &usbEdits, &patchTitle, &previous, &next,
-                     &bank, &programs, &loadPatch, &backPatch, &readPatch, &lockPatches, &importFile, &linkFile};
+                     &bank, &programs, &loadPatch, &backPatch, &randomPatch, &undoRandom,
+                     &readPatch, &lockPatches, &importFile, &linkFile};
         addChildComponent(shapes);
         addChildComponent(exportSound);
         for (int i=0;i<int(switchButtons.size());++i) {
@@ -222,13 +224,15 @@ public:
         }
         groups[4]={&menus};
         groups[5]={&modMap};
-        modMap.inspect=[this](int index) {
-            zoom.setSelectedId(1,sendNotificationSync);
-            show(0);
+        modMap.onChoose=[this](int index) {
             instrument.openMenu(index<16?"Mod":"FX Mod",index%16);
             noticeUntil=0;
             if (!simulated) instrument.onEdit(findParameter(index<16 ? "mod_matrix_selection" : "fx_mod_matrix_selection"),index%16);
             sync();
+        };
+        modMap.showPanel=[this] {
+            zoom.setSelectedId(1,sendNotificationSync);
+            show(0);
         };
         modMap.switchPart=[this]{target.setSelectedId(part==Part::a?2:1,sendNotificationSync);};
         instrument.onScreenButton=[this](std::string_view name) {
@@ -334,8 +338,11 @@ public:
                 const bool sent=devices.inputOpen() && devices.outputOpen() &&
                     session.selectMatrixPage(part,id,raw,nowMs(),[this](const CC& cc){return devices.send(cc);});
                 if (!sent) message("Local page. Check MIDI ports and wait for any transfer to finish.");
-                else if (session.routing.multi)
-                    message(str(param.label)+" "+String(param.display(raw))+" requested. Select the same part on the Summit to see it.");
+                else {
+                    const auto targetName=part==Part::a ? "Part A" : "Part B";
+                    message(str(param.label)+" "+String(param.display(raw))+" requested"+
+                        (session.routing.multi ? String(". Select ")+targetName+" on the Summit to see it." : String(".")));
+                }
             } else if (session.edit(part,id,raw,nowMs())) {
                 if (page==0) instrument.showAdjustment(id,nowMs());
                 if (param.id.starts_with("oscillator_") && param.id.ends_with("_wave") && raw==4)
@@ -389,7 +396,11 @@ public:
             auto v=session.displayValue(part,p.id);
             instrument.onEdit(id,jlimit(p.low,p.high,v.value_or(p.low)+step));
         };
-        menus.onSelect=[this](const MenuField& field){instrument.followField(field);};
+        menus.onSelect=[this](const MenuField& field){
+            noticeUntil=0;
+            instrument.followField(field,true);
+            sync();
+        };
         menus.onStep=[this](const MenuField& field,int step){
             instrument.followField(field);
             stepField(field,step);
@@ -540,6 +551,7 @@ public:
         }
         resized();
         sync();
+        if (page==5) modMap.followPanel(instrument.matrixSlot());
     }
     void paint(Graphics&) override;
     void resized() override;
@@ -610,6 +622,27 @@ void Studio::preparePatches() {
     };
     backPatch.onClick=[this]{instrument.onPatch(-1);};
     patch.onClick=[this]{instrument.onPatch(1);};
+    randomPatch.setColour(TextButton::buttonColourId,mint.withAlpha(0.16f));
+    randomPatch.setColour(TextButton::textColourOffId,mint);
+    randomPatch.setTooltip("Vary the selected sound in temporary memory. Keep monitoring levels low. Saved patches stay intact.");
+    undoRandom.setTooltip("Undo the last Random on this part. Later tweaks are kept. Requires known starting values.");
+    randomPatch.onClick=[this] {
+        if (!randomPatch.isEnabled() || (!simulated && patchesLocked)) return;
+        const int count=session.randomize(part,std::uint32_t(juce::Random::getSystemRandom().nextInt()),nowMs());
+        if (count) {
+            const String targetName=part==Part::single ? "Single" : part==Part::a ? "Part A" : "Part B";
+            message(targetName+"   /   "+String(count)+" random edits queued. "+
+                (session.hasRandomUndo(part) ? "Undo restores the previous variation. Saved patches are unchanged."
+                                             : "Starting values were missing. Read the patch before the next roll to enable Undo."));
+        } else message("Wait for pending edits and check the selected part and MIDI output.");
+        sync();
+    };
+    undoRandom.onClick=[this] {
+        if (!undoRandom.isEnabled() || (!simulated && patchesLocked)) return;
+        const int count=session.undoRandom(part,nowMs());
+        message(count ? String(count)+" previous values queued. Later tweaks are unchanged." : "No unchanged random edits to undo.");
+        sync();
+    };
     lockPatches.onClick=[this] {
         patchesLocked=!patchesLocked;
         session.enablePatches(false);
@@ -1256,6 +1289,12 @@ void Studio::sync() {
     lockPatches.setEnabled(!session.patchPending());
     if (!simulated && patchesLocked)
         for (auto* button:{&loadPatch,&backPatch,&patch}) button->setEnabled(false);
+    const bool canRoll=(simulated || (!patchesLocked && devices.inputOpen() && devices.outputOpen())) &&
+                       session.canRandomize(part);
+    randomPatch.setVisible(browser);
+    undoRandom.setVisible(browser);
+    randomPatch.setEnabled(canRoll);
+    undoRandom.setEnabled(canRoll && session.hasRandomUndo(part));
     readPatch.setVisible(browser && !simulated && !session.previewing());
     readPatch.setEnabled(online && devices.outputOpen() && valid && !session.patchPending() && !session.readPending());
     const bool retry=session.readStatus()==PatchRead::timedOut || session.readStatus()==PatchRead::failed ||
@@ -1443,21 +1482,27 @@ void Studio::resized() {
     zoom.setBounds(toolbar.withWidth(157));
     patchTitle.setBounds(panelOnly ? Rect(21,getHeight()-42,182,30) : toolbar.withTrimmedLeft(170).withWidth(182));
     auto strip=r.removeFromTop(42).withHeight(32);
+    const bool compact=strip.getWidth()<1060;
+    const int gap=compact ? 6 : 8;
     auto leftButton=[&](Component& c, int width) {
         c.setBounds(strip.removeFromLeft(width));
-        strip.removeFromLeft(8);
+        strip.removeFromLeft(gap);
     };
-    leftButton(backPatch,82);
-    leftButton(bank,100);
-    leftButton(programs,jmin(295,getWidth()-755));
-    leftButton(loadPatch,72);
-    leftButton(patch,82);
     readPatch.setBounds(strip.removeFromRight(117));
     linkFile.setBounds(readPatch.getBounds());
     strip.removeFromRight(6);
     importFile.setBounds(strip.removeFromRight(97));
     strip.removeFromRight(6);
     lockPatches.setBounds(strip.removeFromRight(104));
+    const int stepWidth=compact ? 67 : 82, loadWidth=compact ? 57 : 72;
+    const int randomWidth=compact ? 74 : 86, undoWidth=compact ? 60 : 68;
+    leftButton(backPatch,stepWidth);
+    leftButton(bank,compact ? 84 : 100);
+    leftButton(programs,jmin(295,strip.getWidth()-loadWidth-stepWidth-randomWidth-undoWidth-5*gap));
+    leftButton(loadPatch,loadWidth);
+    leftButton(patch,stepWidth);
+    leftButton(randomPatch,randomWidth);
+    leftButton(undoRandom,undoWidth);
     instrument.setVisible(page==0 && !detailed());
     for (auto& c:controls) c->setCompact(!detailed());
     if (!detailed()) {
@@ -1794,7 +1839,7 @@ bool Studio::smoke(const File& directory) {
     stopTimer();
     if (!session.routing.shared() || global.getSelectedId()!=1 || chA.getSelectedId()!=1 || chB.getSelectedId()!=1) return false;
     if (simulated || endpoint.getSelectedId()!=2 || !arm.getToggleState() || !autoRead.getToggleState() ||
-        session.armed || session.autoReading() || names.loading()) return false;
+        session.armed || session.autoReading() || names.loading() || randomPatch.isEnabled() || undoRandom.isEnabled()) return false;
     if (initialSlot()) return false;
     if (!channelSummary().contains("App only")) return false;
     chA.setSelectedId(2,sendNotificationSync);
@@ -1818,6 +1863,27 @@ bool Studio::smoke(const File& directory) {
     scratch.getFile().deleteRecursively();
     if (patchTitle.getText().isEmpty() || patchTitle.getText()!=str(session.patchName)
         || !programs.getText().contains(patchTitle.getText()) || names.loading()) return false;
+    {
+        const auto saved=session.displayedSlot();
+        if (!saved || !randomPatch.isEnabled() || undoRandom.isEnabled()) return false;
+        randomPatch.onClick();
+        if (!session.hasRandomUndo(part) || randomPatch.isEnabled() || undoRandom.isEnabled()) return false;
+        auto drain=[this] {
+            const auto start=nowMs();
+            // Button timestamps use the real clock. Stay inside the edit
+            // deadline even with both batches dispatched in simulated time.
+            for (int t=0;t<=1650;t+=20) session.tick(start+t,{});
+            sync();
+        };
+        drain();
+        if (!undoRandom.isEnabled() || !randomPatch.isEnabled() || session.displayedSlot()!=saved) return false;
+        undoRandom.onClick();
+        drain();
+        if (undoRandom.isEnabled() || session.displayedSlot()!=saved) return false;
+        for (int id:editorIds) if (session.get(part,id).modified()) return false;
+        session.simulatePatch(saved->number,nowMs(),saved->bank);
+        sync();
+    }
     patchTitle.setText("Studio test",sendNotificationSync);
     if (session.patchName!="Studio test") return false;
     move.onClick();
@@ -2037,6 +2103,9 @@ bool Studio::smoke(const File& directory) {
     for (int width : {980,1560,1160}) {
         setSize(width,width==980 ? 660 : width==1560 ? 794 : 750);
         show(0);
+        if (getComponentAt(randomPatch.getBounds().getCentre())!=&randomPatch ||
+            getComponentAt(undoRandom.getBounds().getCentre())!=&undoRandom ||
+            undoRandom.getRight()>=lockPatches.getX() || programs.getWidth()<140) return false;
         int targets=0;
         for (const auto& item:hardware::panelItems) if (item.shape==hardware::Shape::button) {
             const auto point=instrument.itemBounds(item).getCentre();
@@ -2139,7 +2208,8 @@ bool Studio::smoke(const File& directory) {
         session.displayedSlot()!=PatchSlot{4,0}) return false;
     if (!hit("Master","Multi") || !session.routing.multi || !instrument.lines()[0].endsWith("1/4") ||
         !instrument.lines()[2].startsWith("MultiPatch ") || !instrument.lines()[3].startsWith("MultiBank ")) return false;
-    for (int n:{2,3,4,1}) if (!hit("Menu","Page Next") || !instrument.lines()[0].endsWith(String(n)+"/4")) return false;
+    for (int n:{2,3,4,4}) if (!hit("Menu","Page Next") || !instrument.lines()[0].endsWith(String(n)+"/4")) return false;
+    for (int n:{3,2,1,1}) if (!hit("Menu","Page Previous") || !instrument.lines()[0].endsWith(String(n)+"/4")) return false;
     for (auto [name,layout]:{std::pair{"Layer",0},{"Split",1},{"Dual",2}})
         if (!hit("Multimode",name) || session.indicators(part).multiMode!=layout) return false;
     hit("Multipart Control","B");
@@ -2369,10 +2439,11 @@ bool Studio::smoke(const File& directory) {
         const auto realEdit=instrument.onEdit;
         std::vector<std::pair<int,int>> edits;
         instrument.onEdit=[&](int id,int value){edits.emplace_back(id,value);};
-        if (!hit("Menu","FX Mod") || !hit("Menu","Page Previous") || !instrument.lines()[0].contains("FxSlot 4") ||
-            !hit("Menu","Page Next") || !instrument.lines()[0].contains("FxSlot 1")) return false;
+        if (!hit("Menu","FX Mod") || !hit("Menu","Page Previous") || !instrument.lines()[0].contains("FxSlot 1") ||
+            !hit("Menu","Page Next") || !instrument.lines()[0].contains("FxSlot 2") ||
+            !hit("Menu","Page Previous") || !instrument.lines()[0].contains("FxSlot 1")) return false;
         const int fxId=findParameter("fx_mod_matrix_selection");
-        if (edits!=std::vector<std::pair<int,int>>{{fxId,3},{fxId,0}}) return false;
+        if (edits!=std::vector<std::pair<int,int>>{{fxId,1},{fxId,0}}) return false;
         for (auto cc:{CC{0xb0,99,25},CC{0xb0,98,8},CC{0xb0,6,3}}) session.receive(cc,0);
         sync();
         if (!instrument.lines()[0].contains("FxSlot 4") || edits.size()!=2) return false;
@@ -2382,6 +2453,25 @@ bool Studio::smoke(const File& directory) {
         modMap.inspect(17);
         if (page!=0 || !instrument.lines()[0].contains("FxSlot 2") || edits.size()!=3 ||
             edits.back()!=std::pair{fxId,1}) return false;
+        const int mainId=findParameter("mod_matrix_selection");
+        show(5);
+        if (selectedSlot->getSelectedId()!=18 || !setChoice("slot",14) || page!=5 || !instrument.lines()[0].contains("Slot 15") ||
+            edits.size()!=4 || edits.back()!=std::pair{mainId,14}) return false;
+        show(4);
+        clicks.clear();
+        for (int i=0;i<20;++i) {
+            const auto* field=matrixFields()[i][depthColumn];
+            menus.onSelect(*field);
+            if (edits.size()!=size_t(5+i) || edits.back()!=std::pair{i<16 ? mainId : fxId,i%16} ||
+                instrument.selectedField()!=field) return false;
+            if (!menus.select(*field) || edits.size()!=size_t(5+i)) return false;
+        }
+        for (auto& field:menuFields)
+            if (field.menu=="Osc" && field.field=="KeySync") menus.onSelect(field);
+        if (clicks!=std::vector<std::string_view>{"Osc"} || !instrument.lines()[0].endsWith("2/9")) return false;
+        instrument.resetPages();
+        instrument.closeDisplay();
+        show(0);
         instrument.onEdit=realEdit;
         instrument.onScreenButton=real;
         const auto realMode=instrument.onMode;

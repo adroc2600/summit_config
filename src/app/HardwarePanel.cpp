@@ -545,12 +545,19 @@ String Panel::displaySummary() const {
 
 void Panel::closeDisplay() { adjustment=-1; oled.close(); inspected=nullptr; repaint(); }
 
-void Panel::followField(const MenuField& field) {
+void Panel::followField(const MenuField& field,bool request) {
     if ((field.menu=="Single" && part!=Part::single) || (field.menu=="Multi" && part==Part::single)) return;
     adjustment=-1;
     inspected=nullptr;
-    oled.select(field);
+    const bool found=oled.select(field);
     repaint();
+    if (!found || !request || simulated || field.menu=="Save" || field.menu=="Single" || field.menu=="Multi") return;
+    if (oled.matrix()) {
+        onEdit(findParameter(field.menu=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),oled.index());
+    } else {
+        rememberedPages[oled.name()]=oled.index();
+        onScreenButton(field.menu);
+    }
 }
 
 static bool isContinuous(const Parameter& p) {
@@ -1053,12 +1060,16 @@ void Panel::mouseMove(const MouseEvent& e) {
 void Panel::stepPage(int delta) {
     if (!oled.active() && !inspected) openMenu(part==Part::single?"Single":"Multi");
     if (!oled.active()) { onInfo("Choose a menu first to browse its pages."); return; }
+    const int previous=oled.index();
     oled.step(delta);
+    if (previous==oled.index()) return;
+    const auto section=oled.name();
+    const int index=oled.index();
     if (!simulated && !oled.matrix() && oled.name()!="Save" && oled.name()!="Single" && oled.name()!="Multi")
         rememberedPages[oled.name()]=oled.index();
-    onMenu(oled.name());
-    if (oled.matrix()) {
-        onEdit(findParameter(oled.name()=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),oled.index());
+    onMenu(section);
+    if (section=="Mod" || section=="FX Mod") {
+        onEdit(findParameter(section=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),index);
     } else if (!simulated && oled.size()>1 && oled.name()!="Save") {
         onInfo(oled.name()+" "+String(oled.index()+1)+"/"+String(oled.size())+
                " in the app. Use Page "+(delta>0 ? "+" : "-")+" on the Summit to match.");

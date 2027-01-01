@@ -37,7 +37,7 @@ public:
     const String& valueReadout() const {return encoderValue;}
     String displaySummary() const;
     void showAdjustment(int id,TimeMs now);
-    void followField(const MenuField&);
+    void followField(const MenuField&, bool request=false);
     void resized() override;
     void paint(Graphics&) override;
     void mouseMove(const MouseEvent&) override;
@@ -66,6 +66,7 @@ public:
     std::function<void(int,int)> onKey;
     std::function<void(int,int)> onEdit;
     const MenuField* selectedField() const {return oled.selectedField();}
+    int matrixSlot() const {return oled.matrix() ? oled.index()+(oled.name()=="FX Mod" ? 16 : 0) : -1;}
     std::function<void(Gesture,int)> onGesture;
     std::function<void(bool)> onCompare;
     std::function<void(int)> onLayout, onSplit;

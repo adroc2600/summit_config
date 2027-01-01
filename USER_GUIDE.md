@@ -1,4 +1,4 @@
-# Using Summit Studio 0.9.8
+# Using Summit Studio 0.9.9
 
 ## Connect a Summit
 
@@ -20,6 +20,16 @@ Drag a knob vertically. The **Value** encoder beside the OLED follows the displa
 Hover to inspect a button. Click the button to advance its setting, or click a printed label or lamp to select the corresponding value directly. For mapped switches such as Wave, oscillator Range, Shape Source, LFO 1/2 Type and Voice Mode you can also use the larger choices below the panel and **Value −/+**. The screen follows received switch values on the selected part. If the message comes from another part or channel, the bottom strip tells you where it arrived.
 
 Hold **Compare** to view the reference positions on the panel. Release it to return. This is a visual comparison. Orange lamps show choices such as Voice Mode, oscillator range, waveform, LFO type and range, filter shape, effects and envelope loops. In Multi the A and B pads choose the editor target. The source lamps follow the patch where available. Shape, FM and filter envelope depth follow Source. Rate and Delay Time follow Sync. Check the active parameter and address in the inspector. Active voice allocation is unavailable.
+
+## Random and Undo
+
+Start at a low listening level. Choose a Single patch or select **Part A** or **Part B** in Multi. For a sound you want to get back, let the current patch finish loading first. Check **USB edits on** and make sure patches are unlocked. You can also try the controls in the offline simulator.
+
+Click **Random** beside **Patch +**, then play a few notes. Each click creates a variation of the current sound. The generator chooses a pluck, pad, bass or lead envelope, balances three oscillators, and varies the filter, modulation envelope, LFO, chorus and reverb. Existing routing, modulation slots, arp settings, tuning tables, Patch Level and Master Volume are preserved. These settings and the starting sound can affect the result. The individual edits take about a second to send. Wait for the button to light up again to try another variation.
+
+**Undo** restores the values from immediately before the last Random on this part. It skips controls you have since changed to another value. It needs known starting values for every change. If those were missing, click **Read patch** and wait for a reply before generating another variation. Changing programs, reconnecting or disabling output clears the undo history. **Set reference** and **Compare** remain separate.
+
+Random edits temporary sound memory. The patch name and number stay the same. To keep the variation, use **Save** on the Summit and choose the destination there. Switching patches without saving discards unsaved edits.
 
 ## Front panel graphs
 
@@ -141,7 +151,7 @@ Other ways to load values are available from Front Panel.
 
 With USB edits enabled on firmware 2.2, press **Osc**, **Env**, **LFO**, **Arp/Clock**, **Mod**, **Voice**, **FX**, **FX Mod** or **Settings** on the app panel to select that menu on the Summit. Press the same button again to return both displays to the current patch page. Hardware selections travel back with **CC/NRPN** set to **Rec+Tran**. In Multi, use separate channels. With output off, you can still browse locally.
 
-The two displays can follow **Page** presses in **Mod** (slots 1–16) and **FX Mod** (slots 1–4). In Multi, select the same part on both sides. Each part has its own slots and the Summit shows the part selected on the instrument. Changing the slot leaves the sources, destination and depth untouched. When a new MIDI selection or fresh patch read supplies the slot number, the footer compares it with the most recent request. This checks the slot value. It cannot verify which screen is visible on the synth.
+The page arrows stop at the first and last page. The two displays can follow **Page** presses in **Mod** (slots 1–16) and **FX Mod** (slots 1–4). In Multi, select the same part on both sides. Each part has its own slots and the Summit shows the part selected on the instrument. Changing the slot leaves the sources, destination and depth untouched. When a new MIDI selection or fresh patch read supplies the slot number, the footer compares it with the most recent request. This checks the slot value. It cannot verify which screen is visible on the synth.
 
 For **Osc**, **Env**, **LFO**, **Arp/Clock**, **Voice**, **FX**, **Settings** and the Multi home pages, use the Page buttons on each device. Those buttons sent no general MIDI page selection in tests. The app remembers the last page you browsed in each ordinary menu during this connection. Adjusting a mapped field on the Summit can bring up the matching row in the app. Cursor positions and temporary readouts can differ. **Esc** closes the app display. **Save** opens the local export view.
 
@@ -149,13 +159,13 @@ Use **Value −/+** or drag the encoder to change the selected editable row. The
 
 When adjusting a panel knob or slider, the app can show its value for about 1.5 seconds. **Saved** stays blank or shows a dash when the saved value is unknown. During this time Value adjusts the visible parameter. Click the display or wait to return to the previous menu. The Summit’s own **Msg Time** setting is independent.
 
-For the full list click the **Menus** tab. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. The matching app panel page and row are selected when available. Press Escape in the search box to return to the selected menu.
+For the full list click the **Menus** tab. Search across all 314 entries by menu, group or field, for example **Oscillator 2 BendRange**. Click a row to see its full range, choices and notes. The app selects the matching panel page and row when available. With USB edits on, clicking a row or pressing Return requests the menu section and, for Mod or FX Mod, the exact slot. On ordinary menus the details show which page to select on the Summit. Browsing Save or patch information never stores or switches a patch. Press Escape in the search box to return to the selected menu.
 
 The **Value** and **Source** columns distinguish simulator data, current Summit values, backed-up values, live MIDI, local edits and app routing. **Guide Init** is a manual reference. A dash means no observation is available. Matrix labels appear next to their numeric codes where the association is supported. Other choice fields can show a raw code. The lists do not define the order of those codes. To inspect the other Multi part, select it on **Front Panel** and return to **Menus**. The **Value −/+** buttons in Menus edit supported rows. Global settings and memory operations stay read-only.
 
 ## Find modulation routes
 
-Open **Mod Map**. Select a row or use **Edit slot**. The first 16 slots are the main matrix and the last four are FX. In Multi, use **Show part A** or **Show part B** to choose which sound to edit.
+Open **Mod Map**. Click a row, press Return on a highlighted row or use **Edit slot** to request that slot on the Summit. Browsing search results and receiving MIDI do not send a slot request. The first 16 slots are the main matrix and the last four are FX. In Multi, use **Show part A** or **Show part B** to choose which sound to edit.
 
 1. Pick **Source A**, **Source B** and **Destination**. Use **Direct** for an unused second source.
 2. Drag **Depth** or type a value from −64 to +63. If the current depth is unknown, type a value in the empty field and press Return. Double-click the slider to return to zero. Positive amounts extend right in cyan and negative amounts extend left in orange. Zero disables the route.

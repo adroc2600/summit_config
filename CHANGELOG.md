@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.9 · Random patches and menu navigation
+
+- Add Random and one-step Undo beside Patch +. Vary up to 29 sound parameters in Single or on the selected Multi part. Preserve saved slots, routes and the existing reference.
+- Send section and slot requests from Menus and Mod Map. Separate the two messages by at least 20 ms. Stop Page at each end, matching the offline Summit display. Show the manual page number for menus without a MIDI page command.
+- Send the extra bit on all 18 paired knobs as 64. Firmware 126.778 in emulation returned all requested values for two generated variations.
+- Source update for Windows. No Windows executable was built for this version.
+
 ## 0.9.8 · Shared channels and Windows launch
 
 - Distinguish channels reported by the Summit from app defaults and failed reads. Show the hardware channel steps and a Read channels shortcut when routing overlaps. Replace the local 1/2/3 shortcut with Copy status. Manual routing remains available.

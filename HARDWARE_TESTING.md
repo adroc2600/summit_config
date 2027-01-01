@@ -1,11 +1,11 @@
 # Summit acceptance record
 
-**Status for 0.9.8 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.9 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
 1. Start with the Summit disconnected for a passive test. Check that USB is selected and both default preferences are on. Clear both before connecting for passive recording. Verify background factory-name refresh and offline fallback.
-2. With an expendable patch and both settings enabled, check the named USB pair at launch and after reconnect. Compare all [paired knobs](PARAMETER_REFERENCE.md) in both directions. Check adjacent odd and even values, endpoints, MIDI order and current patch readback.
+2. With an expendable patch and both settings enabled, check the named USB pair at launch and after reconnect. Compare all [paired knobs](PARAMETER_REFERENCE.md) in both directions. Check adjacent odd and even values, endpoints, MIDI order and current patch readback. Alternate cutoff 155, 154 and 155. Expect CC 29 at 77 followed by CC 61 at 64, 0 and 64 respectively.
 3. Alternate each Shape, FM and Filter source. Test every free and sync rate and both global LFOs. Verify the other amount stays unchanged. Check the part channel in Multi.
 4. Choose a patch with a known Animate or wheel assignment. Compare the direction of the moving cutoff, resonance, envelope and LFO previews with the sound and the settings. Check the MIDI Monitor for unintended outgoing edits while the graphs run.
 
@@ -36,9 +36,15 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 5. In Multi, confirm the offered Bank D destination contains Init Multi. On factory D127 expect `B0 00 00`, `B0 20 04`, then `C0 7F`. Check both parts and the name. Verify no Single frame was sent.
 6. Verify that a shared-channel incoming knob message cannot change either part directly. Confirm a subsequent Multi read updates the correct part. Restore separate channels on both devices and verify independent A and B editing.
 
+## Random and Undo
+
+1. Start quietly on an expendable Single sound. Read the current patch, click **Random**, wait for the queue to drain and read the patch again. Compare the oscillator, filter, envelope, LFO and effects controls on both devices. Check for a stable name, slot, Patch Level and modulation matrix. Confirm no bank, program, save or performance commands.
+2. Adjust one generated control manually and choose **Undo**. Confirm the manual edit survives and the remaining changes revert. Repeat in Multi for A and B separately and compare the untouched part after each batch.
+3. Check that Random is unavailable during file preview, while patches are locked, with output disabled and on shared Multi channels. Confirm a patch change clears Undo and pending edits.
+
 ## Page selection on Summit 2.2
 
-1. With Global 1, A 2 and B 3, click **Mod** and step through slots 1–16 including wraparound. Expect section 6 on NRPN 62/0 and slot 0–15 on 0/125. For **FX Mod**, expect section 9 and slot 0–3 on 25/8. From FX slot 1 press Previous. Check for `B0 63 19 B0 62 08 B0 06 03` and slot 4. Jump to slots using **Panel** in Mod Map. Verify the four fields remain unchanged.
+1. With Global 1, A 2 and B 3, click **Mod** and step through slots 1–16. Check that the arrows stop at the endpoints. Expect section 6 on NRPN 62/0 and slot 0–15 on 0/125. For **FX Mod**, expect section 9 and slot 0–3 on 25/8. From FX slot 3 press Next. Check for `B0 63 19 B0 62 08 B0 06 03` and slot 4. Repeat via a **Menus** row and the **Mod Map** list, **Edit slot** and **Panel** controls. Expect the slot on a later tick than the section. Filter the list and check for no output. Verify the four fields remain unchanged.
 2. Step on the Summit and check the app screen and Mod Map. Expect zero echoed selectors. Compare two current replies with only the FX slot changed. Check absolute offset 370. Repeat in Multi with different A and B choices. Look for independent offsets 370 and 882, and B1 and B2 controller messages. Select the same part on both displays.
 3. In Osc and Env, advance to page 2 on each device separately. Leave and reopen each section. Compare the remembered page. Record any actual Page or row MIDI traffic. Verify the app does not send a placeholder control change. Repeat in the other ordinary menus and on the Multi home pages.
 

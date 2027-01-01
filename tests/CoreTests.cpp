@@ -39,24 +39,24 @@ void testWireFixtures() {
         std::vector<CC> messages;
     };
     const Fixture examples[] = {
-        {"oscillator_1_coarse", 0, 255, {{0xB0, 14, 77}, {0xB0, 46, 127}}},
-        {"oscillator_1_fine", 28, 228, {{0xB0, 15, 77}, {0xB0, 47, 127}}},
-        {"oscillator_1_lfo2_pitch", 1, 255, {{0xB0, 16, 77}, {0xB0, 48, 127}}},
-        {"oscillator_2_coarse", 0, 255, {{0xB0, 17, 77}, {0xB0, 49, 127}}},
-        {"oscillator_2_fine", 28, 228, {{0xB0, 18, 77}, {0xB0, 50, 127}}},
-        {"oscillator_2_lfo2_pitch", 1, 255, {{0xB0, 19, 77}, {0xB0, 51, 127}}},
-        {"oscillator_3_coarse", 0, 255, {{0xB0, 20, 77}, {0xB0, 52, 127}}},
-        {"oscillator_3_fine", 28, 228, {{0xB0, 21, 77}, {0xB0, 53, 127}}},
-        {"oscillator_3_lfo2_pitch", 1, 255, {{0xB0, 22, 77}, {0xB0, 54, 127}}},
-        {"mixer_osc1", 0, 255, {{0xB0, 23, 77}, {0xB0, 55, 127}}},
-        {"mixer_osc2", 0, 255, {{0xB0, 24, 77}, {0xB0, 56, 127}}},
-        {"mixer_osc3", 0, 255, {{0xB0, 25, 77}, {0xB0, 57, 127}}},
-        {"ring_1_2_level", 0, 255, {{0xB0, 26, 77}, {0xB0, 58, 127}}},
-        {"noise_level", 0, 255, {{0xB0, 27, 77}, {0xB0, 59, 127}}},
-        {"filter_lfo1_filter", 1, 255, {{0xB0, 28, 77}, {0xB0, 60, 127}}},
-        {"filter_frequency", 0, 255, {{0xB0, 29, 77}, {0xB0, 61, 127}}},
-        {"lfo_1_rate", 0, 255, {{0xB0, 30, 77}, {0xB0, 62, 127}}},
-        {"lfo_2_rate", 0, 255, {{0xB0, 31, 77}, {0xB0, 63, 127}}},
+        {"oscillator_1_coarse", 0, 255, {{0xB0, 14, 77}, {0xB0, 46, 64}}},
+        {"oscillator_1_fine", 28, 228, {{0xB0, 15, 77}, {0xB0, 47, 64}}},
+        {"oscillator_1_lfo2_pitch", 1, 255, {{0xB0, 16, 77}, {0xB0, 48, 64}}},
+        {"oscillator_2_coarse", 0, 255, {{0xB0, 17, 77}, {0xB0, 49, 64}}},
+        {"oscillator_2_fine", 28, 228, {{0xB0, 18, 77}, {0xB0, 50, 64}}},
+        {"oscillator_2_lfo2_pitch", 1, 255, {{0xB0, 19, 77}, {0xB0, 51, 64}}},
+        {"oscillator_3_coarse", 0, 255, {{0xB0, 20, 77}, {0xB0, 52, 64}}},
+        {"oscillator_3_fine", 28, 228, {{0xB0, 21, 77}, {0xB0, 53, 64}}},
+        {"oscillator_3_lfo2_pitch", 1, 255, {{0xB0, 22, 77}, {0xB0, 54, 64}}},
+        {"mixer_osc1", 0, 255, {{0xB0, 23, 77}, {0xB0, 55, 64}}},
+        {"mixer_osc2", 0, 255, {{0xB0, 24, 77}, {0xB0, 56, 64}}},
+        {"mixer_osc3", 0, 255, {{0xB0, 25, 77}, {0xB0, 57, 64}}},
+        {"ring_1_2_level", 0, 255, {{0xB0, 26, 77}, {0xB0, 58, 64}}},
+        {"noise_level", 0, 255, {{0xB0, 27, 77}, {0xB0, 59, 64}}},
+        {"filter_lfo1_filter", 1, 255, {{0xB0, 28, 77}, {0xB0, 60, 64}}},
+        {"filter_frequency", 0, 255, {{0xB0, 29, 77}, {0xB0, 61, 64}}},
+        {"lfo_1_rate", 0, 255, {{0xB0, 30, 77}, {0xB0, 62, 64}}},
+        {"lfo_2_rate", 0, 255, {{0xB0, 31, 77}, {0xB0, 63, 64}}},
         {"lfo_1_sync_rate", 0, 34, {{0xB0, 81, 29}}},
         {"lfo_2_sync_rate", 0, 34, {{0xB0, 84, 29}}},
         {"filter_modenv1_filter", 1, 127, {{0xB0, 78, 29}}},
@@ -1255,6 +1255,86 @@ void testSummitChannelsAndInit() {
     CHECK(!s.initialiseSingle(4303,init) && sent==1);
 }
 
+void testRandomPatch() {
+    Session s;
+    const auto single=Part::single;
+    const auto cutoff=parameter("filter_frequency");
+    const auto level=parameter("mixer_patch_level");
+    std::set<int> cutoffs;
+    for (unsigned seed=0;seed<96;++seed) {
+        s.configure({},true,true,true,0);
+        s.simulatePatch(0,1,4);
+        const int count=s.randomize(single,seed,10);
+        CHECK(count>16 && count<=29 && s.hasRandomUndo(single));
+        CHECK(!s.canRandomize(single) && !s.randomize(single,seed+1,11));
+        auto value=[&](std::string_view key){return s.displayValue(single,key).value();};
+        CHECK(value("filter_resonance")<=45 && value("reverb_level")<=52);
+        CHECK(value("mixer_osc1")>=126 && value("mixer_osc1")+value("mixer_osc2")+value("mixer_osc3")==250);
+        cutoffs.insert(value("filter_frequency"));
+        CHECK(s.displayedSlot()==PatchSlot{4,0} && s.patchName=="Init Patch");
+        CHECK(!s.get(single,level).pending && !s.get(single,parameter("local_master")).pending);
+        int pending=0;
+        for (int id:editorIds) {
+            const auto& p=registry[id];
+            const auto& state=s.get(single,id);
+            if (!state.pending) continue;
+            ++pending;
+            CHECK(writable(id) && p.accepts(*state.pending) && !p.matrixSelector() && p.control!=Control::matrix);
+            CHECK(!p.id.starts_with("voice_") && !p.id.starts_with("arp_") && !p.id.starts_with("animate_"));
+            CHECK(state.reference==state.live && state.stored==state.live && !state.physical);
+        }
+        CHECK(pending==count);
+        for (TimeMs t=20;t<=1620;t+=50) s.tick(t,noOutput);
+        CHECK(s.canRandomize(single) && s.get(single,cutoff).modified());
+        CHECK(s.undoRandom(single,1630)==count && !s.hasRandomUndo(single));
+        for (TimeMs t=1640;t<=3240;t+=50) s.tick(t,noOutput);
+        for (int id:editorIds) {
+            const auto& state=s.get(single,id);
+            CHECK(!state.pending && !state.modified() && state.value()==state.stored);
+        }
+    }
+    CHECK(cutoffs.size()>30);
+
+    // With no readback, edits are still possible, but Undo cannot invent
+    // earlier values. Every command must be an ordinary CC on this part.
+    for (auto part:{single,Part::a,Part::b}) {
+        s.configure({part!=single,7,8,9},false,true,false,0);
+        CHECK(!s.randomize(part,20,1));
+        s.enable(true);
+        CHECK(!s.randomize(part==single ? Part::a : single,20,2));
+        CHECK(s.randomize(part,20,3)==29 && !s.hasRandomUndo(part));
+        const Byte status=Byte(0xb6+int(part));
+        std::vector<CC> sent;
+        for (TimeMs t=4;t<=1504;t+=25) s.tick(t,[&](CC cc){sent.push_back(cc);return true;});
+        CHECK(!sent.empty() && sent.front()==CC{status,79,Byte(*s.get(part,resonance).pending)});
+        for (auto cc:sent) CHECK(cc[0]==status && cc[1]!=0 && cc[1]!=32 && cc[1]!=7);
+        CHECK(s.get(part,cutoff).dispatched && !s.get(part,cutoff).live && !s.undoRandom(part,1700));
+        CHECK(!s.patchOutput() && !s.patchPending());
+    }
+
+    s.configure({true,1,2,3},true,true,false,0);
+    const auto other=s.get(Part::a,cutoff);
+    const auto count=s.randomize(Part::b,3,1);
+    CHECK(count>0 && s.hasRandomUndo(Part::b) && !s.hasRandomUndo(Part::a));
+    for (TimeMs t=10;t<=1100;t+=25) s.tick(t,noOutput);
+    s.simulateMove(Part::b,cutoff,217,1110);
+    CHECK(s.undoRandom(Part::b,1120)==count-1);
+    CHECK(s.displayValue(Part::b,"filter_frequency")==217 && s.get(Part::a,cutoff)==other);
+    s.tick(1140,noOutput);
+    s.simulatePatch(2,1150);
+    CHECK(!s.hasRandomUndo(Part::b) && s.canRandomize(Part::b));
+    CHECK(s.randomize(Part::a,4,1160)>0);
+    s.enable(false);
+    CHECK(!s.hasRandomUndo(Part::a) && !s.get(Part::a,cutoff).pending);
+    s.configure({true,1,1,1},false,true,false,0);
+    s.enable(true);
+    CHECK(!s.randomize(Part::a,1,10));
+    s.configure({},false,true,false,0);
+    s.enable(true);
+    CHECK(s.importSingles(singleInitFrame)==1 && !s.randomize(single,1,10));
+    s.tick(100,noOutput);
+}
+
 void testMatrixPages() {
     const int main=parameter("mod_matrix_selection"), fx=parameter("fx_mod_matrix_selection");
     Session s;
@@ -1290,12 +1370,14 @@ void testMatrixPages() {
                 // The page we request can already be the last received page.
                 CHECK(s.selectMatrixPage(part,id,i,now,send));
                 CHECK(s.displayValue(part,registry[id].id)==i);
-                s.tick(now+1,send);
+                s.tick(now+19,noOutput);
+                CHECK(sent.size()==3);
+                s.tick(now+20,send);
                 CHECK(sent==std::vector<CC>{{ch,99,62},{ch,98,0},{ch,6,section},
                                            {ch,99,msb},{ch,98,lsb},{ch,6,Byte(i)}});
                 sent.clear();
                 const auto next=Byte((i+1)%count);
-                for (auto cc:{CC{ch,99,msb},CC{ch,98,lsb},CC{ch,6,next}}) s.receive(cc,now+2);
+                for (auto cc:{CC{ch,99,msb},CC{ch,98,lsb},CC{ch,6,next}}) s.receive(cc,now+22);
                 CHECK(s.lastPanelInput()->part==part && s.lastPanelInput()->id==id);
                 CHECK(s.lastSlotCheck() && s.lastSlotCheck()->requested==i && s.lastSlotCheck()->observed==next);
                 CHECK(!s.get(part,id).pending && s.get(part,id).live==next);
@@ -2402,6 +2484,7 @@ int main(int argc, char** argv) {
         testModes();
         testSummitChannelsAndInit();
         testScreenButtons();
+        testRandomPatch();
         testMatrixPages();
         testSharedChannels();
         testTransfersAndLoss();

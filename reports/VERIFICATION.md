@@ -1,4 +1,4 @@
-# Development verification · 0.9.8
+# Development verification · 0.9.9
 
 Run on 2027-01-01 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -14,6 +14,14 @@ Run on 2027-01-01 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | coremidi | Passed | Virtual JUCE endpoints checked notes, performance, panel traffic, selector messages, Single C017 and Multi B008, distinct part channels, all three read requests, the exact temporary Init and synthetic replies. |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
+
+### Random patches, precision and page selection
+
+The core exercised 96 seeded variations and their undo in the offline simulator, validated edits on independent Single, A and B channel routes, and checked guard conditions, later manual adjustments and missing starting data. The desktop test clicked Random and Undo, checked reference restoration and hit-tested both buttons at three widths. Random uses existing editors, so the per-parameter [coverage report](coverage.csv) has the same 289 editable MIDI rows.
+
+In the [stock firmware emulator](../docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests), two generated MIDI streams matched all 29 requested values in Single and Multi B after correcting the low bit. Part A remained unchanged. The same 18 controller pairs followed 155 → 154 → 155. These checks compare the returned data only. No audio was evaluated.
+
+The offline firmware emitted no general page event across 78 Page Next presses. It stopped at both endpoints. In separate tests, 16 Mod and FX Mod selections agreed with both the display and the Multi reply on the selected part. The app tests cover all 20 slot destinations from Menus, Mod Map slot selection, app page limits, and a 20 ms minimum between sending the section and the slot.
 
 ### Shared channels and Windows startup
 
@@ -51,7 +59,7 @@ Literal fixtures cover the 48 panel and 90 menu mappings. The core exercises all
 
 ### Keyboard, indicator and modulation checks
 
-The 0.9.8 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Physical synth responses need manual verification.
+The 0.9.9 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 
@@ -79,7 +87,11 @@ The offline viewer read a private 527-byte export and a separate Summit Init tem
 
 Synthetic checks cover duplicate or truncated input, other device types, malformed names, all 256 paired values, disarming preview, current and stored precedence, reference preservation, routing resets, modulation labels and read-only MIDI observations. These checks do not verify a physical instrument or bank transfer.
 
-## Windows 11 x64 development preview
+## Windows 11 x64
+
+Version 0.9.9 is a source change only for Windows. No Windows executable or binary package was created for it. The generator selection tests run on the Mac. Native Windows, Visual Studio and hardware testing remain open.
+
+### Previous 0.9.8 development preview
 
 A Release cross-build on the same Mac with LLVM-MinGW 20261215 UCRT produced an unsigned x64 GUI executable and two x64 console tests. The [build notes](../docs/WINDOWS.md) document the experimental JUCE adaptations. The initial toolchain build emitted two array bounds warnings in the bundled HarfBuzz source. The host inventory and research checks passed in the cross-build directory. The macOS regression run includes Unicode capture-folder export.
 

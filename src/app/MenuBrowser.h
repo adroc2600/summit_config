@@ -46,6 +46,11 @@ class MenuBrowser final : public Component, private ListBoxModel {
         if (i<0 || i>=getNumRows()) { detail.setText("Select a row to see the full range and notes.",false); return; }
         const auto& f=*rows[size_t(i)];
         auto description=str(f.menu)+"  /  "+str(f.group)+"  /  "+str(f.field);
+        hardware::Oled location;
+        if (location.select(f) && !location.matrix() && location.size()>1 && f.menu!="Save") {
+            description+="    Page "+String(location.index()+1)+"/"+String(location.size());
+            if (!session.simulated) description+="    Use Page on the Summit";
+        }
         if (f.parameter>=0 && registry[f.parameter].first>=0) description+="    "+str(registry[f.parameter].address());
         if (!f.options.empty()) description+="\n"+str(f.options);
         if (!f.notes.empty()) description+="\n"+str(f.notes);
@@ -56,7 +61,8 @@ class MenuBrowser final : public Component, private ListBoxModel {
     }
     int getNumRows() override {return int(rows.size());}
     void selectedRowsChanged(int) override {updateDetail();}
-    void listBoxItemClicked(int i,const MouseEvent&) override {
+    void listBoxItemClicked(int i,const MouseEvent&) override { returnKeyPressed(i); }
+    void returnKeyPressed(int i) override {
         if (i>=0 && i<getNumRows() && onSelect) onSelect(*rows[size_t(i)]);
     }
 

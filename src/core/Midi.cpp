@@ -45,8 +45,10 @@ std::vector<CC> encode(int index, int channel, int raw) {
     if (!p.accepts(raw)) return {};
     const auto status = Byte(0xb0 + channel - 1);
     if (p.kind == Kind::cc) return {CC{status, Byte(p.first), Byte(raw)}};
+    // Summit 126.778 reads the eighth bit as 0 or 64. A low byte of
+    // 127 can leave the previous bit intact on the instrument.
     if (p.kind == Kind::pair)
-        return {CC{status,Byte(p.first),Byte(raw/2)},CC{status,Byte(p.second),Byte(raw%2 ? 127 : 0)}};
+        return {CC{status,Byte(p.first),Byte(raw/2)},CC{status,Byte(p.second),Byte(raw%2 ? 64 : 0)}};
     if (p.kind == Kind::nrpn)
         return {CC{status, 99, Byte(p.first)}, CC{status, 98, Byte(p.second)}, CC{status, 6, Byte(raw)}};
     return {};
