@@ -566,10 +566,11 @@ void Panel::showAdjustment(int id,TimeMs now) {
     adjustment=id;
     adjustmentUntil=now+1500;
 }
-void Panel::openMenu(String menu,int index) {
+void Panel::openMenu(String menu,int index,int row) {
     adjustment=-1;
     inspected=nullptr;
     oled.open(menu,index);
+    if (row>1) oled.rowSelect(row);
     repaint();
 }
 
@@ -722,7 +723,10 @@ void Panel::mouseUp(const MouseEvent&) {
     if (move) onStep(move); // One selection on release, never a burst of programs.
 }
 void Panel::setDisplay(const Session& session, Part target, const String& title,TimeMs now) {
-    retrySingle=session.singleCheck()==SingleCheck::failed ||
+    // At startup an inactive Single buffer can answer while the synth is
+    // actually in Multi. An explicit Single press at home must reach a part.
+    retrySingle=(!session.simulated && !session.routing.multi && !session.routing.shared() && !oled.active()) ||
+        session.singleCheck()==SingleCheck::failed ||
         (!session.routing.multi && (session.readStatus()==PatchRead::wrongMode ||
                                    (session.readStatus()==PatchRead::timedOut && !session.hasCurrent())));
     const bool changed=context!=session.contextId || target!=part;
@@ -1000,11 +1004,12 @@ String Panel::describe(const PanelItem& c) const {
     const String title=str(c.section)+" / "+str(c.name);
     if (c.section=="Multipart Control" && part!=Part::single)
         return title+"   Select the editor part. No mode message is sent.";
-    if (c.name=="Initialise") return "Load an Init sound from Bank D. Save any edits first.";
+    if (c.name=="Initialise") return part==Part::single ? "Load Init Patch in temporary memory. Save any edits first." :
+        "Load Init Multi from Bank D. Save any edits first.";
     if (c.name=="Save") return "Open Save and export the last received patch as a .syx file.";
     if (c.section=="Master" && (c.name=="Multi" || c.name=="Single"))
         return "Show this mode or request a mode change on Summit firmware 2.2 or later.";
-    if (opensMenu(c)) return "Show "+str(c.name)+" on the panel display. Use Page to browse.";
+    if (opensMenu(c)) return "Open "+str(c.name)+" on both displays with USB edits enabled. Press again to return.";
     if (c.name=="Compare") return "Hold to see the reference values, then release to see the current controls.";
     if (c.shape==Shape::key) return "Play with a click or drag. Release to stop.";
     if (c.section=="Menu" && c.context=="Navigation") return title+" / Browse the on-panel display.";
@@ -1114,10 +1119,14 @@ void Panel::mouseDown(const MouseEvent& e) {
             if (oled.name()==str(c->name)) closeDisplay();
             else openMenu(str(c->name),c->name=="Mod"?jmax(0,slot):0);
             onMenu(oled.name());
-            if (oled.active() && !simulated) {
-                if (c->section=="Master") onInfo("Showing the current mode. Choose the other mode to switch the Summit.");
-                else if (c->name=="Save") onInfo("Export the last received patch from the full panel. Use Save on the Summit to store it in memory.");
-                else onInfo("App display only. Use the same menu button on your Summit to open its screen.");
+            if (!simulated) {
+                if (c->name=="Save") {
+                    if (oled.active()) onInfo("Export the last received patch from the full panel. Use Save on the Summit to store it in memory.");
+                } else if (onScreenButton) {
+                    // A second press selects the home screen. Repeating the
+                    // same NRPN leaves the instrument in the open menu.
+                    onScreenButton(oled.active() ? c->name : part==Part::single ? "Single" : "Multi");
+                }
             }
         }
         else if (c->section=="Menu" && c->name.starts_with("Page ")) {

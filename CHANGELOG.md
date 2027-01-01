@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.6 · Summit 126.778 channel routing, menus and Single Init
+
+- Read the three channel assignments from Summit USB on connection and follow live settings edits. Guard the unsupported return to Single on a shared Global channel. Provide manual channel matching and a read retry.
+- Send and follow the nine main menu selections. Match firmware page totals and headings. Keep Save, page navigation and row selection local except for supported parameter changes.
+- Replace Single Bank D recall with a confirmed, fixed temporary Init Patch. Verify the 527 bytes at build time and the mapped values after readback. Preserve the Multi Bank D action and patch lock.
+- Remove the manual Master Volume marker in USB mode. Retain the offline marker and separate Patch Level.
+- Checked against offline stock 2.2 firmware reporting 126.778, virtual MIDI and native macOS tests. Windows x64 cross-built. Physical USB and Windows runtime checks remain open.
+
 ## 0.9.5 · Shared MIDI channel and Init checks
 
 - Start USB MIDI on Global 1, Part A 1, Part B 1. Remember valid channel changes locally. Keep the simulator on separate channels.

@@ -12,6 +12,8 @@ namespace summit {
 class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallback {
     const juce::String tag = "SSCheck" + juce::Uuid().toString().substring(0,10);
     std::atomic<bool> arrived{false};
+    std::atomic<int> initFrames{0};
+    bool sentChannels=false;
     std::atomic<int> panelStage{0}, patchBytes{0}, noteStage{0}, performanceStage{0};
     bool switching = false, sentFixture = false, panelQueued=false, returned=false;
     std::unique_ptr<juce::MidiInput> receiver;
@@ -64,6 +66,9 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 {0xb0,24,10},{0xb0,56,127}, {0xb0,30,99},{0xb0,62,0},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,1},
                 {0xb1,99,62},{0xb1,98,0},{0xb1,6,0},
+                {0xb2,99,62},{0xb2,98,0},{0xb2,6,0},
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,2},
+                {0xb0,99,62},{0xb0,98,0},{0xb0,6,6},
                 {0xb0,99,62},{0xb0,98,0},{0xb0,6,0}
             };
             const int i=panelStage.load();
@@ -72,14 +77,18 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
             else panelStage=i+1;
             return;
         }
+        if (msg.getRawDataSize()==527 && std::equal(singleInitFrame.begin(),singleInitFrame.end(),msg.getRawData())) {
+            ++initFrames;
+            return;
+        }
         const int count=patchBytes.load();
         static constexpr Byte expected[]{0xb0,0,0,0xb0,32,3,0xc0,17,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
             0xb0,0,0,0xb0,32,2,0xc0,8,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x42,0,0,0,0,0,0xf7,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
+            0xf0,0,0x20,0x29,1,0x11,1,0x33,0x44,0,0,0,0,0,0xf7,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7,
-            0xb0,0,0,0xb0,32,4,0xc0,127,
             0xf0,0,0x20,0x29,1,0x11,1,0x33,0x40,0,0,0,0,0,0xf7};
         const auto size=msg.getRawDataSize();
         if (count<0 || count+size>int(std::size(expected)) || !std::equal(msg.getRawData(),msg.getRawData()+size,expected+count))
@@ -150,9 +159,25 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                      [this](BufferMode mode){return devices.readCurrent(mode);});
         if (patchBytes<0) return finish(false,"Unexpected bank, program or read request data");
         const bool multi=session.routing.multi;
+        if (shared && multi) {
+            if (!sentChannels && patchBytes==76) {
+                Bytes settings(527);
+                constexpr Byte prefix[]{0xf0,0,0x20,0x29,1,0x11,1,0x33,4};
+                std::copy(std::begin(prefix),std::end(prefix),settings.begin());
+                settings[57]=1;
+                settings[58]=2;
+                settings.back()=0xf7;
+                sender->sendMessageNow(juce::MidiMessage(settings.data(),int(settings.size())));
+                sentChannels=true;
+            }
+            if (session.channelStatus()==ChannelRead::received &&
+                !session.switchMode(Part::b,false,now,[this](CC cc){return devices.send(cc);}))
+                return finish(false,"Could not request Single after matching channels");
+            return;
+        }
         if (!sentFixture && ((patchBytes==23 && session.sentSlot==PatchSlot{3,17}) ||
                              (backToSingle && !shared && !multi && panelStage==63 && patchBytes==61) ||
-                             (shared && !multi && panelStage==66 && patchBytes==(initialising?99:76)) ||
+                             (shared && !multi && panelStage==(initialising?75:66) && patchBytes==(initialising?106:91)) ||
                              (multi && panelStage==60 && patchBytes==46 && session.sentSlot==PatchSlot{2,8}))) {
             // Synthetic reply from the virtual instrument. Never route a capture to MIDI.
             Bytes response(multi ? 1039 : 527);
@@ -169,6 +194,10 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
                 response[672]=33;
             }
             response.back()=0xf7;
+            if (initialising) {
+                response.assign(singleInitFrame.begin(),singleInitFrame.end());
+                response[395]=100;
+            }
             sender->sendMessageNow(juce::MidiMessage(response.data(),int(response.size())));
             sentFixture=true;
         }
@@ -176,31 +205,38 @@ class CoreMidiLoopback final : private juce::Timer, private juce::MidiInputCallb
         const int attack=findParameter("amp_envelope_attack");
         if (!multi) {
             if (!session.activeSingle() || session.activeSingle()->name!=(initialising ? "Init Patch" : "Virtual sound") ||
-                session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
-                session.get(Part::single,attack).value()!=61)
+                (!initialising && (session.get(Part::single,findParameter("filter_resonance")).value()!=82 ||
+                session.get(Part::single,attack).value()!=61)))
                 return finish(false,"Invalid Single readback");
             if (backToSingle) {
-                if (session.singleCheck()!=SingleCheck::none) return finish(false,"Missing Single readback");
+                if (!initialising && session.singleCheck()!=SingleCheck::bufferOnly)
+                    return finish(false,"Inactive buffers must not confirm the hardware mode");
                 if (!shared) {
                     shared=true;
                     session.configure({true,1,1,1},false,true,true,now);
                     session.enable(true);
                     session.enableAutoRead(true,now);
-                    if (!session.switchMode(Part::b,false,now,[this](CC cc){return devices.send(cc);}))
-                        return finish(false,"Could not request Single on shared channel 1");
+                    auto send=[this](CC cc){return devices.send(cc);};
+                    if (session.switchMode(Part::b,false,now,send) || !session.routing.multi)
+                        return finish(false,"Global cannot address a Multi part");
+                    if (!session.requestChannels()) return finish(false,"Failed to request channels");
                     sentFixture=false;
                     return;
                 }
                 if (!initialising) {
                     initialising=true;
+                    for (auto name:{"Osc","Mod","Single"})
+                        if (!session.selectScreen(Part::single,name,now,[this](CC cc){return devices.send(cc);}))
+                            return finish(false,"Menu selection failed");
                     session.enablePatches(true);
-                    if (!session.requestInitialise({4,127},now)) return finish(false,"Could not queue Init");
+                    if (!session.initialiseSingle(now,[this]{return devices.initialiseSingle();}))
+                        return finish(false,"Could not submit Single Init");
                     sentFixture=false;
                     return;
                 }
-                finish(noteStage==4 && performanceStage==12 && panelStage==66 && patchBytes==99 &&
+                finish(noteStage==4 && performanceStage==12 && panelStage==75 && patchBytes==106 && initFrames==1 &&
                        session.initCheck()==InitCheck::matched,
-                       "CoreMIDI loopback checked Single C017, Multi B008, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies, Single return on distinct and shared channels, D127 and Init Patch reply");
+                       "CoreMIDI loopback checked Single C017, Multi B008, Global Multi notes, both part Animate pads, pitch, modulation, panel and paired knobs, both current replies, channel detection, separate-channel Single return, shared-channel guard, menus and temporary Single Init readback");
                 return;
             }
             if (!panelQueued) {

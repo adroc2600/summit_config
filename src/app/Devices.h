@@ -34,6 +34,7 @@ public:
     bool outputOpen() const { return output != nullptr; }
     bool summitPair() const;
     bool readCurrent(BufferMode);
+    bool initialiseSingle();
     bool sendNote(Note);
     bool perform(Performance);
     bool sendProgram(const std::array<std::uint8_t, 2>&);

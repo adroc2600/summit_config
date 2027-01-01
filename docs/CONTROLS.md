@@ -28,7 +28,7 @@ The 56 populated `implemented_id` fields link the panel to 54 primary MIDI contr
 
 ## Menus in the app
 
-The **Menus** tab displays all 314 fields. Search by group or field and select a row to inspect its choices. The [menu links](../research/menu_links.csv) identify direct parameters and backup fields. The [editor list](../research/editor.csv) enables 90 dedicated MIDI menu parameters alongside shared controls. The lower-envelope and global LFO Select buttons choose their targets. The two Mod envelope banks send four faders each. **Save** can export the last received current frame unchanged. See the [button reference](../reports/buttons.csv) for every panel button.
+The nine front-panel menu buttons use the [Summit 2.2 selector](../MIDI_PROTOCOL.md#menu-selection). The app can follow section changes without an OLED stream. The **Menus** tab displays all 314 fields. Search by group or field and select a row to inspect its choices. The [menu links](../research/menu_links.csv) identify direct parameters and backup fields. The [editor list](../research/editor.csv) enables 90 dedicated MIDI menu parameters alongside shared controls. The lower-envelope and global LFO Select buttons choose their targets. The two Mod envelope banks send four faders each. **Save** can export the last received current frame unchanged. See the [button reference](../reports/buttons.csv) for every panel button.
 
 ## Reading the display inventory
 

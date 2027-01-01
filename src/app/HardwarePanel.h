@@ -50,7 +50,7 @@ public:
     void visibilityChanged() override;
     void releaseKey();
     void closeDisplay();
-    void openMenu(String,int page=0);
+    void openMenu(String,int page=0,int row=1);
     bool showingMenu() const {return oled.active() || inspected || adjustment>=0;}
     bool adjusting() const {return adjustment>=0;}
     int adjustmentId() const {return adjustment;}
@@ -73,6 +73,7 @@ public:
     void setCompare(bool active) { comparing=active; repaint(); }
     std::function<void()> onName, onInitialise;
     std::function<void(String)> onMenu;
+    std::function<void(std::string_view)> onScreenButton;
     std::function<void()> onLfo;
     std::function<void(bool)> onMode;
     std::function<void(int)> onPatch;

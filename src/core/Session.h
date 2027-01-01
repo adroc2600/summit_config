@@ -9,8 +9,9 @@
 namespace summit {
 enum class Part { single, a, b };
 enum class InitCheck { none, sent, matched, different };
-enum class SingleCheck { none, sent, retrying, failed };
+enum class SingleCheck { none, sent, retrying, bufferOnly, failed };
 enum class PatchRead { idle, settling, waiting, timedOut, wrongMode, failed };
+enum class ChannelRead { idle, queued, waiting, received, failed };
 
 struct Routing {
     bool multi = false;
@@ -112,14 +113,21 @@ public:
     PatchRead readStatus() const { return readState; }
     bool readPending() const { return readState==PatchRead::settling || readState==PatchRead::waiting; }
     bool requestCurrent(TimeMs now);
+    bool requestChannels();
+    ChannelRead channelStatus() const { return channels; }
     void checkForSilentChanges(TimeMs now);
     bool backgroundRead() const { return checking && readPending(); }
     bool requestPatch(PatchSlot, TimeMs);
     bool requestInitialise(PatchSlot, TimeMs);
+    bool initialiseSingle(TimeMs,const std::function<bool()>& sendInit);
     bool canInitialiseFrom(PatchSlot) const;
     InitCheck initCheck() const {return initResult;}
     SingleCheck singleCheck() const {return singleResult;}
     bool switchMode(Part source,bool multi,TimeMs,const Send&);
+    bool selectScreen(Part,std::string_view,TimeMs,const Send&);
+    std::string_view takeScreen() { auto name=incomingScreen; incomingScreen={}; return name; }
+    int channelRow() const { return settingsRow; }
+    unsigned channelRevision=0;
     std::optional<PatchSlot> displayedSlot() const { return observedSlot ? observedSlot : sentSlot; }
     std::string patchName; // Simulator name or user-supplied session label, never decoded.
     unsigned contextId = 0, backupRevision = 0;
@@ -166,6 +174,13 @@ public:
 private:
     unsigned inputRevision=0;
     std::optional<PanelInput> panelInput;
+    std::string_view incomingScreen;
+    int settingsRow=0;
+    bool resumeChannelEdits=false;
+    ChannelRead channels=ChannelRead::idle;
+    TimeMs channelsSent=-1;
+    void applyChannels(Routing,TimeMs);
+    bool sendScreen(int channel,int screen,TimeMs,const Send&);
     void syncLfo(Part);
     std::array<Keys,16> incomingNotes{};
     std::array<PerformanceState,3> wheels{};

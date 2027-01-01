@@ -1,4 +1,4 @@
-# Development verification · 0.9.5
+# Development verification · 0.9.6
 
 Run on 2026-12-30 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -11,15 +11,15 @@ Run on 2026-12-30 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | captures | Passed | Framing, exact preservation, positional comparisons, fresh frames and exclusive export |
 | coverage | Passed | Generated per-ID test evidence matches the [coverage report](coverage.csv) |
 | desktop | Passed | Control callbacks, simulated capture and mode changes, disconnect/reconnect and native views at 980 × 660, 1160 × 750 and 1560 × 794, full panel, seven sections, all five large-control pages, slot navigation and panel clicks, a simulated USB view, per-mode label persistence and cache priority, hit tests, panel-only mode and Escape |
-| coremidi | Passed | Note On and Off, inbound note without echo, CC output, NRPN reception, exact Single C017 bytes, the Global mode NRPN, Multi B008 bank and program bytes, one Global Multi note, Animate on A and B, return to Single via A, both fixed reads and synthetic 527-byte and 1,039-byte replies through temporary JUCE virtual ports |
+| coremidi | Passed | Virtual JUCE endpoints checked notes, performance, panel traffic, selector messages, Single C017 and Multi B008, distinct part channels, all three read requests, the exact temporary Init and synthetic replies. |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
 
-### Shared channels and Initialise
+### Firmware 126.778, USB channels and Initialise
 
-The CoreMIDI loopback repeated the Multi to Single transition with all three channel settings at 1. The receiving virtual port checked the three mode controllers on channel 1, a Single read, the Bank D and D127 selection bytes and a second Single read. The synthetic instrument returned an Init Patch name. The desktop check covered USB startup at 1/1/1, selecting distinct and shared channels, simulator separation and the D127 choice in both modes.
+The [offline stock firmware tests](../docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests) reproduced 126.778 on the emulated display. With all three channels on 1, Multi ignored Global NRPN 62/0 for Single and menus. Separate A and B channels returned to Single. Both current buffer replies were available in both modes. Sending the temporary Single frame left Multi active. This is emulation evidence only.
 
-Core tests covered the sixteen shared-channel numbers, both part payloads, ambiguous input and edit rejection, a single Global note, mode indications on Global and part channels, a bounded retry and cancellation, program echo, mismatched Init readback, another explicit slot and an independent Multi Init. These checks leave hardware acceptance open.
+The desktop test clicked each of the nine menu targets twice, compared headings and page counts, then injected corresponding selections and verified no outbound echo. The core exercised data values 0–127, sixteen Global channels and both part routes. Synthetic settings tests check read deadlines, connection changes, malformed replies, live NRPNs and temporary channel collisions. The CoreMIDI loopback guarded the shared route, learned 1/2/3 from a synthetic settings response, switched via B and sent Osc, Mod and Single home. The generated Single Init matched Novation’s 527 bytes exactly. The tests accepted the observed ArpChance normalization, rejected a fake Init name with altered settings and ignored a retired patch read.
 
 ### Unison, display and Value
 
@@ -41,7 +41,7 @@ Literal fixtures cover the 47 panel and 90 menu mappings. The core exercises all
 
 ### Keyboard, indicator and modulation checks
 
-The 0.9.5 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Interactive mode dialog choices and physical synth responses need manual verification.
+The 0.9.6 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Interactive mode dialog choices and physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 
@@ -57,7 +57,7 @@ These are transport and display checks. The per-parameter coverage table covers 
 
 ### Initialise and matrix
 
-The desktop checks include the simulator Initialise button, patch lock, source toggle on Row 2, destination and depth selection, and edits through Value −/+ on every matrix field. Literal message tests use the Part B channel and check part isolation. The core suite exercised an idle Single reset, a one-part Multi reset, a newer observation during a read, a stale Multi reply after switching to Single, timeout, opt-out, note gating and simulator Init values. Core tests also checked the exact D000 bank and program sequence, the response from a simulated overwritten slot and a retained wheel setting during idle checks. The desktop test covered numeric depth entry without a previous patch read. The Bank D confirmation dialog and physical changes on an instrument remain untested.
+The desktop checks include simulator Initialise, patch lock, source toggle on Row 2, destination and depth selection and edits through Value on matrix fields. Literal fixtures check part isolation. The core covers temporary Single Init with Auto-read on and off, failures, user patch protection, Multi D127 selection and readback. Physical patch contents and audible results are unverified.
 
 ### Automatic reads
 

@@ -165,6 +165,12 @@ bool Devices::readCurrent(BufferMode mode) {
     return true;
 }
 
+bool Devices::initialiseSingle() {
+    if (!input || !output || portsChanged || queue->dropped.load()) return false;
+    output->sendMessageNow(juce::MidiMessage(singleInitFrame.data(),int(singleInitFrame.size()),0.0));
+    return true;
+}
+
 bool Devices::send(const std::array<std::uint8_t, 3>& cc) {
     if (!output || portsChanged || queue->dropped.load() || (cc[0] & 0xF0) != 0xB0
         || cc[1] > 127 || cc[2] > 127)

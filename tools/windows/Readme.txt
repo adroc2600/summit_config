@@ -1,4 +1,4 @@
-Summit Studio 0.9.5 | Windows 11 x64 development preview
+Summit Studio 0.9.6 | Windows 11 x64 development preview
 
 Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
@@ -23,21 +23,21 @@ Sent is an unconfirmed request. Check the display on the instrument.
 In USB MIDI select both Summit ports. Match Single or Multi and the channels.
 Auto-read requests the current sound on connection and patch changes. It
 works with parameter output off. Enable it manually for other port names.
-Master Volume shows HW. M indicates a manual estimate only.
+Master Volume shows HW. The manual marker is only in the simulator.
 If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
-select Part A or Part B to inspect each sound. USB starts at 1/1/1.
-Match the three channels to the Summit. One shared channel supports mode
-changes, whole patches, reads and Global notes. Use three distinct channels
-on both devices for live Multi part edits, wheels and Animate.
+select Part A or Part B to inspect each sound. Auto-read checks channels.
+Set Summit Settings page 4 to Global 1, Part A 2 and Part B 3. Use
+Read channels in app Settings to match. With all channels on 1, Multi
+ignores the Single and menu requests. Press Single on the Summit to exit.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.
 Save edits first. Click Single to request a return via the selected part.
 The app can retry once if Auto-read gets no reply and the route stays idle.
 On Summit USB, automatic reads also check for changes while idle.
-Initialise requests a confirmed Bank D slot, normally D127. Auto-read
-checks the returned name. A mismatch lets you choose another slot on the
-next attempt. Both parts change in Multi. No patch is saved.
+Confirm Single Initialise to replace unsaved edits with the temporary
+Novation Init Patch. Auto-read checks its name and mapped values. Multi
+Initialise loads both parts from a Bank D slot, normally D127.
 Use Osc, Env, LFO and Mod on the panel to browse the display. Click a
 switch to cycle, or select the printed choice or its lamp directly.
 Select a row and use Value -/+ to edit, or Page to browse. In Mod Map
@@ -53,8 +53,8 @@ Voice Mode for each part. Settings includes an optional Computer note tone.
 
 Value shows the active row or temporary control. Dragging Value on the
 patch page previews a selection until release. Save edits before switching.
-Incoming MIDI changes can select a row. Open the same menu on each device
-to compare screens. The physical display has separate navigation.
+The nine menu buttons above the display select Summit 2.2 sections both
+ways. Page numbers, cursor positions and temporary messages can differ.
 Menus opens the searchable field list. See USER_GUIDE.md for slot linking.
 
 Front Panel graphs estimate filter, envelope and LFO movement from the
@@ -63,7 +63,7 @@ use the selected output independently of parameter output. Use Hold for
 latched Animate or hold an on-screen note and press 1 or 2 on your keyboard.
 See the small panel display or search for Animate in Mod Map.
 Animate presses use 127 by default. Clear Animate press 127 to send 1.
-Incoming mapped edits select app menu rows. Open hardware menus separately.
+Incoming mapped edits can select the corresponding app menu row.
 
 Optional check: Close the app and run Check.cmd in this folder. This runs
 offline protocol, capture and panel checks and prints a path to temporary

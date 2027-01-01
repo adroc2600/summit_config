@@ -1,7 +1,7 @@
 section,button,action,parameter_ids,behavior
-Master,Initialise,Patch selection,,Confirm a Bank D program and check the returned name with Auto-read. Multi replaces both parts.
+Master,Initialise,Confirmed Init,,Temporary Novation Init Patch in Single. Bank D in Multi replaces both parts. Check readback before editing.
 Master,Compare,App display,,Hold to compare known reference controls and lamps. Release to return.
-Master,Single,Mode request,,"With firmware 2.2 or later, request Single on the selected part channel or open the current page. Supports a shared channel and a single idle retry. Follows routed mode messages."
+Master,Single,Mode request,,Firmware 2.2 return on the selected part channel. Use distinct channels. On a shared channel press Single on the instrument.
 Master,Multi,Mode request,,"With firmware 2.2 or later, confirm a switch or open the current mode page. Follows matching mode NRPN input."
 Master,Patch -,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
 Master,Patch +,Patch selection,,Steps immediately on Global unless patches are locked. Incoming bank and program events change the displayed selection.
@@ -10,15 +10,15 @@ Menu,Row 3,App display,,Selects a display row. Opens patch details from the home
 Menu,Row 4,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Page Previous,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
 Menu,Page Next,Navigation,mod_matrix_selection,Browses app pages. In Mod with edits enabled selects the main modulation slot over MIDI.
-Menu,Osc,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Env,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,LFO,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Arp/Clock,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Voice,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,FX,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,FX Mod,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
-Menu,Settings,App display,,Opens the corresponding app pages. The Summit screen has separate navigation.
+Menu,Osc,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,Env,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,LFO,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,Arp/Clock,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,Mod,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,Voice,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,FX,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,FX Mod,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
+Menu,Settings,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
 Menu,Value -,Contextual,,Adjusts the displayed parameter or selected matrix field. On the patch screen it changes the selected patch number or bank.
 Menu,Value +,Contextual,,Adjusts the displayed parameter or selected matrix field. On the patch screen it changes the selected patch number or bank.
 Menu,Save,File export,,Export the last received current patch unchanged. Store to memory on the Summit.

@@ -31,8 +31,11 @@ struct Note {
     }
 };
 
-// Firmware 2.2 uses Global for Multi and a part channel for Single.
-std::array<CC,3> modeMessages(int channel,bool multi);
+// Firmware 2.2 panel selector order, including the two home screens.
+inline constexpr std::array<std::string_view,11> summitScreens{
+    "Single","Multi","Osc","Env","LFO","Arp/Clock","Mod","Voice","FX","FX Mod","Settings"
+};
+std::array<CC,3> screenMessages(int channel,int screen);
 
 struct PatchSlot {
     int bank, number; // A-D = 1-4, program = 0-127
@@ -66,7 +69,7 @@ bool writable(int index);
 std::vector<CC> encode(int index, int channel, int raw);
 std::string hex(std::span<const Byte> bytes);
 
-enum class Event { invalid, other, note, pitch, modulation, cc, selector, nrpn, mode, pair, bank, program, sysex, reset };
+enum class Event { invalid, other, note, pitch, modulation, cc, selector, nrpn, mode, menu, channelSetting, pair, bank, program, sysex, reset };
 
 struct Decoded {
     Event type = Event::invalid;

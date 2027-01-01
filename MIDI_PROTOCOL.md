@@ -15,13 +15,16 @@ All channels are displayed as 1–16. Hex bytes below use channel 1. Controller 
 | Sound menu | [Editor allowlist](research/editor.csv) | Value edits a linked parameter on the explicit part. Gate tuning table selection on 2.1 or later. |
 | Other NRPNs and enumerations | Per inventory | Decode complete selector sequences, display numeric data and documented names. No writes or implied option order. |
 | Bank and program | Officially documented events | On explicit selection send CC 0 = 0, CC 32 = 1–4 for A–D, then Cn pp for 0–127 on Global per [Novation](https://support.novationmusic.com/hc/en-gb/articles/360013245540-Automating-Bank-and-Patch-Changes-to-the-Peak-Summit-in-Logic-Pro-X). A relevant PC invalidates the sound context. Single and Multi share the selection UI. Loading a program leaves the mode unchanged. No part-specific program is sent. |
-| Single/Multi channel assignment | Officially documented | Explicit Global in Single and either A or B in Multi. Require distinct channels for Multi part edits. A shared channel supports mode selection, whole programs, notes and reads. |
+| Single/Multi channel assignment | Officially documented | Use Global in Single. Multi requires explicit part channels for panel selection and a return to Single. A shared channel still supports whole programs, Global notes and reads. |
 | Absolute physical position or instantaneous modulation | Unsupported or unavailable | A CC is a parameter observation only. |
 | Backup menu to USB | Officially documented | Preserve all frames. Apply only supported Single and current Multi layouts to the read-only snapshot layer. |
 | Current Single or Multi request | Two independent Summit references. Hardware check pending | Fixed current reads on connection, selection, explicit retry and eligible idle checks. See below. |
-| Identity, firmware/mode detection, stored requests, Multi banks and settings interpretation | Hardware verification required | Endpoint names are hints. No probing. |
+| MIDI channel query | Summit Exchange and stock 2.2 emulation | Read only Global, Part A and Part B. |
+| Single Initialise | Components file and stock 2.2 emulation | One immutable temporary sound after explicit confirmation. |
+| Panel menus | Stock 2.2 emulation | NRPN 62/0, values 2–10. Physical checks pending. |
+| Identity, firmware/mode detection, stored requests and Multi banks | Hardware verification required | Endpoint names are hints. No discovery commands. |
 | Unknown dump fields, category codes, checksums and other layouts | Hardware verification required | Preserve bytes including F0 and F7. A valid MIDI frame is insufficient evidence of a Summit patch. |
-| Global configuration writes, wavetable transfers, patch/bank writes, all other SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
+| Global configuration writes, wavetable transfers, stored patch/bank writes, all other SysEx transmission | Unsupported or unavailable in this release | No send path. Use the instrument or Components separately. |
 
 ## Panel switches and readback
 
@@ -31,19 +34,23 @@ Selecting USB MIDI enables parameter output by default for an open Summit-named 
 
 A pending intent is visible immediately. A valid later observation on that part supersedes it. An explicit current read can replace a submitted value only when the request came after submission and the field is available. Stored files, absent fields and replies to older reads cannot confirm a send. Switching an individual control never requests a dump.
 
-## Shared USB channels
+## USB channels
 
-Global, Part A and Part B can be identical in the app. Default USB channel 1 for all three reflects the requested setup. Other shared channels 1–16 and three distinct channels are also supported. These are app configurations. The Summit’s own setup remains unchanged. Partial collisions block Multi routing. On a shared Multi route there is no unique part destination for incoming channel messages. Keep per-part edits, performance gestures and app layout overrides disabled. Use the separate payloads of the current Multi reply to populate both parts. Send one note on Global and treat observed programs there as Global. Verify hardware behavior for the exact firmware and layout.
+With Auto-read on, a named Summit USB pair gets a fixed settings request on connection or when re-enabling Auto-read. **Read channels** is the explicit retry. The complete message is `F0 00 20 29 01 11 01 33 44 00 00 00 00 00 F7`. A 527-byte valid Summit reply has command 04, zero bytes 9–13 and zero-based channel values 0–15 at absolute indices 31 (Global), 57 (A), 58 (B). Use these only for a solicited settings response within 1,800 ms. Retire stale requests across reconfiguration. A timeout leaves manual routing available. These messages never select a patch or write settings. See [evidence and reproduction](docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests).
+
+Live Settings edits arrive on the previous Global channel as NRPN 64/15 (Global), 64/41 (Part A), 64/42 (Part B). Add one to values 0–15. Invalidate queued work before changing routes. Partially overlapping Multi channels suspend output. An all-shared route supports whole programs, current reads and Global keyboard notes. Global has priority in Multi and drops panel NRPNs. Block the return to Single, outbound menu changes and part edits on that route. A physical Single selection still works. Use separate channels for these controls.
 
 ## Initialise
 
-The [factory Init action](docs/TRANSFER_RESEARCH.md#matrix-and-initialise) uses the existing Global bank and program path, normally CC 0 value 0, CC 32 value 4, Program Change 127 (D127). It requires confirmation, respects the patch lock and skips Bank D slots with conflicting known labels. Prefer a matching imported Single or local label and search from D127 down. When Auto-read is enabled compare the requested current reply’s name to Init Patch or Init Multi. A mismatch excludes the slot for the next explicit attempt in the same mode and connection. Never assume an Init value from a program number or name. A received change to Init Patch can clear the previous Single slot and label. A change to Init Patch on just one Multi part resets its reference independently.
+The confirmed Single action uses the [fixed Novation Init Patch](docs/TRANSFER_RESEARCH.md#matrix-and-initialise). The 527-byte frame begins with `F0 00 20 29 01 11 01 33`, has zeros at indices 8–15 and ends with F7. Command 00 addresses the temporary buffer. No bank or PC is sent. The device method has no data argument. Require both ports, Single, a valid route, explicit confirmation, patch permission, no pending selection or partial message and no file preview. Invalidate the previous sound only after submission. Do not infer a slot. A matching readback requires the name Init Patch and all 290 mapped fields. Stock 126.778 returned ArpChance 100 for the template’s 0. Accept either and display the received value.
+
+Multi Initialise retains the confirmed Bank D selection on Global, normally CC 0 = 0, CC 32 = 4, PC 127. Accept Init Multi or the matching numbered factory name on readback. A different title excludes that slot for the next attempt on the same connection. This replaces both parts. The local simulator uses its offline Init state.
 
 ## Single and Multi buttons
 
-The [Summit 2.2 release notes, Switching to Multi Mode via MIDI](https://keyboardchronicles.com/2023/08/13/novation-peak-and-summit-2-2-firmware-release-notes/) describe NRPN 62/0. The [Summit Exchange](https://github.com/digbys202/summit_exchange) implementation also records this selector. On explicit confirmation with valid channels and edits enabled, send CC 99 = 62, CC 98 = 0 and CC 6 = 1 on Global to enter Multi. To return to Single, send the same selector and CC 6 = 0 on either A or B. Single uses the selected Multi part without prompting. A retry from Single uses Part A. Each request uses one channel. These are decimal bytes. With all three channels on 1, return to Single with `B0 63 3E`, `B0 62 00`, `B0 06 00` in hex.
+The [Summit 2.2 release notes, Switching to Multi Mode via MIDI](https://keyboardchronicles.com/2023/08/13/novation-peak-and-summit-2-2-firmware-release-notes/) specify NRPN 62/0. With parameter output enabled and both ports open, enter Multi on Global with value 1. Return to Single on the selected part channel with value 0. Use Part A for a retry from Single. With Global 1, A 2, B 3, the return through Part A is `B1 63 3E`, `B1 62 00`, `B1 06 00` in hex. With all channels 1 the same sequence on B0 failed in stock firmware emulation.
 
-A sent Single request is provisional. A matching mode indication or a current Single response clears the pending indicator. If Auto-read times out with no matching response, the timer may repeat the original Single request once within four seconds of the first send. This is an app timing choice. The retry uses the same configured part channel. Cancel it on input channel traffic, a new performance gesture or edit, output disarm, Auto-read opt-out, loss or a new context. Never transmit a mode command from the input callback. A readback alone cannot establish the visible OLED page.
+A sent Single request is provisional. A matching incoming mode indication clears the pending marker. A Single buffer read stops retries but cannot prove which mode is active. On timeout the app can retry once on the original part within four seconds. Input, editing, output disarm, opt-out, connection loss or a context change cancels the retry.
 
 On reception, accept the Single NRPN on Global or a routed part. [Summit Exchange, receive_mode_cc](https://github.com/digbys202/summit_exchange) also reports standalone CC 62 value 1 for Single. This provisional indicator only changes a Multi route and is ignored as a mode indicator when preceded by a pending LFO rate MSB on that channel. Never infer Multi from CC 62 value 0, which is a valid rate LSB. The app never sends a bare mode CC.
 
@@ -71,7 +78,23 @@ The Arp Type and Octave editors use numeric codes. Filter CC 78 follows the modu
 
 The Value encoder uses the selected field’s existing mapping. On the patch display the app previews a number or bank while dragging. Only release can request the destination via the existing patch selection path. A transient knob or fader value takes priority for both Value controls. The firmware 2.1 chart has no Master Volume readback. Mixer Patch Level (NRPN 0/41) is a distinct sound parameter. Neither that field nor channel volume establishes the position of the physical volume knob.
 
-For page navigation, Value edits the selected eligible sound field and Page changes pages. On a matrix page Page selects a slot. Row 2 alternates sources. Rows 3 and 4 select destination and depth for Value. The [Summit hardware overview, Menu buttons](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes local menu toggles. No reviewed MIDI chart entry opens an arbitrary OLED page or streams the LCD. Mod Matrix Selection NRPN 0/125 selects a main slot 0–15. Browsing that slot on the panel can send the selection when armed. It does not edit a modulation route or prove that the hardware has opened Mod.
+### Menu selection
+
+Send a complete NRPN 62/0 only for explicit panel selections. Use Global in Single and the selected part channel in Multi. The hardware emits its menu selections on Global. Observe matching selections even when output is disabled. Never echo them. A second press selects home with value 0 in Single or 1 in Multi, preserving the current sound context. Repeating a menu value leaves the firmware in that section.
+
+| Data entry (decimal) | Panel button |
+|---|---|
+| 2 | Osc |
+| 3 | Env |
+| 4 | LFO |
+| 5 | Arp/Clock |
+| 6 | Mod |
+| 7 | Voice |
+| 8 | FX |
+| 9 | FX Mod |
+| 10 | Settings |
+
+The [hardware overview, Menu buttons](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes the buttons. The [stock firmware tests](docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests) establish the selector order. Osc on Single channel 1 sends `B0 63 3E`, `B0 62 00`, `B0 06 02`. There is no general OLED stream. Page and row navigation is local except for supported field changes and main modulation slot selection (NRPN 0/125). Save never sends this selector.
 
 ## Current buffer read
 

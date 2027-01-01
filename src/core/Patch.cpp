@@ -63,6 +63,14 @@ std::string_view matrixLabel(const MenuField& field, int code) {
     return {};
 }
 
+std::optional<MidiChannels> MidiChannels::parse(std::span<const Byte> bytes) {
+    if (bytes.size()!=527 || !Capture::valid(bytes) ||
+        !std::equal(header.begin(),header.end(),bytes.begin()) || bytes[8]!=4 ||
+        !std::all_of(bytes.begin()+9,bytes.begin()+14,[](Byte b){return b==0;}) ||
+        bytes[31]>15 || bytes[57]>15 || bytes[58]>15) return {};
+    return MidiChannels{bytes[31]+1,bytes[57]+1,bytes[58]+1};
+}
+
 std::optional<SinglePatch> SinglePatch::parse(std::span<const Byte> bytes) {
     if (bytes.size()!=size || !Capture::valid(bytes) ||
         !std::equal(header.begin(),header.end(),bytes.begin()) ||

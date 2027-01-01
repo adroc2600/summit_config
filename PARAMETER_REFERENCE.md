@@ -102,7 +102,7 @@ The 17 alternate knob targets include LFO 4 free rate, six oscillator shape dept
 | LFO 1 and 2 sync rate | CC 81 and 84 | 0–34 |
 | Delay sync time | NRPN 0/94 | 0–18 |
 
-The two [local controls](research/local_controls.csv) are Master Volume and Arp Tempo. The first has no patch value. The latter displays a tempo from the sound when available. Neither sends MIDI.
+The two [local controls](research/local_controls.csv) are Master Volume and Arp Tempo. Master Volume has no patch value or USB estimate. A manual marker is available offline. The latter displays a tempo from the sound when available. Neither sends MIDI.
 
 ## Inventory and coverage
 

@@ -23,12 +23,17 @@ using MatrixFields=std::array<std::array<const MenuField*,4>,20>;
 const MatrixFields& matrixFields();
 std::string_view matrixLabel(const MenuField&, int code);
 
-// The only SysEx operations the adapter can send. See MIDI_PROTOCOL.md.
-enum class BufferMode { single, multi };
+// Fixed read requests. The separate Init frame is pinned by tools/displays.py.
+enum class BufferMode { single, multi, settings };
 constexpr std::array<Byte,15> currentRequest(BufferMode mode) {
     return {0xf0,0x00,0x20,0x29,0x01,0x11,0x01,0x33,
-            Byte(mode==BufferMode::multi ? 0x42 : 0x40),0,0,0,0,0,0xf7};
+            Byte(mode==BufferMode::settings ? 0x44 : mode==BufferMode::multi ? 0x42 : 0x40),0,0,0,0,0,0xf7};
 }
+
+struct MidiChannels {
+    int global, a, b;
+    static std::optional<MidiChannels> parse(std::span<const Byte>);
+};
 
 struct SinglePatch {
     static constexpr size_t size = 527;

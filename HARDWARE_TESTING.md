@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.5 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.6 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -27,12 +27,14 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 5. In Multi first verify one Global note and its matching release with no layout override. Check the audio in Layer, Split and Dual and verify no doubled notes. Then check explicit Layer on both part channels and Split around the first B key. Test changing the boundary and selecting Dual. Verify Note Off on every active channel. Confirm the physical layout stays unchanged.
 6. Open Save on a received sound and export the frame. Compare it byte for byte with the received data. Repeat after a fresh read. Save any work and confirm that the target Bank D slot is still an Init sound before testing. Lock patches and check that Initialise is blocked. Unlock, cancel Initialise and check for no program change. Confirm Initialise and verify the named Global bank and program, then the current reply. Repeat for Init Multi with two expendable parts. No patch write should appear.
 
-## Shared channel 1 and Init readback
+## USB channels, menus and Initialise
 
 1. Save work first. Record the instrument build and the firmware release shown by Components. Match Global, Part A and Part B to 1 on both sides. Use CC/NRPN and Bank/Patch Rec+Tran. Compare the two Multi parts with the current reply. Play one note and verify one Note On and one release.
-2. From Multi press Single and monitor `B0 63 3E`, `B0 62 00`, `B0 06 00`. Check the physical Single lamp and a fresh Single reply. On a silent test port verify at most one retry, and none after an edit, disarm or channel change.
-3. Confirm that the offered destination still contains a factory Init sound. On a factory bank expect D127, `B0 00 00`, `B0 20 04`, then `C0 7F`. Check the received name and sound on the instrument. A non-Init response should display the returned name and exclude that slot on the next explicit attempt. With patch lock on, verify zero selection messages.
-4. Verify that a shared-channel incoming knob message cannot change either part directly. Confirm a subsequent Multi read updates the correct part. Restore separate channels on both devices and verify independent A and B editing.
+2. Connect with Auto-read on. Expect one settings request (44 hex) and a current read. Check that **Read channels** retrieves the three values and the app sends no configuration changes. In shared Multi press Single in the app. Expect guidance and no false transition. Press Single on the instrument to return.
+3. Select Part A 2 and Part B 3 on Summit Settings page 4. Verify both app fields follow the encoders. Repeat the read. From Multi Part A expect `B1 63 3E`, `B1 62 00`, `B1 06 00` for Single. Check again via Part B on B2. Confirm the mode on the physical display. Record any discrepancies.
+4. With an expendable sound in Single, check patch lock and Cancel send nothing. Confirm Initialise once. Expect only the fixed 527-byte temporary frame and an optional current read. Compare the payload with the [Novation reference](docs/TRANSFER_RESEARCH.md#matrix-and-initialise). Check Init Patch, the mapped settings and ArpChance. Reselect the original stored program to verify no overwrite.
+5. In Multi, confirm the offered Bank D destination contains Init Multi. On factory D127 expect `B0 00 00`, `B0 20 04`, then `C0 7F`. Check both parts and the name. Verify no Single frame was sent.
+6. Verify that a shared-channel incoming knob message cannot change either part directly. Confirm a subsequent Multi read updates the correct part. Restore separate channels on both devices and verify independent A and B editing.
 
 ## Two-way switch checks
 
@@ -52,8 +54,8 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 
 1. Save edits first and keep the monitoring level low. In Single Poly hold one key and choose each Unison setting on Voice page 1. Compare the encoder, menu and LED count with 1, 2, 3, 4 and 8. Check another held note, all three mono modes, release and the 16-light limit. Record release tails separately.
 2. In a Multi Layer test A at 2 and B at 4. One Global key should light two blue and four orange lamps. Check part-channel notes and the eight-light limit on each row. Confirm that MIDI echo does not double the count.
-3. For each menu button compare a press alone with a mapped value change. Record any navigation-only traffic with firmware, port and channel. Select Unison, move Resonance and check that Value edits Resonance during the temporary readout. After the timeout check Unison again. Confirm the new readout agrees with the selected row on both matrix sources, destination and signed depth. Check that inbound changes generate no echo.
-4. Check the home patch and bank readouts. A drag must send no program before release. Cancel the selection or lock patches to block it. Verify that Master Volume shows HW until marked manually, that a marker sends nothing and that changing Patch Level leaves the marker alone.
+3. With distinct channels, compare each of the [nine menu selectors](MIDI_PROTOCOL.md#menu-selection) in both directions. Press the button again to return to the correct home screen. Verify Save, Page, row selection and received selections never emit menu requests. Test Single Global and both Multi parts. Repeat with output off and check incoming display changes. Record any page or cursor differences. Select Unison, move Resonance and check that Value edits the visible setting. Check both matrix sources, destination and signed depth.
+4. Drag the patch encoder and verify no program leaves before release. Check patch lock. Verify Master Volume shows HW without a pointer or manual edit on USB. Change Patch Level and check HW is unchanged. In the simulator confirm the manual M label.
 
 ## Controlled test
 
@@ -103,7 +105,7 @@ Protect unsaved edits and keep parameter output disabled. Use an independent mon
 | 9 | Matrices | All 16 main and four FX slots checked independently | Gated on addresses and enums |
 | 10 | Part isolation | A/B before and after in all three Multi layouts | Not run |
 | 11 | Save and export | Raw export byte identity, unknown regions preserved after codec changes | Raw untested. Modified export gated |
-| 12 | Read safety | Independent monitor sees only the fixed read when enabled and silence on passive connect, Backup and export | Not run |
+| 12 | Read safety | Monitor only the three fixed read requests. In a separate confirmed Single Init test allow exactly the fixed temporary sound. No settings or stored writes. |
 
 ## Files to provide for Phase 3
 

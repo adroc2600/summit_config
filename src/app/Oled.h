@@ -116,22 +116,50 @@ public:
                 add("OSC COMN 1",3);
                 add("OSC COMN 2",3);
                 for (int n=1;n<=3;++n) for (int i=0;i<2;++i) add("OSCILLATOR "+String(n),3);
+                pages.push_back({"USER WAVES",{}});
             } else if (menu=="Env") {
                 for (auto title:{"AMP ENVELOPE","MOD ENVELOPE 1","MOD ENVELOPE 2"}) {
                     add(title,2); add(title,3);
                 }
-                add("ANIMATE 1",2); add("ANIMATE 2",2);
+                add("ANIMATE 1 ENVS",2); add("ANIMATE 2 ENVS",2);
             } else if (menu=="LFO") {
                 for (int n=1;n<=2;++n) for (int count:{3,2,2}) add("LFO "+String(n),count);
                 for (int n=3;n<=4;++n) for (int i=0;i<2;++i) add("LFO "+String(n),3);
             } else if (menu=="Voice") {
                 for (int count:{2,3,2,3,2}) add("VOICE",count);
+            } else if (menu=="Arp/Clock") {
+                add("CLOCK",3);
+                for (int count:{3,3,2}) add("ARP",count);
+            } else if (menu=="FX") {
+                add("FX GLOBAL",3);
+                for (int count:{3,2}) add("CHORUS",count);
+                for (int i=0;i<3;++i) add("DELAY",3);
+                for (int count:{3,3,2}) add("REVERB",count);
+            } else if (menu=="Settings") {
+                // The inventory lists actions separately. Place Go on its
+                // corresponding page. Save is a button outside this menu.
+                auto action=[&](std::string_view group) -> const MenuField* {
+                    for (auto* f:fields) if (f->group==group && f->field=="Go") return f;
+                    return nullptr;
+                };
+                add("SYSTEM",3); add("SYSTEM",3); add("SYNTH",3);
+                add("MIDI CHANNEL",3); add("MIDI CONTROL",2); add("MIDI ENABLE",2);
+                add("PEDAL SW SENSE",2); add("PEDAL SW MODE",2);
+                add("MISC SETTINGS",3);
+                pages.push_back({"POT CALIBRATE",{nullptr,nullptr,action("Pot calibration")}});
+                add("MISC SETTINGS",2); add("OUTPUT ROUTING",3);
+                add("FX ROUTING",2); add("FX SOURCES",2); add("EXTERN. FX DRY",2);
+                add("BACKUP",2);
+                pages.back().rows.push_back(action("Backup"));
+                add("KEYBOARD",2);
+                while (next<fields.size() && !fields[next]->group.starts_with("Tuning table")) ++next;
+                for (int i=1;i<=16;++i) add("TUNINGTABLE "+String(i),3);
             } else {
                 while (next<fields.size()) {
                     auto group=fields[next]->group;
                     int n=1;
                     while (n<3 && next+n<fields.size() && fields[next+n]->group==group) ++n;
-                    add((menu=="Arp/Clock" ? menu : str(group)).toUpperCase(),n);
+                    add(str(group).toUpperCase(),n);
                 }
             }
         }
@@ -149,10 +177,11 @@ public:
     }
     static String fieldValue(const Session& session,Part part,const MenuField& f,const String& title) {
         if (f.menu=="Save" && f.field=="Name") return title;
-        if (f.menu=="Settings" && f.group=="MIDI" && session.routing.valid()) {
-            if (f.field=="Globl Chan") return String(session.routing.global)+" app";
-            if (session.routing.multi && f.field=="PartA Chan") return String(session.routing.a)+" app";
-            if (session.routing.multi && f.field=="PartB Chan") return String(session.routing.b)+" app";
+        if (f.menu=="Settings" && f.group=="MIDI") {
+            auto suffix=session.channelStatus()==ChannelRead::received ? "" : " app";
+            if (f.field=="Globl Chan") return String(session.routing.global)+suffix;
+            if (f.field=="PartA Chan") return String(session.routing.a)+suffix;
+            if (f.field=="PartB Chan") return String(session.routing.b)+suffix;
         }
         return oledValue(session,part,f);
     }
@@ -220,7 +249,10 @@ public:
             auto& p=pages[size_t(page)];
             auto number=String(page+1)+"/"+String(size());
             result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
+            if (p.title=="USER WAVES") result[1]="Use Summit to edit";
+            if (p.title=="POT CALIBRATE") result[1]="Set Pots to Centre";
             for (int i=0;i<int(p.rows.size());++i) {
+                if (!p.rows[size_t(i)]) continue;
                 auto& f=*p.rows[size_t(i)];
                 auto value=fieldValue(session,part,f,title);
                 if (const auto* s=session.menuState(part,f); s && s->pending) value="~"+value;

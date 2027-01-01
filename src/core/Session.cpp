@@ -26,7 +26,9 @@ int Routing::modeChannel(Part source, bool nextMulti) const {
     // Validate all three channels even when retrying a mode already selected locally.
     auto both=*this;
     both.multi=true;
-    if (!both.valid()) return 0;
+    // Multi dispatches Global before either part. It drops panel NRPNs
+    // on that path even if both parts have the same channel as Global.
+    if (!both.valid() || (!nextMulti && shared())) return 0;
     return nextMulti ? (source==Part::single ? global : 0) : both.channel(source);
 }
 
@@ -70,6 +72,9 @@ void Session::invalidate() {
     wheels={};
     keyboardLayout=-1;
     panelInput.reset();
+    incomingScreen={};
+    settingsRow=0;
+    if (channels==ChannelRead::queued || channels==ChannelRead::waiting) channels=ChannelRead::idle;
     enable(false);
     states = {};
     fourth={};
@@ -99,6 +104,7 @@ void Session::invalidate() {
 
 void Session::configure(Routing config, bool simulation, bool online, bool firmware, TimeMs now) {
     invalidate();
+    channels=ChannelRead::idle;
     autoRead=false;
     playing={};
     gestures={};
@@ -168,6 +174,7 @@ Session::Keys Session::keys(std::optional<Part> part) const {
 }
 
 void Session::enable(bool on) {
+    resumeChannelEdits=false;
     armed = on && connected && routing.valid() && !selection && !preview;
     if (!armed) {
         retrySingle.reset();
@@ -185,7 +192,7 @@ void Session::enable(bool on) {
 
 bool Session::canEdit(Part part, int id) const {
     if (preview || selection || !connected || !routing.channel(part) || id < 0 || id >= int(registry.size())) return false;
-    if (registry[id].localOnly()) return true;
+    if (registry[id].localOnly()) return simulated || registry[id].id!="local_master";
     if (routing.sharedMulti()) return false;
     return armed && writable(id)
         && (firmware21 || registry[id].firmware != "2.1");
@@ -445,7 +452,21 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
         if (decoded.type==Event::pitch || decoded.type==Event::modulation)
             observePerformance(*target,decoded.type==Event::pitch ? Gesture::pitch : Gesture::modulation,decoded.value,now,false);
     }
-    if (decoded.type==Event::mode) {
+    if (decoded.type==Event::channelSetting) {
+        if (!simulated && connected && !preview && decoded.channel==routing.global) {
+            auto next=routing;
+            int& channel=decoded.index==1 ? next.a : decoded.index==2 ? next.b : next.global;
+            channel=decoded.value;
+            applyChannels(next,now);
+            incomingScreen="Settings";
+            settingsRow=decoded.index;
+        } else decoded.text+=" / outside route";
+    } else if (decoded.type==Event::menu) {
+        settingsRow=0;
+        if (connected && !preview && routing.valid() && (target || decoded.channel==routing.global))
+            incomingScreen=summitScreens[decoded.value];
+        else decoded.text+=" / outside route";
+    } else if (decoded.type==Event::mode) {
         // A return to Single can be reported on Global or the active part.
         const bool nextMulti=decoded.value==1;
         const bool source=decoded.channel==routing.global || (!nextMulti && target.has_value());
@@ -456,9 +477,11 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             singleResult=SingleCheck::none;
         auto next=routing;
         next.multi=nextMulti;
-        if (source && !preview && routing.valid() && next.valid() && nextMulti!=routing.multi)
-            enterMode(nextMulti,now);
-        else decoded.text+=" / unchanged or outside route";
+        if (source && !preview && routing.valid() && next.valid()) {
+            if (nextMulti!=routing.multi) enterMode(nextMulti,now);
+            // The hardware sends the current mode again when leaving a menu.
+            if (bytes[1]==6) incomingScreen=summitScreens[decoded.value];
+        } else decoded.text+=" / outside route";
     } else if (decoded.type == Event::reset || (decoded.type == Event::program &&
         (target || decoded.channel == routing.global))) {
         const bool browsing = allowPatches && !selection;
@@ -538,8 +561,32 @@ static constexpr TimeMs settleMs=180, readTimeoutMs=1800;
 
 void Session::enableAutoRead(bool on, TimeMs now) {
     autoRead=on && !simulated && connected && routing.valid();
-    if (!autoRead) {readState=PatchRead::idle; retrySingle.reset();}
+    if (!autoRead) {
+        readState=PatchRead::idle;
+        retrySingle.reset();
+        if (channels==ChannelRead::queued || channels==ChannelRead::waiting) channels=ChannelRead::idle;
+    }
     else if (!hasCurrent() || lastRead<0) requestCurrent(now);
+}
+
+bool Session::requestChannels() {
+    if (simulated || !connected || selection || preview ||
+        channels==ChannelRead::waiting || channels==ChannelRead::queued) return false;
+    channels=ChannelRead::queued;
+    return true;
+}
+
+void Session::applyChannels(Routing next,TimeMs now) {
+    if (routing.global==next.global && routing.a==next.a && routing.b==next.b) return;
+    // The dial can pass through temporarily overlapping channels. Discard
+    // queued edits before changing the destination and suspend invalid routes.
+    const bool editing=armed || resumeChannelEdits;
+    invalidate();
+    routing=next;
+    enable(editing);
+    resumeChannelEdits=editing && !routing.valid();
+    ++channelRevision;
+    if (autoRead && routing.valid()) requestCurrent(now);
 }
 
 bool Session::requestCurrent(TimeMs now) {
@@ -570,6 +617,16 @@ void Session::checkForSilentChanges(TimeMs now) {
 }
 
 void Session::tickRead(TimeMs now, const ReadCurrent& read) {
+    // Replies carry no transaction ID. Let a retired request drain before
+    // reissuing the same command, including across port changes.
+    if (channelsSent>=0 && now-channelsSent>=readTimeoutMs) {
+        channelsSent=-1;
+        if (channels==ChannelRead::waiting) {
+            channels=ChannelRead::failed;
+            record({now,"WARN",0,{},"No settings reply / using app channels"});
+        }
+    }
+    if (channels==ChannelRead::waiting) return;
     auto& sent=readSent[routing.multi];
     if (sent) {
         if (now-*sent<readTimeoutMs) return;
@@ -579,6 +636,18 @@ void Session::tickRead(TimeMs now, const ReadCurrent& read) {
             record({now,"WARN",0,{},wrongModeReply ? "Received only the other patch mode / check Summit mode" :
                                                     "No valid current patch received / check USB ports and mode"});
         }
+    }
+    if (channels==ChannelRead::queued && channelsSent<0 && lastPartial<0 && outgoing.empty()) {
+        if (simulated || !connected || preview || selection || !read || !read(BufferMode::settings)) {
+            channels=ChannelRead::failed;
+            record({now,"WARN",0,{},"Settings request failed / using app channels"});
+        } else {
+            const auto request=currentRequest(BufferMode::settings);
+            channelsSent=now;
+            channels=ChannelRead::waiting;
+            record({now,"OUT",0,Bytes(request.begin(),request.end()),"Read Summit MIDI channels"});
+        }
+        return;
     }
     if (readState!=PatchRead::settling || now<readDue || lastPartial>=0 || !outgoing.empty()) return;
     const auto mode=routing.multi ? BufferMode::multi : BufferMode::single;
@@ -595,6 +664,20 @@ void Session::tickRead(TimeMs now, const ReadCurrent& read) {
 }
 
 void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& decoded) {
+    if (auto settings=MidiChannels::parse(bytes); settings && channelsSent>=0) {
+        if (now<channelsSent || now-channelsSent>=readTimeoutMs ||
+            channels!=ChannelRead::waiting || selection || preview || simulated) {
+            decoded.text="Stale settings reply / ignored";
+            if (now>=channelsSent && channels!=ChannelRead::waiting) channelsSent=-1;
+            return;
+        }
+        channelsSent=-1;
+        applyChannels({routing.multi,settings->global,settings->a,settings->b},now);
+        channels=ChannelRead::received;
+        decoded.text="Summit MIDI channels / Global "+to_string(routing.global)+
+            " / A "+to_string(routing.a)+" / B "+to_string(routing.b);
+        return;
+    }
     auto single=SinglePatch::parse(bytes);
     auto both=MultiPatch::parse(bytes);
     const bool stored=single && single->slot;
@@ -604,6 +687,11 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
     auto& sent=readSent[bool(both)];
     if (isCurrent && !sameMode && sent && now-*sent>=readTimeoutMs) sent.reset();
     const bool requested=isCurrent && sent.has_value();
+    if (!requested && isCurrent && single && initResult==InitCheck::sent &&
+        std::equal(bytes.begin(),bytes.end(),singleInitFrame.begin())) {
+        decoded.text="Unsolicited Init frame / awaiting requested readback";
+        return;
+    }
     if (requested) {
         if (now<*sent) {
             decoded.text="Current patch predates request / ignored";
@@ -648,19 +736,29 @@ void Session::receiveDump(std::span<const Byte> bytes, TimeMs now, Decoded& deco
         readState=PatchRead::idle;
         if (requested) lastRead=now;
         if (single) {
-            singleResult=SingleCheck::none;
+            // Both buffers can be read regardless of the active hardware mode.
+            if (singleResult!=SingleCheck::none) singleResult=SingleCheck::bufferOnly;
             retrySingle.reset();
         }
         if (initResult==InitCheck::sent && !requested) initResult=InitCheck::none;
         if (initResult==InitCheck::sent && requested) {
             const auto& name=both ? both->name : single->name;
-            const bool match=name==(both ? "Init Multi" : "Init Patch");
+            const auto slot=displayedSlot();
+            const bool match=both ? name=="Init Multi" ||
+                (slot && name=="Init Multi 4-"+slot->code().substr(1)) :
+                name=="Init Patch" && std::ranges::all_of(snapshotFields,[&](const auto& field) {
+                    const auto value=single->read(field.payload,field.pair);
+                    // Stock 126.778 returns ArpChance 100 for the template's
+                    // legacy zero. Preserve the reply exactly as received.
+                    return value==field.simulatedInit || (registry[field.parameter].id=="arp_chance" && value==100);
+                });
             initResult=match ? InitCheck::matched : InitCheck::different;
-            if (auto slot=displayedSlot(); slot && slot->bank==4) {
+            if (slot && slot->bank==4) {
                 failedInit[routing.multi][slot->number]=!match;
                 record({now,match?"INFO":"WARN",routing.global,{},"Initialise "+slot->code()+
                     (match ? " / received Init name" : " / unexpected current sound: "+name)});
-            }
+            } else if (single) record({now,match?"INFO":"WARN",0,{},
+                match ? "Single Init name and mapped values match" : "Single Init readback differs"});
         }
         // Keep an unchanged read out of the program browser. Merge it so
         // the hardware can confirm edits even if the value did not change.
@@ -691,19 +789,38 @@ void Session::enterMode(bool nextMulti,TimeMs now) {
     if (autoRead) requestCurrent(now);
 }
 
-bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {
-    const int channel=routing.modeChannel(source,nextMulti);
+bool Session::sendScreen(int channel,int screen,TimeMs now,const Send& send) {
     if (simulated || !connected || !armed || !send || selection || preview || lastPartial>=0 || !channel)
         return false;
-    for (auto cc:modeMessages(channel,nextMulti)) {
+    for (auto cc:screenMessages(channel,screen)) {
         if (!send(cc)) {
             invalidate();
-            record({now,"WARN",channel,{},"Mode switch interrupted / check instrument / output disabled"});
+            record({now,"WARN",channel,{},"Panel request interrupted / check instrument / output disabled"});
             return false;
         }
         record({now,"OUT",channel,Bytes(cc.begin(),cc.end()),
-                nextMulti ? "Request Multi / unconfirmed" : "Request Single / unconfirmed"});
+                "Request "+std::string(summitScreens[screen])+" / unconfirmed"});
     }
+    incomingScreen={};
+    retrySingle.reset();
+    lastActivity=now;
+    return true;
+}
+
+bool Session::selectScreen(Part source,std::string_view name,TimeMs now,const Send& send) {
+    if (routing.sharedMulti()) return false;
+    const auto pos=std::find(summitScreens.begin(),summitScreens.end(),name);
+    if (pos==summitScreens.end()) return false;
+    const int screen=int(pos-summitScreens.begin());
+    // Closing a menu selects the current home. A mode change must go
+    // through switchMode, which retires the old patch context.
+    if (screen<2 && screen!=int(routing.multi)) return false;
+    return sendScreen(routing.channel(source),screen,now,send);
+}
+
+bool Session::switchMode(Part source,bool nextMulti,TimeMs now,const Send& send) {
+    const int channel=routing.modeChannel(source,nextMulti);
+    if (!sendScreen(channel,int(nextMulti),now,send)) return false;
     enterMode(nextMulti,now);
     sentAt=now;
     if (!nextMulti) {
@@ -751,10 +868,27 @@ bool Session::requestPatch(PatchSlot slot, TimeMs now) {
 }
 
 bool Session::canInitialiseFrom(PatchSlot slot) const {
-    if (!slot.valid() || slot.bank!=4 || failedInit[routing.multi][slot.number]) return false;
-    if (const auto* saved=savedSingle(slot); saved && saved->name!="Init Patch") return false;
+    if (!slot.valid() || slot.bank!=4 || (!routing.multi && !simulated) || failedInit[routing.multi][slot.number]) return false;
     if (displayedSlot()!=slot || !hasCurrent()) return true;
-    return routing.multi ? multi->name=="Init Multi" : current->name=="Init Patch";
+    return multi && (multi->name=="Init Multi" || multi->name=="Init Multi 4-"+slot.code().substr(1));
+}
+
+bool Session::initialiseSingle(TimeMs now,const std::function<bool()>& sendInit) {
+    if (simulated || !connected || !allowPatches || routing.multi || !routing.valid() ||
+        selection || preview || lastPartial>=0 || !sendInit) return false;
+    if (!sendInit()) {
+        record({now,"WARN",0,{},"Temporary Single Init was not submitted"});
+        return false;
+    }
+    const bool editing=armed;
+    invalidate();
+    enable(editing);
+    allowPatches=true;
+    initResult=InitCheck::sent;
+    sentAt=now;
+    record({now,"OUT",0,Bytes(singleInitFrame.begin(),singleInitFrame.end()),"Temporary Single Init / unconfirmed"});
+    if (autoRead) requestCurrent(now);
+    return true;
 }
 
 bool Session::requestInitialise(PatchSlot slot,TimeMs now) {

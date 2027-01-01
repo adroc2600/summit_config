@@ -1,5 +1,6 @@
-"""Generate read-only display data from the Summit research inventories."""
+"""Generate display data and the one verified, immutable temporary Single Init."""
 import csv
+import hashlib
 import json
 
 
@@ -11,6 +12,13 @@ def generate(root, indices, output, bindings):
     quote = lambda s: json.dumps(s, ensure_ascii=False)
     output.with_name('Factory.inc').write_text(',\n'.join(map(quote, catalog)) + '\n', encoding='utf-8')
     data = ['inline constexpr SnapshotField snapshotFields[] {']
+    # Fixed default values from the two independent Init templates in
+    # docs/TRANSFER_RESEARCH.md. Never accept a patch, bank or slot as input.
+    payload = bytearray(512)
+    payload[2:18] = payload[397:413] = b'Init Patch      '
+    payload[180] = payload[194] = 1
+    payload[334] = payload[338] = payload[342] = payload[346] = 64
+    payload[413:417] = bytes((64, 127, 0, 60))
     for key, row in bindings.items():
         offset = int(row['payload'])
         if not 0 <= offset < 512 or row['encoding'] not in ('byte', 'pair'):
@@ -19,7 +27,18 @@ def generate(root, indices, output, bindings):
         initial = int(row["sim_init"])
         if not 0 <= initial <= (255 if pair=='true' else 127):
             raise ValueError(key)
+        if pair == 'true':
+            payload[offset:offset+2] = bytes((initial >> 1, (initial & 1) << 6))
+        else:
+            payload[offset] = initial
         data.append(f'    {{{indices[key]}, {offset}, {pair}, {initial}}},')
+    data.append('};')
+    frame = bytes.fromhex('f0 00 20 29 01 11 01 33 00 00 00 00 00 00') + payload + bytes([0xf7])
+    if hashlib.sha256(frame).hexdigest() != 'ea5e41d655f1c250cfe051bcbf16860c3da3884f44a60af41cf789ac317ad2e4':
+        raise ValueError('Temporary Init must match the verified Novation Components Single byte for byte')
+    data.append('inline constexpr std::array<Byte,527> singleInitFrame{')
+    for start in range(0, len(frame), 16):
+        data.append('    ' + ','.join(map(str, frame[start:start+16])) + ',')
     data.append('};')
     with (directory / 'menus.csv').open(encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
