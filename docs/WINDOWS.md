@@ -2,6 +2,10 @@
 
 For a native build use [the Visual Studio instructions](../README.md). JUCE uses WinMM for MIDI. Only the Mac target creates temporary virtual ports. Run `Test.cmd 2026` or `Test.cmd 2022` in a desktop session for seven checks covering generator selection, inventory, research, core, capture, coverage and offline rendering.
 
+## Check the running version
+
+Exit any older instance before launching. For a portable release, extract the whole archive to a fresh folder, run **Summit Studio.exe** and check the version in the title bar and Settings. For a source checkout, **Launch.cmd 2026** checks for missing or older output and uses the Visual Studio 2026 toolchain when rebuilding. A forced build remains available through **Build.cmd 2026**.
+
 ## Selecting Visual Studio
 
 The scripts use the requested year first. Without a year, the Developer Command Prompt sets the version. Otherwise the scripts query [vswhere](https://github.com/microsoft/vswhere/wiki/Find-VC) for installed x64 C++ tools. When both versions are installed, automatic discovery chooses 2026 with CMake 4.2 or later and 2022 with older supported CMake versions.

@@ -189,7 +189,7 @@ class Studio final : public Component, private Timer {
     Routing usbChannels{false,1,1,1};
     unsigned knownChannels=0;
     File channelFile;
-    TextButton sendMode{"Send Single"}, matchChannels{"Use 1 / 2 / 3"}, readChannels{"Read channels"};
+    TextButton sendMode{"Send Single"}, copyStatus{"Copy status"}, readChannels{"Read channels"};
     ToggleButton fm{"Summit firmware 2.1 or later"}, arm{"Enable parameter output"};
     TextButton disconnect{"Disconnect"}, refresh{"Rescan"}, usbEdits{"Connect USB"};
     bool preferEdits=true;
@@ -476,7 +476,7 @@ public:
         for (Component* c : std::initializer_list<Component*>{&baseline,&restore,&move,&patch,&target}) groups[0].push_back(c);
         groups[1] = {&monitor};
         groups[2] = {&setA,&setB,&exportPair,&sample,&partial,&notes,&differences};
-        groups[3] = {&mode,&sendMode,&matchChannels,&readChannels,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames,&monitorTone,&fullScalePads};
+        groups[3] = {&mode,&sendMode,&copyStatus,&readChannels,&endpoint,&inputs,&outputs,&global,&chA,&chB,&fm,&arm,&disconnect,&refresh,&autoRead,&fetchNames,&monitorTone,&fullScalePads};
         for (auto& group : groups)
             for (auto* c : group) addChildComponent(c);
         baseline.onClick = [this] {
@@ -571,6 +571,9 @@ private:
     String patchPosition() const;
     String patchText() const;
     void prepareCapture();
+    String channelSummary() const;
+    String connectionReport() const;
+    String slotSummary(const Session::SlotCheck&) const;
     void prepareSettings();
     void chooseExport(bool pair);
     void refreshDevices(bool force);
@@ -932,7 +935,7 @@ void Studio::chooseExport(bool pair) {
         auto& ui = *safe.getComponent();
         const auto tag = "Summit-" + Time::getCurrentTime().formatted("%Y%m%d-%H%M%S");
         auto file = dir.getNonexistentChildFile(tag, pair ? "" : ".tsv", true);
-        auto meta = String("Summit Studio 0.9.7\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
+        auto meta = String("Summit Studio " SUMMIT_VERSION "\n") + (ui.simulated ? "SIMULATION ONLY" : "MIDI input / opaque SysEx")
             + "\nCaptured via " + ui.inputs.getText() + "\n" + ui.mode.getText() + " / Global "
             + ui.global.getText() + " / A " + ui.chA.getText() + " / B " + ui.chB.getText()
             + "\nExport " + Time::getCurrentTime().toISO8601(true) + "\n" + ui.notes.getText() + "\n";
@@ -952,6 +955,39 @@ void Studio::chooseExport(bool pair) {
             return "Saved " + file.getFullPathName();
         });
     });
+}
+
+String Studio::channelSummary() const {
+    const auto& r=session.routing;
+    const auto status=session.channelStatus();
+    if (status==ChannelRead::waiting || status==ChannelRead::queued) return "Reading channels from the Summit...";
+    const String source=simulated ? "Simulator" : status==ChannelRead::received ? "Summit reported" :
+                        status==ChannelRead::failed ? "No reply / app only" : "App only / unverified";
+    // Use the instrument's row order on Settings 4/33.
+    return source+"    A "+String(r.a)+"    B "+String(r.b)+"    Global "+String(r.global);
+}
+
+String Studio::slotSummary(const Session::SlotCheck& check) const {
+    const String target=check.part==Part::a ? "Part A" : check.part==Part::b ? "Part B" : "Single";
+    auto s=target+" / "+str(registry[check.id].label)+" "+String(check.requested+1);
+    if (!check.observed) return s+" requested / unconfirmed";
+    if (*check.observed==check.requested) return s+" matched the returned value";
+    return s+" requested / Summit returned slot "+String(*check.observed+1);
+}
+
+String Studio::connectionReport() const {
+    String result="Summit Studio " SUMMIT_VERSION " / "+SystemStats::getOperatingSystemName()+"\n";
+    result+="MIDI input "+String(devices.inputOpen()?"open":"closed")+" / output "+
+        String(devices.outputOpen()?"open":"closed")+" / Summit pair "+String(devices.summitPair()?"yes":"no")+"\n";
+    result+=channelSummary()+"\n";
+    result+="App mode "+String(session.routing.multi ? (part==Part::a?"Multi A":"Multi B"):"Single")+
+        " / parameter output "+String(session.armed?"on":"off")+" / auto-read "+String(session.autoReading()?"on":"off")+"\n";
+    if (!session.routing.distinct()) result+="Overlapping channels / Multi to Single unavailable\n";
+    result+=String("Current patch / ")+(session.previewing()?"file preview":session.readStatus()==PatchRead::timedOut?"no reply":
+        session.readStatus()==PatchRead::wrongMode?"wrong buffer":session.readStatus()==PatchRead::failed?"read failed":
+        session.readPending()?"reading":session.hasCurrent()?"received":"no current reply")+"\n";
+    if (auto check=session.lastSlotCheck()) result+=slotSummary(*check)+"\n";
+    return result+str(session.selectorHistory());
 }
 
 void Studio::prepareSettings() {
@@ -981,13 +1017,10 @@ void Studio::prepareSettings() {
     readChannels.onClick=[this] {
         if (devices.inputOpen() && devices.outputOpen() && session.requestChannels()) sync();
     };
-    matchChannels.setTooltip("Set Global 1, Part A 2 and Part B 3 in this app. First set these channels on Summit Settings page 4.");
-    matchChannels.onClick=[this] {
-        global.setSelectedId(1,dontSendNotification);
-        chA.setSelectedId(2,dontSendNotification);
-        chB.setSelectedId(3,dontSendNotification);
-        chB.onChange();
-        message("App channels set to Global 1, A 2 and B 3. Match them on Summit Settings page 4 and save the settings.");
+    copyStatus.setTooltip("Copy version, MIDI connection, channels and recent panel requests. No names, notes or patch data.");
+    copyStatus.onClick=[this] {
+        SystemClipboard::copyTextToClipboard(connectionReport());
+        message("Connection status copied. Patch names, notes and SysEx data are excluded.");
     };
     mode.setTooltip("Switch immediately with parameter output on. Set separate part channels and save edits first.");
     mode.onChange = [this] {
@@ -1157,7 +1190,8 @@ void Studio::rememberChannels() {
     if (simulated) return;
     auto channels=session.routing;
     channels.multi=true;
-    if (!channels.valid()) return;
+    if (!channels.valid() || (channels.global==usbChannels.global &&
+        channels.a==usbChannels.a && channels.b==usbChannels.b)) return;
     usbChannels=channels;
     if (channelFile!=File{} && (channelFile.getParentDirectory().createDirectory().failed() ||
         !channelFile.replaceWithText(String(channels.global)+" "+String(channels.a)+" "+String(channels.b))))
@@ -1278,11 +1312,12 @@ void Studio::sync() {
     partial.setEnabled(online);
     exportPair.setEnabled(!session.capture.b().empty());
     sendMode.setVisible(page==3 && !simulated);
-    matchChannels.setVisible(page==3 && !simulated);
-    matchChannels.setEnabled(!session.patchPending() && !session.previewing());
+    copyStatus.setVisible(page==3 && !simulated);
     const auto channelState=session.channelStatus();
     const bool reading=channelState==ChannelRead::queued || channelState==ChannelRead::waiting;
-    readChannels.setVisible(page==3 && !simulated);
+    const bool needsChannels=browser && !detailed() && online && !session.previewing() &&
+        (!session.routing.distinct() || reading || channelState==ChannelRead::failed);
+    readChannels.setVisible(!simulated && (page==3 || needsChannels));
     readChannels.setButtonText(reading ? "Reading..." : channelState==ChannelRead::failed ? "Retry channels" : "Read channels");
     readChannels.setEnabled(!reading && !session.patchPending() && !session.previewing() && devices.inputOpen() && devices.outputOpen());
     sendMode.setButtonText(session.routing.multi ? "Send Multi" : "Send Single");
@@ -1318,6 +1353,8 @@ void Studio::timerCallback() {
         const auto contextBeforeInput=session.contextId;
         const auto beforeSingle=session.singleCheck();
         const auto beforeInit=session.initCheck();
+        const auto beforeChannels=session.channelStatus();
+        const auto beforeSlot=session.lastSlotCheck();
         const auto previousInput=session.lastPanelInput();
         const auto dropped = devices.takeDropped();
         if (dropped > 0) session.loss(dropped,now);
@@ -1331,7 +1368,10 @@ void Studio::timerCallback() {
         }
         if (auto input=session.lastPanelInput(); input && (!previousInput || input->revision!=previousInput->revision)) {
             const auto control=str(registry[input->id].label)+" on MIDI channel "+String(input->channel);
-            if (!input->part)
+            if (input->sharedSlot)
+                message(str(registry[input->id].label)+" "+String(*input->sharedSlot+1)+
+                        " on shared MIDI. Showing the app's selected part. Choose separate channels to edit it.");
+            else if (!input->part)
                 message(control+" is outside the current route. Match the mode and channels in Settings.");
             else if (input->part!=part)
                 message(control+" changed. Select Part "+(*input->part==Part::a ? "A" : "B")+" to see it.");
@@ -1340,6 +1380,10 @@ void Studio::timerCallback() {
                 if (page==4) menus.follow(input->id);
             }
         }
+        if (auto check=session.lastSlotCheck(); check && check->observed && (!beforeSlot || !beforeSlot->observed))
+            message(slotSummary(*check));
+        if (beforeChannels!=ChannelRead::received && session.channelStatus()==ChannelRead::received)
+            message(channelSummary()+(session.routing.distinct() ? "   /   Separate channels" : "   /   Set A 2, B 3, Global 1 on Summit Settings 4/33."));
         if (beforeSingle!=session.singleCheck() || beforeInit!=session.initCheck()) readFeedbackUntil=now+4000;
         // Only neutralize gestures the app actually started on the old sound.
         if (contextBeforeInput!=session.contextId) releasePerformance();
@@ -1484,8 +1528,9 @@ void Studio::resized() {
     mode.setBounds(field(right,83).withTrimmedRight(148));
     sendMode.setBounds(field(right,83).removeFromRight(138));
     global.setBounds(field(right,163).withTrimmedRight(294));
-    readChannels.setBounds(field(right,163).withTrimmedRight(148).removeFromRight(138));
-    matchChannels.setBounds(field(right,163).removeFromRight(138));
+    readChannels.setBounds(page==0 ? Rect(getWidth()-162,getHeight()-43,138,34)
+                                   : field(right,163).withTrimmedRight(148).removeFromRight(138));
+    copyStatus.setBounds(field(right,163).removeFromRight(138));
     chA.setBounds(field(right,243).withWidth(right.getWidth()/2-6));
     chB.setBounds(field(right,243).withTrimmedLeft(right.getWidth()/2+6));
     fm.setBounds(field(right,304));
@@ -1513,11 +1558,11 @@ void Studio::paint(Graphics& g) {
     const bool online = session.connected;
     auto status = !route.valid() ? "Check channels" : simulated ?
         (online ? "Simulator" : "Simulator offline") :
-        (!online ? "Input offline" : session.armed ? "Output enabled" : session.patchOutput() ? "Patch output" :
+        (!online ? "Input offline" : route.sharedMulti() ? "Shared channel" : session.armed ? "Output enabled" : session.patchOutput() ? "Patch output" :
          session.readPending() && !session.backgroundRead() ? "Reading..." : session.autoReading() ? "Auto-read" : devices.outputOpen() && !session.previewing() ? "Keys ready" : "Listening only");
     if (page!=0) {
         auto statusBox = Rect(getWidth()-194,20,136,34);
-        g.setColour(online && route.valid() ? simulated ? purple : mint : orange);
+        g.setColour(online && route.valid() && !route.sharedMulti() ? simulated ? purple : mint : orange);
         g.fillEllipse(float(statusBox.getX()),33.f,8.f,8.f);
         label(g,statusBox.withTrimmedLeft(17),status,15,soft,true);
     }
@@ -1569,7 +1614,10 @@ void Studio::paint(Graphics& g) {
         label(g,bottom,noticeUntil>nowMs()?notice:readInfo.isNotEmpty()?readInfo:context+"    /    "+selectedValue,15,soft,true);
         return;
     }
+    if (page==0 && readChannels.isVisible()) bottom.removeFromRight(150);
     if (noticeUntil > nowMs()) label(g,bottom,notice,15,orange,true);
+    else if (page==0 && readChannels.isVisible() && !route.distinct())
+        label(g,bottom,"To return to Single, set PartA 2, PartB 3, Globl 1 on the Summit itself (Settings 4/33).",14,orange,true);
     else if (readInfo.isNotEmpty() && (page==0 || page==3 || page==4))
         label(g,bottom,readInfo,15,session.readPending()?blue:session.initCheck()==InitCheck::matched?mint:orange,true);
     else if (switchId>=0) {
@@ -1709,14 +1757,14 @@ void Studio::paint(Graphics& g) {
     if (page == 3) {
         auto left = body.withWidth(body.getWidth()/2-7);
         auto right = body.withTrimmedLeft(left.getWidth()+14);
-        panel(g,left,"MIDI CONNECTION",mint);
+        panel(g,left,"MIDI CONNECTION     /     SUMMIT STUDIO " SUMMIT_VERSION,mint);
         panel(g,right,"CHANNEL ROUTING",blue);
         auto fieldTitle = [&](Component& c, String s) { label(g,c.getBounds().translated(0,-29),s,14,soft,true); };
         fieldTitle(endpoint,"Source");
         fieldTitle(inputs,"MIDI input");
         fieldTitle(outputs,"MIDI output");
         fieldTitle(mode,"Patch mode");
-        fieldTitle(global,session.channelStatus()==ChannelRead::received ? "Global (USB)" : "Global channel");
+        fieldTitle(global,"Global channel");
         fieldTitle(chA,"Part A");
         fieldTitle(chB,"Part B");
         auto info = left.reduced(24,0).withTrimmedTop(338);
@@ -1727,11 +1775,18 @@ void Studio::paint(Graphics& g) {
                           "Export pinned frames before changing settings."})
             label(g,info.removeFromTop(24),line,14,soft);
         info = right.reduced(24,0).withTrimmedTop(392);
-        label(g,info.removeFromTop(24),route.shared() ? "Set Summit Settings page 4 to Global 1, A 2, B 3 for mode and menu control." :
-            route.valid() ? "FM amounts and tuning selection require firmware 2.1 confirmation." :
-            "Match all three channels or give each one a different number.",14,orange,true);
-        label(g,info.removeFromTop(24),"USB keys play even with parameter output off.",14,soft);
-        label(g,info.removeFromTop(24),"For patch changes set Bank/Patch to Rec+Tran.",14,soft);
+        const bool confirmed=session.channelStatus()==ChannelRead::received;
+        label(g,info.removeFromTop(24),channelSummary(),15,confirmed && route.distinct()?mint:orange,true);
+        if (!simulated && !route.distinct()) {
+            label(g,info.removeFromTop(24),"Channel conflict blocks the return to Single.",14,orange,true);
+            label(g,info.removeFromTop(24),"On the synth, open Settings 4/33 and set",14,soft);
+            label(g,info.removeFromTop(24),"PartA 2, PartB 3, Globl 1. Then click Read channels.",14,textColour,true);
+        } else {
+            label(g,info.removeFromTop(24),simulated ? "Simulator routing stays local." :
+                  confirmed ? "Separate channels for Single and Multi." : "Click Read channels to check the instrument.",14,soft);
+            label(g,info.removeFromTop(24),"These controls only set the app's MIDI routing.",14,soft);
+            label(g,info.removeFromTop(24),"For patch changes set Bank/Patch to Rec+Tran.",14,soft);
+        }
     }
 }
 
@@ -1741,7 +1796,9 @@ bool Studio::smoke(const File& directory) {
     if (simulated || endpoint.getSelectedId()!=2 || !arm.getToggleState() || !autoRead.getToggleState() ||
         session.armed || session.autoReading() || names.loading()) return false;
     if (initialSlot()) return false;
-    matchChannels.onClick();
+    if (!channelSummary().contains("App only")) return false;
+    chA.setSelectedId(2,sendNotificationSync);
+    chB.setSelectedId(3,sendNotificationSync);
     if (usbChannels.shared() || usbChannels.a!=2 || usbChannels.b!=3) return false;
     chA.setSelectedId(1,sendNotificationSync);
     chB.setSelectedId(1,sendNotificationSync);
@@ -2346,7 +2403,44 @@ bool Studio::smoke(const File& directory) {
         session.enable(true);
         sync();
         hit("Master","Single");
-        if (!session.routing.multi || mode.getSelectedId()!=2 || requests.size()!=9) return false;
+        if (!session.routing.multi || mode.getSelectedId()!=2 || requests.size()!=9 || !readChannels.isVisible()) return false;
+        if (!session.requestChannels()) return false;
+        session.tick(1,{}, {}, [](BufferMode mode){return mode==BufferMode::settings;});
+        Bytes channels(527); // Synthetic 1/1/1 settings reply. No physical MIDI.
+        constexpr Byte settingsHeader[]{0xf0,0,0x20,0x29,1,0x11,1,0x33,4};
+        std::copy(std::begin(settingsHeader),std::end(settingsHeader),channels.begin());
+        channels.back()=0xf7;
+        session.receive(channels,2);
+        noticeUntil=0;
+        sync();
+        if (!channelSummary().contains("Summit reported") || !connectionReport().contains("Overlapping channels") ||
+            global.getSelectedId()!=1 || chA.getSelectedId()!=1 || chB.getSelectedId()!=1) return false;
+        // A shared-channel Page press can follow a menu press in the same timer tick.
+        for (auto cc:{CC{0xb0,99,62},CC{0xb0,98,0},CC{0xb0,6,9},
+                      CC{0xb0,99,25},CC{0xb0,98,8},CC{0xb0,6,2}}) session.receive(cc,3);
+        sync();
+        if (!instrument.lines()[0].contains("FxSlot 3") || !connectionReport().contains("shared Multi page")) return false;
+        show(5);
+        if (selectedSlot->getSelectedId()!=19) return false;
+        show(3);
+        if (!copyStatus.isVisible() || copyStatus.getBounds().intersects(readChannels.getBounds())) return false;
+        const auto oldBounds=getBounds();
+        setSize(980,660);
+        {
+            FileOutputStream out(directory.getChildFile("shared-settings.png"));
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() ||
+                !PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),out)) return false;
+        }
+        setBounds(oldBounds);
+        // Only the physical channel dials change the hardware settings.
+        for (auto cc:{CC{0xb0,99,64},CC{0xb0,98,41},CC{0xb0,6,1},CC{0xb0,120,0},
+                      CC{0xb0,99,64},CC{0xb0,98,42},CC{0xb0,6,1},CC{0xb0,120,0},
+                      CC{0xb0,99,64},CC{0xb0,98,42},CC{0xb0,6,2},CC{0xb1,120,0}}) session.receive(cc,4);
+        show(0);
+        if (readChannels.isVisible() || !session.armed || !session.routing.distinct() ||
+            chA.getSelectedId()!=2 || chB.getSelectedId()!=3 || global.getSelectedId()!=1) return false;
+        hit("Master","Single");
+        if (session.routing.multi || requests.size()!=12 || requests.back()!=CC{0xb2,6,0}) return false;
         instrument.onMode=realMode;
         session.configure({},false,true,true,0);
         sync();

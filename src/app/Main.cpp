@@ -10,7 +10,7 @@ bool renderSmokeTest(const juce::File&);
 
 class Window final : public juce::DocumentWindow {
 public:
-    Window() : DocumentWindow("Summit Studio", juce::Colour(0xff11141b), allButtons) {
+    Window() : DocumentWindow("Summit Studio " SUMMIT_VERSION, juce::Colour(0xff11141b), allButtons) {
         setUsingNativeTitleBar(true);
         setResizable(true, false);
         setResizeLimits(980, 660, 2600, 1600);
@@ -24,7 +24,7 @@ public:
 class App final : public juce::JUCEApplication {
 public:
     const juce::String getApplicationName() override { return "Summit Studio"; }
-    const juce::String getApplicationVersion() override { return "0.9.7"; }
+    const juce::String getApplicationVersion() override { return SUMMIT_VERSION; }
     bool moreThanOneInstanceAllowed() override {
         const auto args = getCommandLineParameterArray();
         return args.contains("--smoke-test") || args.contains("--test-midi");

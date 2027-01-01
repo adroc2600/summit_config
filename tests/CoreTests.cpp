@@ -1297,6 +1297,7 @@ void testMatrixPages() {
                 const auto next=Byte((i+1)%count);
                 for (auto cc:{CC{ch,99,msb},CC{ch,98,lsb},CC{ch,6,next}}) s.receive(cc,now+2);
                 CHECK(s.lastPanelInput()->part==part && s.lastPanelInput()->id==id);
+                CHECK(s.lastSlotCheck() && s.lastSlotCheck()->requested==i && s.lastSlotCheck()->observed==next);
                 CHECK(!s.get(part,id).pending && s.get(part,id).live==next);
                 if (multi) CHECK(!s.get(part==Part::a?Part::b:Part::a,id).live);
                 s.tick(now+30,noOutput);
@@ -1307,7 +1308,14 @@ void testMatrixPages() {
         CHECK(s.selectMatrixPage(part,fx,1,now,send) && s.selectMatrixPage(part,fx,2,now+1,send));
         s.tick(now+21,send);
         CHECK(sent.size()==9 && sent.back()==CC{ch,6,2});
+        CHECK(s.lastSlotCheck() && s.lastSlotCheck()->part==part && s.lastSlotCheck()->id==fx &&
+              s.lastSlotCheck()->requested==2 && !s.lastSlotCheck()->observed);
         sent.clear();
+        // A response begun before submission cannot confirm a new page.
+        s.receive(frame,now+20);
+        CHECK(!s.lastSlotCheck()->observed);
+        s.receive(frame,now+35);
+        CHECK(s.lastSlotCheck()->observed==(part==Part::b?3:2));
         s.tick(now+50,noOutput);
         CHECK(!s.selectMatrixPage(part,main,1,now+60,[](CC){return false;}) && !s.armed);
         s.tick(now+90,noOutput);
@@ -1315,6 +1323,32 @@ void testMatrixPages() {
     s.configure({true,1,1,1},false,true,true,0);
     s.enable(true);
     CHECK(!s.selectMatrixPage(Part::b,fx,1,10,noOutput));
+    CHECK(!s.lastSlotCheck());
+    auto shared=multiFixture();
+    shared[370]=1;
+    shared[882]=3;
+    s.receive(shared,11);
+    s.clearLog();
+    for (const auto id:{fx,main}) {
+        const auto a=s.get(Part::a,id), b=s.get(Part::b,id);
+        for (int slot=registry[id].high;slot>=0;--slot) {
+            for (auto cc:encode(id,1,slot)) s.receive(cc,12);
+            auto input=s.lastPanelInput();
+            CHECK(input && input->id==id && !input->part && input->sharedSlot==slot);
+            CHECK(s.get(Part::a,id)==a && s.get(Part::b,id)==b);
+            s.tick(12,noOutput);
+        }
+    }
+    auto last=s.lastPanelInput()->revision;
+    for (auto cc:encode(fx,2,1)) s.receive(cc,13);
+    CHECK(s.lastPanelInput()->revision!=last && !s.lastPanelInput()->sharedSlot);
+    s.receive(Bytes{0x90,72,56},15);
+    s.receive(shared,16);
+    CHECK(s.selectorHistory().find("shared Multi page")!=std::string::npos);
+    CHECK(s.selectorHistory().find("Virtual Multi")==std::string::npos &&
+          s.selectorHistory().find("Note")==std::string::npos);
+    s.configure({},false,true,true,17);
+    CHECK(!s.lastPanelInput() && !s.lastSlotCheck());
 }
 
 void testScreenButtons() {

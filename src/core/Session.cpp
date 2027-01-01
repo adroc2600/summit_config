@@ -13,7 +13,7 @@ static bool acceptsObservation(const Parameter& p,int value) {
 
 bool Routing::valid() const {
     auto inRange = [](int ch) { return ch > 0 && ch <= 16; };
-    return inRange(global) && (!multi || shared() || (inRange(a) && inRange(b) && a != b && global != a && global != b));
+    return inRange(global) && (!multi || shared() || (inRange(a) && inRange(b) && distinct()));
 }
 
 int Routing::channel(Part part) const {
@@ -66,12 +66,29 @@ std::string Session::exportLog() const {
     return out.str();
 }
 
+// Keep the troubleshooting summary independent of the full export. Only
+// short, decoded panel selectors are relevant. No notes, patch data or names.
+std::string Session::selectorHistory() const {
+    int count=0;
+    std::string events;
+    for (auto i=log.rbegin();i!=log.rend() && count<8;++i) {
+        if (i->bytes.size()!=3 || (i->bytes[0]&0xf0)!=0xb0 || i->bytes[1]!=6) continue;
+        const auto& d=i->description;
+        if (!d.starts_with("Request ") && !d.starts_with("Summit ") &&
+            d.find("Mod Matrix Selection")==std::string::npos) continue;
+        events=i->direction+" ch "+to_string(i->channel)+" / "+d+"\n"+events;
+        ++count;
+    }
+    return events;
+}
+
 void Session::invalidate() {
     decoder.clear();
     incomingNotes={};
     wheels={};
     keyboardLayout=-1;
     panelInput.reset();
+    slotCheck.reset();
     incomingScreen={};
     settingsRow=0;
     if (channels==ChannelRead::queued || channels==ChannelRead::waiting) channels=ChannelRead::idle;
@@ -267,16 +284,23 @@ std::optional<int> Session::patchValue(Part part, int payload, bool pair) const 
     return {};
 }
 
+void Session::observeSlot(Part part,int id,int raw) {
+    if (slotCheck && slotCheck->part==part && slotCheck->id==id && !slotCheck->observed)
+        slotCheck->observed=raw;
+}
+
 void Session::useSnapshot(TimeMs replaceBefore) {
     const auto* single=activeSingle();
     if (!single && !multi) return;
     const bool stored=single && single->slot;
-    auto merge=[&](State& s,std::optional<int> value) {
+    auto merge=[&](Part part,int id,std::optional<int> value) {
+        auto& s=states[int(part)][id];
         s.snapshot=value;
         if (stored) s.stored=value;
         // Only a current read started after submission can supersede that intent.
         // Preserve unsent edits, explicit references and newer input.
         if (value && hasCurrent() && s.pending && s.dispatched && s.lastDispatch>=0 && s.lastDispatch<replaceBefore) {
+            if (registry[id].matrixSelector()) observeSlot(part,id,*value);
             s.pending.reset();
             s.dispatched=false;
         }
@@ -285,14 +309,13 @@ void Session::useSnapshot(TimeMs replaceBefore) {
     };
     for (const auto part:{Part::single,Part::a,Part::b}) {
         if (!routing.channel(part)) continue;
-        auto& controls=states[int(part)];
         for (const auto& field:snapshotFields) {
             auto value=patchValue(part,field.payload,field.pair);
             const auto& parameter=registry[field.parameter];
             // Preserve unknown matrix codes from the patch for numeric display.
             // The editor and incoming NRPNs still use the bounded live ranges.
             if (value && parameter.control!=Control::matrix && !acceptsObservation(parameter,*value)) value.reset();
-            merge(controls[field.parameter],value);
+            merge(part,field.parameter,value);
         }
         syncLfo(part);
     }
@@ -533,7 +556,13 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
             std::any_of(std::begin(menuFields),std::end(menuFields),[id](const MenuField& f){return f.parameter==id;}));
         if (!acceptsObservation(registry[id],decoded.value)) decoded.text += " / outside known range";
         else if (routing.sharedMulti() && decoded.channel==routing.global) {
-            decoded.text += " / shared Multi, part unknown, use current patch read";
+            if (parameter.matrixSelector()) {
+                // On a shared channel the Page keys still transmit. Keep this
+                // presentation-only so neither part acquires a guessed value.
+                panelInput=PanelInput{{},decoded.channel,id,++inputRevision,decoded.value};
+                incomingScreen={};
+                decoded.text+=" / shared Multi page only, part unknown";
+            } else decoded.text += " / shared Multi, part unknown, use current patch read";
         } else if (!target) {
             decoded.text += " / outside route";
             if (isPanel) panelInput=PanelInput{target,decoded.channel,id,++inputRevision};
@@ -546,6 +575,8 @@ void Session::receive(std::span<const Byte> bytes, TimeMs now) {
                 std::erase_if(outgoing, same);
                 std::erase_if(replies, same);
                 state.restored = state.modified() && state.reference == decoded.value;
+                if (parameter.matrixSelector() && state.dispatched && state.pending)
+                    observeSlot(*target,id,decoded.value);
                 state.live = decoded.value;
                 state.pending.reset();
                 state.dispatched = false;
@@ -580,6 +611,8 @@ bool Session::requestChannels() {
 }
 
 void Session::applyChannels(Routing next,TimeMs now) {
+    // A repeated reading still supersedes stale routing shown by the UI.
+    ++channelRevision;
     if (routing.global==next.global && routing.a==next.a && routing.b==next.b) return;
     // The dial can pass through temporarily overlapping channels. Discard
     // queued edits before changing the destination and suspend invalid routes.
@@ -588,7 +621,6 @@ void Session::applyChannels(Routing next,TimeMs now) {
     routing=next;
     enable(editing);
     resumeChannelEdits=editing && !routing.valid();
-    ++channelRevision;
     if (autoRead && routing.valid()) requestCurrent(now);
 }
 
@@ -981,6 +1013,8 @@ void Session::tick(TimeMs now, const Send& send, const SendProgram& sendProgram,
                 registry[item.id].address() + " / " + std::string(registry[item.id].name)
                 + " = " + to_string(item.raw) + " / unconfirmed"});
     }
+    if (!simulated && registry[item.id].matrixSelector())
+        slotCheck=SlotCheck{item.part,item.id,item.raw,{}};
     state.dispatched = true;
     state.lastDispatch = now;
     lastActivity=now;

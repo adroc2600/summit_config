@@ -1,6 +1,7 @@
-Summit Studio 0.9.7 | Windows 11 x64 development preview
+Summit Studio 0.9.8 | Windows 11 x64 development preview
 
-Extract the entire ZIP to a local folder. Open Summit Studio.exe. This
+Close older copies first. Extract the ZIP to a new folder. The title bar
+should show Summit Studio 0.9.8. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
 
 USB MIDI is selected at startup. Parameter edits and automatic patch reads
@@ -28,7 +29,10 @@ If needed, click Retry read, send PCurrent
 or Mcurrent from Backup to USBport with Go or use Import .syx. In Multi,
 select Part A or Part B to inspect each sound. Auto-read checks channels.
 Set Summit Settings page 4 to Global 1, Part A 2 and Part B 3. Use
-Read channels in app Settings to match. With all channels on 1, Multi
+Read channels in app Settings. Verify Summit reported A 2 B 3 Global 1.
+The app drop-downs only change local routing. Settings > Copy status
+copies version, port and channel status and recent selector activity
+without patch names or notes. With all channels on 1, Multi
 ignores the Single and menu requests. Press Single on the Summit to exit.
 If the app shows Multi and the Summit is still in Single, use Settings >
 Send Multi with parameter output enabled on Summit firmware 2.2 or later.

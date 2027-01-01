@@ -1,4 +1,4 @@
-# Development verification · 0.9.7
+# Development verification · 0.9.8
 
 Run on 2027-01-01 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line Tools, CMake 3.31.8 and JUCE 8.0.12. The build targeted macOS 12.0. The universal Release binary contains arm64 and x86_64 slices. Only the arm64 runtime was exercised.
 
@@ -14,6 +14,12 @@ Run on 2027-01-01 on Apple Silicon, macOS 27.0, Apple Clang 21.0.0, Command Line
 | coremidi | Passed | Virtual JUCE endpoints checked notes, performance, panel traffic, selector messages, Single C017 and Multi B008, distinct part channels, all three read requests, the exact temporary Init and synthetic replies. |
 
 The full Test.command run passed 8 of 8. A separate Debug core-only build passed 6 of 6. The simulator UI test includes changes to all 56 controls. Interactive hardware acceptance remains outstanding. An extracted copy of the ZIP passed strict ad hoc signature verification for both architectures and Info.plist validation.
+
+### Shared channels and Windows startup
+
+The desktop test used synthetic 1/1/1 settings and verified that the status, selectors and front panel agree, including when a reply repeats the current route. A shared FX Mod input updated the slot on the panel and Mod Map. A sequence of channel-dial events copied from the offline instrument moved A to 2 and B through 2 to 3. The test checked output recovery and one Single press on B after that transition. The core tested every shared Mod and FX Mod slot without writing either part, slot readback timing, a mismatch and limited status output. These tests do not check the system clipboard or an attached Summit.
+
+A CMake fixture checks first launch, reuse and a source file newer than the Windows executable. The Windows batch file and desktop executable have not been exercised on Windows.
 
 ### Firmware 126.778, USB channels and Initialise
 
@@ -45,7 +51,7 @@ Literal fixtures cover the 48 panel and 90 menu mappings. The core exercises all
 
 ### Keyboard, indicator and modulation checks
 
-The 0.9.7 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Physical synth responses need manual verification.
+The 0.9.8 CoreMIDI loopback goes from Single C017 to Multi B008, plays and releases a Global note, checks full-scale pad presses and releases on both parts, then sends the Part A mode request and reads a Single response. Separate core fixtures cover both mode channels, 0/1 and 0/127 pad encodings, incoming normalization, held pitches on independent channels, merged note echoes and the 16-light limit. The desktop suite checks both home layouts, the Multi page count, both compact Animate readouts, selecting FX 4 and editing its sources, destination and signed slider on Mod Map, and following incoming linked parameters. Physical synth responses need manual verification.
 
 The core checks Layer, Split, Dual, a failed second Layer send, both releases, all 128 pitches on 16 MIDI channels, release bytes, per-channel state, overlapping input notes, preview blocking and simulator isolation. The desktop test drags from a white key to a black key and across to the last key. A callback test renders a 440 Hz tone into memory at 48 kHz and checks release decay without opening audio devices. The CoreMIDI check runs against ephemeral virtual endpoints.
 

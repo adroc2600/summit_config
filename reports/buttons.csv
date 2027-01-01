@@ -8,8 +8,8 @@ Master,Patch +,Patch selection,,Steps immediately on Global unless patches are l
 Menu,Row 2,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 3,App display,,Selects a display row. Opens patch details from the home screen.
 Menu,Row 4,App display,,Selects a display row. Opens patch details from the home screen.
-Menu,Page Previous,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects main and FX modulation slots over MIDI. Other sections remember the page locally.
-Menu,Page Next,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects main and FX modulation slots over MIDI. Other sections remember the page locally.
+Menu,Page Previous,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects Mod and FX Mod slots. Shared Multi follows incoming slot numbers only. Ordinary pages stay local.
+Menu,Page Next,Navigation,mod_matrix_selection fx_mod_matrix_selection,Selects Mod and FX Mod slots. Shared Multi follows incoming slot numbers only. Ordinary pages stay local.
 Menu,Osc,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
 Menu,Env,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.
 Menu,LFO,Summit menu,,Firmware 2.2 section selector. Press again for the current home. Follows inbound selections. Multi requires distinct channels.

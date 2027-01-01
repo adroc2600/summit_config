@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.7 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.8 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -30,8 +30,8 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 ## USB channels, menus and Initialise
 
 1. Save work first. Record the instrument build and the firmware release shown by Components. Match Global, Part A and Part B to 1 on both sides. Use CC/NRPN and Bank/Patch Rec+Tran. Compare the two Multi parts with the current reply. Play one note and verify one Note On and one release.
-2. Connect with Auto-read on. Expect one settings request (44 hex) and a current read. Check that **Read channels** retrieves the three values and the app sends no configuration changes. In shared Multi press Single in the app. Expect guidance and no false transition. Press Single on the instrument to return.
-3. Select Part A 2 and Part B 3 on Summit Settings page 4. Verify both app fields follow the encoders. Repeat the read. From Multi Part A expect `B1 63 3E`, `B1 62 00`, `B1 06 00` for Single. Check again via Part B on B2. Confirm the mode on the physical display. Record any discrepancies.
+2. Check the title bar for the release number and connect with Auto-read on. Expect one settings request (44 hex) and a current read. Check that **Read channels** retrieves the three values and the app sends no configuration changes. In shared Multi press Single in the app. Expect guidance and no false transition. On the Summit move to Mod slot 2 then FX Mod slot 4. Check that the displayed slot follows without attributing the message to either part. Click Copy status in Settings and verify the numbers against the MIDI monitor. No notes, file paths, patch names or SysEx payloads should be included. Press Single on the instrument to return.
+3. Select Part A 2 and Part B 3 on Summit Settings page 4. Verify both app fields follow the encoders. Repeat the read and check that the three selectors agree with Summit reported A 2, B 3, Global 1. Verify the conflict warning clears. From Multi Part A expect `B1 63 3E`, `B1 62 00`, `B1 06 00` for Single. Check again via Part B on B2. Confirm the mode on the physical display. Record any discrepancies.
 4. With an expendable sound in Single, check patch lock and Cancel send nothing. Confirm Initialise once. Expect only the fixed 527-byte temporary frame and an optional current read. Compare the payload with the [Novation reference](docs/TRANSFER_RESEARCH.md#matrix-and-initialise). Check Init Patch, the mapped settings and ArpChance. Reselect the original stored program to verify no overwrite.
 5. In Multi, confirm the offered Bank D destination contains Init Multi. On factory D127 expect `B0 00 00`, `B0 20 04`, then `C0 7F`. Check both parts and the name. Verify no Single frame was sent.
 6. Verify that a shared-channel incoming knob message cannot change either part directly. Confirm a subsequent Multi read updates the correct part. Restore separate channels on both devices and verify independent A and B editing.

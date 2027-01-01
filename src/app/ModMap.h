@@ -235,7 +235,9 @@ public:
         }
         if (auto input=session.lastPanelInput(); input && input->revision!=lastInput) {
             lastInput=input->revision;
-            if (part==input->part && !depth.isMouseButtonDown()) {
+            if (input->sharedSlot && !depth.isMouseButtonDown()) {
+                select((registry[input->id].id=="fx_mod_matrix_selection"?16:0)+*input->sharedSlot);
+            } else if (part==input->part && !depth.isMouseButtonDown()) {
                 if (registry[input->id].control==Control::matrix) {
                     for (int i=0;i<20;++i) for (auto* field:matrixFields()[i])
                         if (field->parameter==input->id && selectedSlot!=i) select(i);

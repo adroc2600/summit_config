@@ -762,7 +762,9 @@ void Panel::setDisplay(const Session& session, Part target, const String& title,
     // change part, or infer a screen change from an entire patch snapshot.
     if (auto input=session.lastPanelInput(); input && inputRevision!=input->revision) {
         inputRevision=input->revision;
-        if (target==input->part && !session.get(target,input->id).pending) {
+        if (input->sharedSlot) {
+            openMenu(registry[input->id].id=="mod_matrix_selection" ? "Mod" : "FX Mod",*input->sharedSlot);
+        } else if (target==input->part && !session.get(target,input->id).pending) {
             draggingPatch=false;
             adjustment=-1;
             const auto& param=registry[input->id];

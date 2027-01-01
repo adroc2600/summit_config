@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.8 · Shared channels and Windows launch
+
+- Distinguish channels reported by the Summit from app defaults and failed reads. Show the hardware channel steps and a Read channels shortcut when routing overlaps. Replace the local 1/2/3 shortcut with Copy status. Manual routing remains available.
+- Let incoming Mod and FX Mod pages update the display on a shared Multi channel without assigning a change to either part. Compare the last sent slot with a later observation.
+- Show the running version in the title bar and Settings. Check the Windows source checkout for stale build output on launch.
+- Tested with stock 126.778 offline, synthetic settings and MIDI events, native macOS and a Windows x64 cross-build. No physical Summit or Windows runtime verification.
+
 ## 0.9.7 · Mode buttons and modulation pages
 
 - Click Single or Multi once to request a switch. Save edits first. Set Global 1, Part A 2 and Part B 3 on Summit Settings 4/33 for switching in both directions. A shared Global channel blocks the return to Single.

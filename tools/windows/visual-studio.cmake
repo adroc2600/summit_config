@@ -1,3 +1,25 @@
+# A checkout can contain a dist executable from a previous pull. Check the
+# inputs that affect the app before deciding to reuse that executable.
+function(summit_needs_build root executable result)
+    set(stale TRUE)
+    if(EXISTS "${executable}")
+        set(stale FALSE)
+        file(GLOB_RECURSE sources LIST_DIRECTORIES FALSE
+            "${root}/src/*.h" "${root}/src/*.cpp" "${root}/research/*.csv"
+            "${root}/research/*.json" "${root}/tools/*.py"
+            "${root}/tools/windows/*.cmake" "${root}/tools/windows/*.manifest"
+            "${root}/tools/windows/*.rc" "${root}/tests/*.h")
+        list(APPEND sources "${root}/CMakeLists.txt")
+        foreach(source IN LISTS sources)
+            if("${source}" IS_NEWER_THAN "${executable}")
+                set(stale TRUE)
+                break()
+            endif()
+        endforeach()
+    endif()
+    set("${result}" "${stale}" PARENT_SCOPE)
+endfunction()
+
 # Prefer an explicit year, then the active Developer Command Prompt, then
 # the newest installed x64 C++ toolchain supported by this CMake.
 function(summit_select_vs requested prompt installed cmake_version)

@@ -19,6 +19,7 @@ struct Routing {
     bool valid() const;
     bool shared() const {return global==a && a==b;}
     bool sharedMulti() const {return multi && shared();}
+    bool distinct() const {return global!=a && global!=b && a!=b;}
     int channel(Part) const;
     int modeChannel(Part source, bool nextMulti) const;
     std::optional<Part> destination(int ch) const;
@@ -94,8 +95,20 @@ public:
     std::optional<int> displayValue(Part part, std::string_view key) const;
     PanelReadings indicators(Part,bool compare=false) const;
     Routes routes(Part) const;
-    struct PanelInput { std::optional<Part> part; int channel, id; unsigned revision; };
+    struct PanelInput {
+        std::optional<Part> part;
+        int channel, id;
+        unsigned revision;
+        // A matrix Page message can identify a slot without identifying a part.
+        std::optional<int> sharedSlot{};
+    };
     std::optional<PanelInput> lastPanelInput() const { return panelInput; }
+    struct SlotCheck {
+        Part part;
+        int id, requested;
+        std::optional<int> observed;
+    };
+    std::optional<SlotCheck> lastSlotCheck() const { return slotCheck; }
     using ReadCurrent = std::function<bool(BufferMode)>;
     using SendProgram = std::function<bool(const ProgramChange&)>;
     using Send = std::function<bool(const CC&)>;
@@ -172,9 +185,12 @@ public:
     void simulateMove(Part, int id, int raw, TimeMs);
     void clearLog();
     std::string exportLog() const;
+    std::string selectorHistory() const;
 private:
     unsigned inputRevision=0;
     std::optional<PanelInput> panelInput;
+    std::optional<SlotCheck> slotCheck;
+    void observeSlot(Part,int id,int raw);
     std::string_view incomingScreen;
     int settingsRow=0;
     bool resumeChannelEdits=false;
