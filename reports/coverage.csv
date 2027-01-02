@@ -5,7 +5,7 @@ voice_mode,officially_documented,1,1,1,0,1,
 voice_unison,officially_documented,1,1,1,0,1,
 voice_unison_detune,officially_documented,1,1,1,0,1,
 voice_spread,officially_documented,1,1,1,0,1,
-pan_posn,hardware_verification_required,0,0,0,0,1,pan_conversion
+pan_posn,hardware_verification_required,1,1,1,0,1,firmware_emulation
 pan_type,officially_documented,1,1,1,0,1,
 voice_keyboard_octave,officially_documented,1,1,1,0,1,
 glide_time,officially_documented,1,1,1,0,1,check_default
@@ -111,7 +111,7 @@ lfo_1_phase,officially_documented,1,1,1,0,1,
 lfo_1_slew,officially_documented,1,1,1,0,1,
 lfo_1_fade_time,officially_documented,1,1,1,0,1,
 lfo_1_fade_in_out,officially_documented,1,1,1,0,1,
-lfo_1_one_shot,hardware_verification_required,0,0,0,0,0,menu_unresolved
+lfo_1_one_shot,hardware_verification_required,1,1,1,0,1,firmware_emulation
 lfo_1_common,officially_documented,1,1,1,0,1,
 lfo_2_range,officially_documented,1,1,1,0,1,
 lfo_2_rate,hardware_verification_required,1,1,1,0,1,packing_unverified
@@ -121,7 +121,7 @@ lfo_2_phase,officially_documented,1,1,1,0,1,
 lfo_2_slew,officially_documented,1,1,1,0,1,
 lfo_2_fade_time,officially_documented,1,1,1,0,1,
 lfo_2_fade_in_out,officially_documented,1,1,1,0,1,
-lfo_2_one_shot,hardware_verification_required,0,0,0,0,0,menu_unresolved
+lfo_2_one_shot,hardware_verification_required,1,1,1,0,1,firmware_emulation
 lfo_2_common,officially_documented,1,1,1,0,1,
 lfo_3_phase,officially_documented,1,1,1,0,1,
 lfo_3_slew,officially_documented,1,1,1,0,1,
@@ -131,7 +131,7 @@ lfo_4_slew,officially_documented,1,1,1,0,1,
 lfo_4_fade_time,officially_documented,1,1,1,0,1,
 distortion_level,officially_documented,1,1,1,0,1,
 effects_master_bypass,officially_documented,1,1,1,0,1,
-effects_routing,hardware_verification_required,0,0,0,0,0,no_range
+effects_routing,hardware_verification_required,1,1,1,0,1,firmware_emulation
 delay_level,officially_documented,1,1,1,0,1,
 delay_time,officially_documented,1,1,1,0,1,check_default
 delay_width,officially_documented,1,1,1,0,1,check_default|menu_default
@@ -141,7 +141,7 @@ delay_feedback,officially_documented,1,1,1,0,1,check_default
 delay_lp_damp,officially_documented,1,1,1,0,1,
 delay_hp_damp,officially_documented,1,1,1,0,1,
 delay_slew_rate,officially_documented,1,1,1,0,1,
-lo_fi_delay_time_mode,officially_documented,0,0,0,0,0,
+lo_fi_delay_time_mode,hardware_verification_required,1,1,1,0,1,firmware_emulation
 reverb_level,officially_documented,1,1,1,0,1,
 reverb_type,officially_documented,1,1,1,0,1,
 reverb_time,officially_documented,1,1,1,0,1,check_default
@@ -152,9 +152,9 @@ reverb_mod,officially_documented,1,1,1,0,1,
 reverb_mod_rate,officially_documented,1,1,1,0,1,check_default
 reverb_low_pass,officially_documented,1,1,1,0,1,check_default
 reverb_high_pass,officially_documented,1,1,1,0,1,
-reverb_pre_delay,hardware_verification_required,0,0,0,0,1,menu_range
+reverb_pre_delay,hardware_verification_required,1,1,1,0,1,firmware_emulation
 chorus_level,officially_documented,1,1,1,0,1,
-chorus_phaser_flanger,hardware_verification_required,0,0,0,0,0,enum_unresolved
+chorus_phaser_flanger,hardware_verification_required,1,1,1,0,1,firmware_emulation
 chorus_type,hardware_verification_required,1,1,1,0,1,no_range
 chorus_rate,officially_documented,1,1,1,0,1,
 chorus_mod_depth,officially_documented,1,1,1,0,1,check_default
@@ -171,7 +171,7 @@ arp_clock_swing,officially_documented,1,1,1,0,1,
 arp_clock_on,officially_documented,1,1,1,0,1,
 arp_clock_key_latch,officially_documented,1,1,1,0,1,
 arp_clock_key_sync,officially_documented,1,1,1,0,1,
-arp_chance,hardware_verification_required,0,0,0,0,1,chance_minimum
+arp_chance,hardware_verification_required,1,1,1,0,1,firmware_emulation
 animate_1_att,officially_documented,1,1,1,0,1,
 animate_1_hold,officially_documented,1,1,1,0,0,
 animate_1_rel,officially_documented,1,1,1,0,1,
@@ -301,3 +301,11 @@ fx_mod_matrix_4_source2,hardware_verification_required,1,1,1,0,1,community_mappi
 fx_mod_matrix_4_depth,hardware_verification_required,1,1,1,0,1,community_mapping
 fx_mod_matrix_4_destination,hardware_verification_required,1,1,1,0,1,community_mapping
 fx_mod_matrix_selection,hardware_verification_required,1,1,1,0,1,firmware_emulation
+lfo_1_mono_trigger,hardware_verification_required,1,1,1,0,1,firmware_emulation
+lfo_1_fade_sync,hardware_verification_required,1,1,1,0,1,firmware_emulation
+lfo_2_mono_trigger,hardware_verification_required,1,1,1,0,1,firmware_emulation
+lfo_2_fade_sync,hardware_verification_required,1,1,1,0,1,firmware_emulation
+arp_velocity_mode,hardware_verification_required,1,1,1,0,1,firmware_emulation
+delay_lr_ratio,hardware_verification_required,1,1,1,0,1,firmware_emulation
+delay_type,hardware_verification_required,1,1,1,0,1,firmware_emulation
+delay_output,hardware_verification_required,1,1,1,0,1,firmware_emulation

@@ -30,6 +30,16 @@ inline String oledValue(const Session& session,Part part,const MenuField& field)
     if (key=="SpreadMode") return choice(v,{"Diverge","Alternt","Diverge2","NoteVal"});
     if (key=="AudioInput") return choice(v,{"Off","PreFilt","PostFilt"});
     if (key=="Type" && field.menu=="Arp/Clock") return choice(v,{"Up","Down","UpDown1","UpDown2","Played","Random","Chord"});
+    if (key=="ArpVelMode") return choice(v,{"Rhythm","Played"});
+    if (key=="ArpChance") return String(v)+"%";
+    if (field.menu=="FX") {
+        if (key=="Routing") return choice(v,{"Parallel","D->R->C","D->C->R","R->D->C","R->C->D","C->D->R","C->R->D"});
+        if (key=="Mode") return choice(v,{"Chorus","Flanger","Phlanger"});
+        if (key=="LR Ratio") return choice(v,{"1/1","4/3","3/4","3/2","2/3","2/1","1/2","3/1","1/3","4/1","1/4"});
+        if (key=="TimeMode") return choice(v,{"Normal","Double","Treble","QuadLoFi","HexVLoFi"});
+        if (key=="Type") return choice(v,{"Original","CrossFed","Dual"});
+        if (key=="Output") return choice(v,{"PreDamp","PostDamp"});
+    }
     return field.bias ? signedText(v-field.bias) : String(v);
 }
 
@@ -72,6 +82,10 @@ public:
         return lines;
     }
     bool matrix() const {return section=="Mod" || section=="FX Mod";}
+    bool soundMenu() const {
+        return section=="Osc" || section=="Env" || section=="LFO" ||
+               section=="Arp/Clock" || section=="Voice" || section=="FX";
+    }
     String name() const {return section;}
     int index() const {return page;}
     void close() {section.clear(); pages.clear();}
@@ -119,7 +133,7 @@ public:
                 add("OSC COMN 1",3);
                 add("OSC COMN 2",3);
                 for (int n=1;n<=3;++n) for (int i=0;i<2;++i) add("OSCILLATOR "+String(n),3);
-                pages.push_back({"USER WAVES",{}});
+                add("USER WAVES",2);
             } else if (menu=="Env") {
                 for (auto title:{"AMP ENVELOPE","MOD ENVELOPE 1","MOD ENVELOPE 2"}) {
                     add(title,2); add(title,3);
@@ -252,7 +266,6 @@ public:
             auto& p=pages[size_t(page)];
             auto number=String(page+1)+"/"+String(size());
             result[0]=p.title.substring(0,14).paddedRight(' ',20-number.length())+number;
-            if (p.title=="USER WAVES") result[1]="Use Summit to edit";
             if (p.title=="POT CALIBRATE") result[1]="Set Pots to Centre";
             for (int i=0;i<int(p.rows.size());++i) {
                 if (!p.rows[size_t(i)]) continue;
@@ -260,6 +273,14 @@ public:
                 auto value=fieldValue(session,part,f,title);
                 if (const auto* s=session.menuState(part,f); s && s->pending) value="~"+value;
                 auto label=str(f.field).substring(0,11);
+                if (p.title=="USER WAVES") value="Summit";
+                if (f.field=="NoiseLPF") label="Noise LPF";
+                if (f.field=="NoiseHPF") label="Noise HPF";
+                if (f.field=="Patch Level") label="PatchLevel";
+                if (f.field=="FltShpMore") label="FltShpDual";
+                if (f.group=="Chorus" && f.field=="Depth") label="ChorDepth";
+                if (f.group=="Chorus" && f.field=="Feedback") label="ChorFback";
+                if (f.field=="Modrate") label="ModRate";
                 if (f.field=="Name" && value.length()>13) label.clear();
                 result[i+1]=label.isEmpty() ? value : label.paddedRight(' ',jmax(18-value.length(),label.length()+1))+value;
             }

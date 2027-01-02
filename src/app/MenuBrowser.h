@@ -17,9 +17,11 @@ class MenuBrowser final : public Component, private ListBoxModel {
     }
     void updateButtons() {
         const auto* f=selectedField();
-        const bool active=f && f->parameter>=0 && session.canEdit(part,f->parameter) && session.menuValue(part,*f).has_value();
-        decrement.setEnabled(active);
-        increment.setEnabled(active);
+        const int id=f ? f->parameter : -1;
+        const auto value=f ? session.menuValue(part,*f) : std::nullopt;
+        const bool active=value && session.canEdit(part,id);
+        decrement.setEnabled(active && *value>registry[id].low);
+        increment.setEnabled(active && *value<registry[id].high);
     }
     std::vector<const MenuField*> rows;
     ListBox fields{"Summit menu fields",this};
@@ -124,12 +126,14 @@ class MenuBrowser final : public Component, private ListBoxModel {
 public:
     std::function<void(const MenuField&,int)> onStep;
     std::function<void(const MenuField&)> onSelect;
+    std::function<const MenuField*(const String&)> recall;
     MenuBrowser(const Session& s,const Part& p) : session(s),part(p) {
         for (int i=0;i<titles.size();++i) {
             auto& button=sections[size_t(i)];
             button.setButtonText(titles[i]);
             button.onClick=[this,i]{
                 open(titles[i]);
+                if (const auto* field=recall ? recall(section) : nullptr) select(*field);
                 if (auto* f=selectedField(); f && onSelect) onSelect(*f);
             };
             addAndMakeVisible(button);

@@ -288,3 +288,19 @@ fx_mod_matrix_4_source2,FX 4 Source B,matrix,0,guide,Modulation slot 4 / Source 
 fx_mod_matrix_4_depth,FX 4 Depth,matrix,64,guide,Modulation slot 4 / Depth. Check the result on the Summit.
 fx_mod_matrix_4_destination,FX 4 Destination,matrix,0,guide,Modulation slot 4 / Destination. Check the result on the Summit.
 fx_mod_matrix_selection,FX Mod slot,panel,-1,2.2,Selected slot in the FX modulation matrix.
+lfo_1_mono_trigger,LFO 1 MonoTrig,menu,0,2.2,Adjust the selected menu row.
+lfo_1_fade_sync,LFO 1 FadeSync,menu,0,2.2,Adjust the selected menu row.
+lfo_2_mono_trigger,LFO 2 MonoTrig,menu,0,2.2,Adjust the selected menu row.
+lfo_2_fade_sync,LFO 2 FadeSync,menu,0,2.2,Adjust the selected menu row.
+arp_velocity_mode,Arp velocity mode,menu,0,2.2,Adjust the selected menu row.
+delay_lr_ratio,Delay LR Ratio,menu,0,2.2,Adjust the selected menu row.
+delay_type,Delay Type,menu,0,2.1,Adjust the selected menu row.
+delay_output,Delay Output,menu,0,2.1,Adjust the selected menu row.
+pan_posn,Pan position,menu,64,2.2,Adjust the selected menu row.
+arp_chance,Arp chance,menu,0,2.1,Adjust the selected menu row.
+lfo_1_one_shot,LFO 1 Repeats,menu,0,2.2,Adjust the selected menu row.
+lfo_2_one_shot,LFO 2 Repeats,menu,0,2.2,Adjust the selected menu row.
+lo_fi_delay_time_mode,Delay TimeMode,menu,0,2.1,Adjust the selected menu row.
+effects_routing,FX routing,menu,0,2.2,Adjust the selected menu row.
+chorus_phaser_flanger,Chorus mode,menu,0,2.1,Adjust the selected menu row.
+reverb_pre_delay,Reverb PreDelay,menu,0,2.2,Adjust the selected menu row.

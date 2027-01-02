@@ -12,11 +12,11 @@ This snapshot separates Novation’s published Summit tables from additional Sum
 | --- | ---: | ---: | ---: | ---: |
 | CC | 52 | 4 | 0 | 56 |
 | CC pair | 0 | 18 | 0 | 18 |
-| NRPN | 99 | 128 | 0 | 227 |
+| NRPN | 99 | 136 | 0 | 235 |
 | No CC/NRPN | 0 | 0 | 1 | 1 |
-| Total | 151 | 150 | 1 | 302 |
+| Total | 151 | 158 | 1 | 310 |
 
-No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources and 51 community NRPNs and one FX slot selector from stock firmware emulation. No Peak-specific messages or dump offsets have been imported.
+No row is independently verified by this research. An official mapping may still have an ambiguous default or lack an enumeration. The counts include 250 rows from the Novation sources, 51 community NRPNs and nine selectors from stock firmware emulation. No Peak-specific messages or dump offsets have been imported.
 
 ## Supplementary Summit mappings
 
@@ -29,6 +29,8 @@ No community code is embedded. These are implementation references pending hardw
 Rows 286–301 hold the four FX slots from the [Summit parameter study](https://github.com/Chris-Nicholls/summit-patches/blob/main/parameters.py#L257-L270). For the main matrix the appendix snapshot retains its missing selectors and printed ranges. The registry resolves only the 16 named main slots against [supplementary evidence](../docs/TRANSFER_RESEARCH.md#matrix-and-initialise). The coverage report uses the resolved caveats. Validate all 80 addresses and their value order on hardware.
 
 Row 302 carries `firmware_emulation` and `hardware_verification_required`. [Stock Summit 2.2 build 2121](../docs/TRANSFER_RESEARCH.md#stock-summit-panel-tests) sent and received FX Mod slot selection on NRPN 25/8. The raw values 0–3 select slots 1–4.
+
+Rows 303–310 record eight additional Value controls observed in [stock 126.778 sound menu tests](../docs/TRANSFER_RESEARCH.md#sound-menu-value-tests). The other eight editors in that test use addresses already in the appendix. The generator checks all 16 selectors, offsets and editor types individually. The original chart rows remain unchanged.
 
 ## Reading the data
 
@@ -49,9 +51,9 @@ Row 302 carries `firmware_emulation` and `hardware_verification_required`. [Stoc
 | `pan_conversion` | Pan has a bipolar display while the MIDI table gives an unsigned range and default zero. Capture left, center and right. |
 | `envelope_conflict` | The filter modulation explanation mentions both Mod Env 1 and Mod Env 2 for the Mod source. Confirm which is selected for CC 78. |
 | `enum_unresolved` | Check Genre, Dual filter shape, chorus mode naming, Chord 2 and arp octave choices against firmware. The UI offers more filter shapes and arp types than the MIDI table can identify. |
-| `menu_unresolved` | The LFO menus describe Repeats. A relationship to the two One Shot flags has yet to be established. |
-| `menu_range` | Pre-delay starts at 1 in the menu and 0 in the MIDI table. |
-| `chance_minimum` | Arp Chance starts at 1 in both MIDI tables. The addendum p. 11 describes 10%, and the online menu range starts at 0%. |
+| `menu_unresolved` | The LFO Repeats rows used the two One Shot selectors with raw counts 0–127 in emulation. Zero displays as Off. |
+| `menu_range` | The guide lists 1 as the minimum. The firmware model displayed and returned 0 for PreDelay. |
+| `chance_minimum` | Arp Chance starts at 1 in both MIDI tables. The addendum p. 11 describes 10%, and the online menu range starts at 0%. The firmware model stopped at 10%, so edits use 10–100. |
 | `matrix_count`, `sync_count` | Published labels and MIDI value counts differ as discussed below. |
 
 ## Modulation and timing

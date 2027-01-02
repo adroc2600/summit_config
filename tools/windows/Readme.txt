@@ -1,7 +1,7 @@
-Summit Studio 0.9.9 | Windows 11 x64 development preview
+Summit Studio 0.9.10 | Windows 11 x64 development preview
 
 Close older copies first. Extract the ZIP to a new folder. The title bar
-should show Summit Studio 0.9.9. Open Summit Studio.exe. This
+should show Summit Studio 0.9.10. Open Summit Studio.exe. This
 portable app runs as a standard user. No installation is required.
 
 USB MIDI is selected at startup. Parameter edits and automatic patch reads
@@ -11,12 +11,14 @@ Set Local On and CC/NRPN Rec+Tran on the Summit. Match the mode and channels
 in Settings. Click USB edits on to stop parameter output.
 For passive monitoring start disconnected and turn off edits and Auto-read
 before connecting. Avoid performance gestures and patch changes.
-See HARDWARE_TESTING.md. 289 mappings support MIDI. Purple knobs and patch labels are
+See HARDWARE_TESTING.md. 305 mappings support MIDI. Purple knobs and patch labels are
 local only. There is no patch write.
 
 Random beside Patch + varies the selected sound without saving a slot.
 Read the patch first to enable Undo. Mod Map and Menus request the chosen
-Mod or FX Mod slot. For other pages use Page on the Summit itself.
+Mod or FX Mod slot. In Osc, Env, LFO, Arp/Clock, Voice and FX, click a page
+number and a row beside the panel, then use Value -/+. Use the Page buttons
+on the Summit to change its display.
 
 For patch changes, save unsaved work and set Bank/Patch to Rec+Tran on the
 Summit. Match mode and Global channel. Select a bank and program and click

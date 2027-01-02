@@ -38,6 +38,27 @@ writer.writerow(['id', 'verification', 'editor_implemented', 'unit_tested', 'sim
 bindings = []
 indices = {}
 nrpn_addresses = set()
+# NRPN MSB, LSB, Single payload byte, minimum, maximum. These are the
+# specific menu rows exercised in both directions on stock Summit 126.778.
+# Keep the original appendix (including its conflicting ranges) intact.
+sound_rows = {
+    'pan_posn':              (0, 51, 142, 0, 127),
+    'lfo_1_mono_trigger':    (0, 74, 181, 0, 1),
+    'lfo_1_fade_sync':       (0, 73, 180, 0, 1),
+    'lfo_1_one_shot':        (0, 75, 182, 0, 127),
+    'lfo_2_mono_trigger':    (0, 83, 195, 0, 1),
+    'lfo_2_fade_sync':       (0, 82, 194, 0, 1),
+    'lfo_2_one_shot':        (0, 84, 196, 0, 127),
+    'arp_velocity_mode':     (0, 124, 248, 0, 1),
+    'arp_chance':            (25, 33, 381, 10, 100),
+    'effects_routing':       (0, 89, 202, 0, 6),
+    'chorus_phaser_flanger': (0, 115, 236, 0, 2),
+    'delay_lr_ratio':        (0, 91, 206, 0, 10),
+    'lo_fi_delay_time_mode': (0, 98, 214, 0, 4),
+    'delay_type':            (25, 44, 392, 0, 2),
+    'delay_output':          (25, 45, 393, 0, 1),
+    'reverb_pre_delay':      (0, 109, 227, 0, 127),
+}
 for i, row in enumerate(rows):
     key = row['id']
     indices[key] = i
@@ -59,6 +80,14 @@ for i, row in enumerate(rows):
     supplement = (row['source'] in ('summit_parameters', 'summit_hapax')
                   and row['verification'] == 'hardware_verification_required'
                   and row['caveat'] == 'community_mapping' and kind == 'nrpn' and key in snapshots)
+    if key in sound_rows:
+        msb, lsb, offset, low, high = sound_rows[key]
+        if (kind, a, b, snapshots[key]['payload'], snapshots[key]['encoding'], spec.get('type')) != (
+                'nrpn', msb, lsb, str(offset), 'byte', 'menu'):
+            raise ValueError(f'Unexpected Summit sound menu binding: {key}')
+        row = dict(row, source='summit_2_2_stock', caveat='firmware_emulation',
+                   verification='hardware_verification_required', range=f'{low}-{high}')
+        supplement = True
     # The extra page selector was checked in both directions in stock 126.778.
     if key == 'fx_mod_matrix_selection':
         if (kind, a, b, low, high, row['source'], row['caveat'], row['verification'],

@@ -1,4 +1,4 @@
-# Using Summit Studio 0.9.9
+# Using Summit Studio 0.9.10
 
 ## Connect a Summit
 
@@ -108,7 +108,7 @@ Keep playback levels low and use an expendable test sound. Protect any existing 
 
 1. In **Settings**, choose the matching patch mode. For passive monitoring, clear **Auto-read patches on USB** and **Enable edits on Summit USB** before connecting. Avoid the keys, wheels, pads, explicit reads and patch switches. Change Source to **USB MIDI**. Check both endpoint names and identifiers. A single pair matching Summit is selected automatically. Use the port menus if needed. A name match is only a suggestion. Keep output disabled during initial observation.
 2. On connection Auto-read checks the channels on named Summit USB ports. Check the three numbers against the instrument. The app remembers a valid set as a fallback. Use **Read channels** after changing settings. Verify that the app says **Summit reported**.
-3. Observe a supported control on **MIDI Monitor**. If nothing appears, check ports, cable, Local and CC/NRPN. If a message appears without a control update, check channel, supported mapping and range. A firmware 2.1+ confirmation is required for hardware FM output. Use Components separately to check the version.
+3. Observe a supported control on **MIDI Monitor**. If nothing appears, check ports, cable, Local and CC/NRPN. If a message appears without a control update, check channel, supported mapping and range. Check **Summit firmware 2.1 or later** for hardware FM output, tuning table selection, ArpChance, chorus Mode and delay TimeMode, Type and Output. Use Components separately to check the version.
 4. Capture any comparison references you need. For a transmission test, verify the destination once more and check **Enable parameter output**. Start with a small change to a known parameter. The monitor records OUT on submission and IN only on reception. Check the instrument independently. A looped-back message cannot verify synchronization.
 5. Uncheck **Enable parameter output** when finished. Your choice stays in effect across patch changes. Input loss disables output. A device change resets the session and checks the USB defaults for the new ports. If the hardware changes patch silently, disable output and check the Global channel and Bank/Patch transmission. Switch sources and back to start a fresh session without the old location or references.
 
@@ -153,7 +153,11 @@ With USB edits enabled on firmware 2.2, press **Osc**, **Env**, **LFO**, **Arp/C
 
 The page arrows stop at the first and last page. The two displays can follow **Page** presses in **Mod** (slots 1–16) and **FX Mod** (slots 1–4). In Multi, select the same part on both sides. Each part has its own slots and the Summit shows the part selected on the instrument. Changing the slot leaves the sources, destination and depth untouched. When a new MIDI selection or fresh patch read supplies the slot number, the footer compares it with the most recent request. This checks the slot value. It cannot verify which screen is visible on the synth.
 
-For **Osc**, **Env**, **LFO**, **Arp/Clock**, **Voice**, **FX**, **Settings** and the Multi home pages, use the Page buttons on each device. Those buttons sent no general MIDI page selection in tests. The app remembers the last page you browsed in each ordinary menu during this connection. Adjusting a mapped field on the Summit can bring up the matching row in the app. Cursor positions and temporary readouts can differ. **Esc** closes the app display. **Save** opens the local export view.
+For **Osc**, **Env**, **LFO**, **Arp/Clock**, **Voice** and **FX**, open **Front Panel** with the tools visible. Click a number beside the enlarged display, click a row, then use **Value −/+**. For example, choose **FX → 6 → Type** to switch between Original, CrossFed and Dual. The edit targets that setting even if the Summit is displaying another page.
+
+To move the physical display, press **Page** on the Summit. Page and row presses in these six menus sent no navigation message in stock firmware tests. Turning Value on the Summit for a mapped setting brings the app to its page and row. The app remembers that page the next time you open that section during the connection. If the displays differ, check the page number on each before using either encoder.
+
+Osc page 9 lists the two User Waves actions for reference. Use the Summit for these. On Arp/Clock page 1, ClockRate is a local tempo marker. Source and clock status require the instrument. Settings and Multi home page navigation also stay local. **Esc** closes the app display. **Save** opens the local export view.
 
 Use **Value −/+** or drag the encoder to change the selected editable row. The readout shows the selected value, including signed depths and named choices. A tilde marks an unconfirmed edit. Read the current patch first if a value is missing. On **Mod** and **FX Mod**, **Page** browses slots and **Value** edits the selected field.
 

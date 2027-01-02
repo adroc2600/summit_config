@@ -1,6 +1,6 @@
 # Summit acceptance record
 
-**Status for 0.9.9 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
+**Status for 0.9.10 — no physical tests run.** Automated tests cover software and virtual ports only. Keep a separate result directory for each instrument and firmware. Do not mark a test passed without a dated record, expected and observed results and the relevant log or frame files.
 
 ## USB startup and knob checks
 
@@ -47,6 +47,9 @@ Use the [button checklist](reports/buttons.csv) as a worksheet. Record firmware,
 1. With Global 1, A 2 and B 3, click **Mod** and step through slots 1–16. Check that the arrows stop at the endpoints. Expect section 6 on NRPN 62/0 and slot 0–15 on 0/125. For **FX Mod**, expect section 9 and slot 0–3 on 25/8. From FX slot 3 press Next. Check for `B0 63 19 B0 62 08 B0 06 03` and slot 4. Repeat via a **Menus** row and the **Mod Map** list, **Edit slot** and **Panel** controls. Expect the slot on a later tick than the section. Filter the list and check for no output. Verify the four fields remain unchanged.
 2. Step on the Summit and check the app screen and Mod Map. Expect zero echoed selectors. Compare two current replies with only the FX slot changed. Check absolute offset 370. Repeat in Multi with different A and B choices. Look for independent offsets 370 and 882, and B1 and B2 controller messages. Select the same part on both displays.
 3. In Osc and Env, advance to page 2 on each device separately. Leave and reopen each section. Compare the remembered page. Record any actual Page or row MIDI traffic. Verify the app does not send a placeholder control change. Repeat in the other ordinary menus and on the Multi home pages.
+
+4. Open each of the six sound menus on Front Panel. Click every numbered page and each populated row. Check the displayed fraction, the highlighted row and the absence of outbound edits during navigation. Compare Osc 9 and Arp/Clock 1 with the hardware-only and local controls described in the [guide](USER_GUIDE.md#browse-summit-menus).
+5. On the instrument select FX page 6, row Type and change Value. Check for NRPN 25/44, the matching row in the app and no echo. Close and reopen FX. Leave the instrument on page 1 and change Type with the app. Return to page 6 on the instrument and compare the choice. Repeat for the [other new editors](docs/TRANSFER_RESEARCH.md#sound-menu-value-tests), including LFO Repeats above 1 and ArpChance at 10%. In Multi check the inactive part stays unchanged.
 
 ## Two-way switch checks
 

@@ -26,7 +26,7 @@ ids = {r['id'] for r in editors}
 standalone = {r['id'] for r in editors if r['type'] not in ('panel', 'menu', 'alternate', 'matrix')}
 switches = {r["id"] for r in editors if r["type"] == "panel"}
 menu_ids = {r["id"] for r in editors if r["type"] == "menu"}
-check(len(ids)==len(editors) and len(switches)==48 and len(menu_ids)==90, "Editor coverage changed")
+check(len(ids)==len(editors) and len(switches)==48 and len(menu_ids)==106, "Editor coverage changed")
 check(menu_ids <= {r["id"] for r in load("research/menu_links.csv")}, "Menu editor has no display row")
 matrix_ids = {r['id'] for r in editors if r['type']=='matrix'}
 check(len(matrix_ids)==80 and matrix_ids=={r['id'] for r in load('research/menu_links.csv')

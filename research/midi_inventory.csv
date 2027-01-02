@@ -301,3 +301,11 @@ fx_mod_matrix_4_source2,FX modulation matrix,FX 4 Source B,NRPN,20:1,0-15,0,0,15
 fx_mod_matrix_4_depth,FX modulation matrix,FX 4 Depth,NRPN,20:2,0-127,64,0,127,hardware_verification_required,community_mapping,300,summit_parameters
 fx_mod_matrix_4_destination,FX modulation matrix,FX 4 Destination,NRPN,20:3,0-11,0,0,11,hardware_verification_required,community_mapping,301,summit_parameters
 fx_mod_matrix_selection,FX modulation matrix,FX Mod Matrix Selection,NRPN,25:8,0-3,0,0,3,hardware_verification_required,firmware_emulation,302,summit_2_2_stock
+lfo_1_mono_trigger,Summit sound menus,LFO 1 MonoTrig,NRPN,0:74,0-1,,0,1,hardware_verification_required,firmware_emulation,303,summit_2_2_stock
+lfo_1_fade_sync,Summit sound menus,LFO 1 FadeSync,NRPN,0:73,0-1,,0,1,hardware_verification_required,firmware_emulation,304,summit_2_2_stock
+lfo_2_mono_trigger,Summit sound menus,LFO 2 MonoTrig,NRPN,0:83,0-1,,0,1,hardware_verification_required,firmware_emulation,305,summit_2_2_stock
+lfo_2_fade_sync,Summit sound menus,LFO 2 FadeSync,NRPN,0:82,0-1,,0,1,hardware_verification_required,firmware_emulation,306,summit_2_2_stock
+arp_velocity_mode,Summit sound menus,Arp velocity mode,NRPN,0:124,0-1,,0,1,hardware_verification_required,firmware_emulation,307,summit_2_2_stock
+delay_lr_ratio,Summit sound menus,Delay LR Ratio,NRPN,0:91,0-10,,0,10,hardware_verification_required,firmware_emulation,308,summit_2_2_stock
+delay_type,Summit sound menus,Delay Type,NRPN,25:44,0-2,,0,2,hardware_verification_required,firmware_emulation,309,summit_2_2_stock
+delay_output,Summit sound menus,Delay Output,NRPN,25:45,0-1,,0,1,hardware_verification_required,firmware_emulation,310,summit_2_2_stock

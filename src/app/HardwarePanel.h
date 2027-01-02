@@ -52,7 +52,12 @@ public:
     void closeDisplay();
     void openMenu(String,int page=0,int row=1);
     void openSection(std::string_view);
+    const MenuField* recalledField(const String& section) const;
     void resetPages() { rememberedPages.clear(); }
+    int soundPageCount() const { return oled.soundMenu() && !adjusting() ? oled.size() : 0; }
+    int soundPage() const { return soundPageCount() ? oled.index() : -1; }
+    void chooseSoundPage(int index);
+    void chooseSoundRow(int row);
     bool showingMenu() const {return oled.active() || inspected || adjustment>=0;}
     bool adjusting() const {return adjustment>=0;}
     int adjustmentId() const {return adjustment;}
@@ -108,6 +113,7 @@ private:
     int alternateId=-1;
     std::array<int,2> matrixPages{-1,-1};
     std::map<String,int> rememberedPages;
+    void rememberPage();
     void stepPage(int delta);
     void dragController(const MouseEvent&);
     int parameterId(const PanelItem&) const;

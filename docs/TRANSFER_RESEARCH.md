@@ -63,7 +63,7 @@ The [Summit appendix, MIDI parameters list](https://userguides.novationmusic.com
 
 [Quick initialisation and factory banks](https://userguides.novationmusic.com/hc/en-gb/articles/25003970829330-Getting-started-with-the-Summit) describe Init and Bank D. The physical Multi action can reset one part. The confirmed app Multi action loads the whole program. Single uses a temporary sound as described in the [Components guide](https://support.novationmusic.com/hc/en-gb/articles/360009550480-Components-Summit-Peak-Guide).
 
-The [Novation Components Summit Init Patch](https://s3-eu-west-1.amazonaws.com/circuit-content/796499ced7ac13517f464dffa24748e7249055b8/summit-init-patch.syx) is 527 bytes with SHA-256 `ea5e41d655f1c250cfe051bcbf16860c3da3884f44a60af41cf789ac317ad2e4`. Its payload matches the independent [Summit randomizer](https://github.com/balidani/summit-randomizer) default. Only command and bank bytes of those frames differ. The generator combines the 291 numeric defaults with the fixed name fields and remaining template constants. It fails unless all 527 bytes match the published temporary frame. There is no path to substitute saved material. Set `SUMMIT_TEST_INIT` to a local copy of that reference to run the independent byte comparison.
+The [Novation Components Summit Init Patch](https://s3-eu-west-1.amazonaws.com/circuit-content/796499ced7ac13517f464dffa24748e7249055b8/summit-init-patch.syx) is 527 bytes with SHA-256 `ea5e41d655f1c250cfe051bcbf16860c3da3884f44a60af41cf789ac317ad2e4`. Its payload matches the independent [Summit randomizer](https://github.com/balidani/summit-randomizer) default. Only command and bank bytes of those frames differ. The generator combines the 304 numeric defaults with the fixed name fields and remaining template constants. It fails unless all 527 bytes match the published temporary frame. There is no path to substitute saved material. Set `SUMMIT_TEST_INIT` to a local copy of that reference to run the independent byte comparison.
 
 ## Stock Summit panel tests
 
@@ -80,6 +80,34 @@ The [Novation Components Summit Init Patch](https://s3-eu-west-1.amazonaws.com/c
 - In the 1/1/3 and 1/2/1 tests, only the part with its own channel returned to Single. With 1/1/1 neither part could receive that command. A standalone CC 62 with value 1 also left shared Multi active. Use three distinct channels for unambiguous routing.
 - A settings read (44 hex) and channel positions agree with [Summit Exchange, valid_settings](https://github.com/digbys202/summit_exchange/blob/main/Effects/Summit%20Exchange/Summit%20Exchange.jsfx). Compare the two routing setups. On Settings page 4, turning each of the three rows sent the corresponding zero-based value via NRPN 64/41, 64/42 or 64/15 on the old Global channel in Single and Multi.
 - Inject only the exact unaddressed Novation Single template in the model. The screen acknowledged a buffer patch. Read back with 40 hex and compare with the source. Only absolute byte 395 changed from 0 to 100 (ArpChance). Loading this buffer while in Multi left Multi active. The simulation cannot establish on-device acceptance, latencies or physical Master Volume position.
+
+## Sound menu Value tests
+
+These tests used the same offline stock Summit 2.2 build 2121 (126.778) setup as [the panel tests](TRANSFER_RESEARCH.md#stock-summit-panel-tests). The [Summit hardware overview, Menu buttons and display](https://userguides.novationmusic.com/hc/en-gb/articles/25003988877074-Summit-hardware-overview) describes the physical controls. The [Summit appendix, MIDI parameters](https://userguides.novationmusic.com/hc/en-gb/articles/25003993283986-Summit-appendix) lists sound parameters. Neither gives a general command to turn a page.
+
+- Open Osc, advance to 2/9, then send NRPN 62/1 with value 7. The emulated display opened Voice 1/5. Sending 2 returned to Osc 2/9. Both 62/0 and 62/1 recalled sections in the six sound menus. Repeating a section kept its page.
+- While on page 1, send a page 2 setting and check the title. Then advance manually. The changed value appeared on page 2 for Osc KeySync, Amp Delay, LFO 1 FadeMode, Arp Type, Voice Spread and Chorus Depth. None moved the display. Sending oscillator Wave or filter Shape also failed to move to a different page in these tests.
+- Step through all 45 pages of these six sections. The first row produced a MIDI parameter message on 43 pages when adjusted. User Waves and ClockRate supplied no such address. A value message identifies a setting even when a plain page press produces no traffic.
+
+For the following rows, select the displayed field and increment or decrement Value. Compare the outgoing USB NRPN and the byte changed between two current Single replies. Replay the original value and check the emulated row. Then test every short enumeration and the endpoints and selected intermediate values for numeric controls. The [Summit in detail guide, Voice, LFO, Arp/Clock and FX menus](https://userguides.novationmusic.com/hc/en-gb/articles/25003971047186-Summit-in-detail) provides the field names and choices. The [Single composition table](https://forum.electra.one/uploads/short-url/viDNv5C0HCLRBBjzjawMtaoa1Us.pdf) provides an independent payload reference. Add 14 to each payload offset for the frame index and a further 512 for Multi B.
+
+| Section and page | Field | NRPN | Payload | Raw range |
+|---|---|---|---|---|
+| Voice 2 | PanPosn | 0/51 | 142 | 0–127, center 64 |
+| LFO 1 and 4 | MonoTrig | 0/74, 0/83 | 181, 195 | 0–1 |
+| LFO 2 and 5 | FadeSync | 0/73, 0/82 | 180, 194 | 0–1 |
+| LFO 3 and 6 | Repeats | 0/75, 0/84 | 182, 196 | 0–127, Off at 0 |
+| Arp/Clock 4 | ArpVelMode | 0/124 | 248 | 0–1 |
+| Arp/Clock 4 | ArpChance | 25/33 | 381 | 10–100 |
+| FX 1 | Routing | 0/89 | 202 | 0–6 |
+| FX 2 | Mode | 0/115 | 236 | 0–2 |
+| FX 5 | LR Ratio | 0/91 | 206 | 0–10 |
+| FX 6 | TimeMode | 0/98 | 214 | 0–4 |
+| FX 6 | Type | 25/44 | 392 | 0–2 |
+| FX 6 | Output | 25/45 | 393 | 0–1 |
+| FX 7 | PreDelay | 0/109 | 227 | 0–127 |
+
+The One Shot addresses in the appendix drove Repeats counts as high as 127. PreDelay displayed and returned 0. ArpChance accepted 10 and 11, ignored 0, 1, 2 and 9, and stopped at 10 with the decrement button. The original Novation template retains its legacy zero byte. In a separate Multi test, edit all 16 controls on channel 3 and then channel 2 with Global on 1. Both 1,039-byte replies contained all 16 requested values and no other changed bytes. Physical confirmation remains open.
 
 ## Hardware verification required
 

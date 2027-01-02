@@ -1066,9 +1066,12 @@ void Session::simulatePatch(int number, TimeMs now, int bank) {
         if (!routing.channel(part)) continue;
         if (bank==4 && number==0) {
             for (const auto& field:snapshotFields) {
-                if (!acceptsObservation(registry[field.parameter],field.simulatedInit)) continue;
+                const auto& parameter=registry[field.parameter];
+                // The legacy Init byte is zero. Stock 126.778 loads it at 100%.
+                const int value=parameter.id=="arp_chance" && field.simulatedInit==0 ? 100 : field.simulatedInit;
+                if (!acceptsObservation(parameter,value)) continue;
                 auto& state=states[int(part)][field.parameter];
-                state.live=state.stored=state.reference=field.simulatedInit;
+                state.live=state.stored=state.reference=value;
                 state.lastObservation=now;
             }
             syncLfo(part);

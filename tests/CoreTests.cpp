@@ -69,6 +69,23 @@ void testWireFixtures() {
         {"arp_clock_type", 0, 6, {{0xB0, 99, 0}, {0xB0, 98, 117}, {0xB0, 6, 6}}},
         {"arp_clock_octave", 0, 5, {{0xB0, 99, 0}, {0xB0, 98, 119}, {0xB0, 6, 5}}},
         {"delay_sync_time", 0, 18, {{0xB0, 99, 0}, {0xB0, 98, 94}, {0xB0, 6, 18}}},
+        // Stock Summit 126.778 Value messages. The appendix calls LFO Repeats One Shot.
+        {"lfo_1_mono_trigger", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 74}, {0xB0, 6, 1}}},
+        {"lfo_1_fade_sync", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 73}, {0xB0, 6, 0}}},
+        {"lfo_1_one_shot", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 75}, {0xB0, 6, 1}}},
+        {"lfo_2_mono_trigger", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 83}, {0xB0, 6, 1}}},
+        {"lfo_2_fade_sync", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 82}, {0xB0, 6, 0}}},
+        {"lfo_2_one_shot", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 84}, {0xB0, 6, 1}}},
+        {"arp_velocity_mode", 0, 1, {{0xB0, 99, 0}, {0xB0, 98, 124}, {0xB0, 6, 1}}},
+        {"arp_chance", 10, 100, {{0xB0, 99, 25}, {0xB0, 98, 33}, {0xB0, 6, 99}}},
+        {"pan_posn", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 51}, {0xB0, 6, 65}}},
+        {"effects_routing", 0, 6, {{0xB0, 99, 0}, {0xB0, 98, 89}, {0xB0, 6, 1}}},
+        {"chorus_phaser_flanger", 0, 2, {{0xB0, 99, 0}, {0xB0, 98, 115}, {0xB0, 6, 1}}},
+        {"delay_lr_ratio", 0, 10, {{0xB0, 99, 0}, {0xB0, 98, 91}, {0xB0, 6, 1}}},
+        {"lo_fi_delay_time_mode", 0, 4, {{0xB0, 99, 0}, {0xB0, 98, 98}, {0xB0, 6, 1}}},
+        {"delay_type", 0, 2, {{0xB0, 99, 25}, {0xB0, 98, 44}, {0xB0, 6, 1}}},
+        {"delay_output", 0, 1, {{0xB0, 99, 25}, {0xB0, 98, 45}, {0xB0, 6, 1}}},
+        {"reverb_pre_delay", 0, 127, {{0xB0, 99, 0}, {0xB0, 98, 109}, {0xB0, 6, 41}}},
         {"lfo_3_rate", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 1}, {0xB0, 6, 127}}},
         {"lfo_4_rate", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 4}, {0xB0, 6, 127}}},
         {"fm_osc3_1_modenv_amount", 0, 127, {{0xB0, 99, 25}, {0xB0, 98, 14}, {0xB0, 6, 127}}},
@@ -337,12 +354,12 @@ void testWireFixtures() {
         const int example=f.messages.size()==2 ? 155 : f.messages.back()[2];
         CHECK(p.kind==Kind::pair || p.control==Control::alternate || f.id=="arp_clock_type" ||
               f.id=="arp_clock_octave" || p.verification == "officially_documented" || f.id=="filter_shape" || f.id=="chorus_type"
-              || (f.id=="fx_mod_matrix_selection" && p.caveat=="firmware_emulation" && p.verification=="hardware_verification_required")
+              || (p.source=="summit_2_2_stock" && p.caveat=="firmware_emulation" && p.verification=="hardware_verification_required")
               || (p.caveat=="community_mapping" && p.verification=="hardware_verification_required"));
         CHECK(encode(id, 1, example) == f.messages);
         const bool signedDepth = (p.control==Control::matrix && f.id.ends_with("_depth"))
             || f.id.ends_with("_velocity") || f.id.ends_with("_bend_range")
-            || f.id=="voice_pre_glide" || f.id=="filter_separation" || f.id=="chorus_feedback"
+            || f.id=="voice_pre_glide" || f.id=="pan_posn" || f.id=="filter_separation" || f.id=="chorus_feedback"
             || f.id=="voice_keyboard_octave" || f.id == "filter_ampenv_filter" || f.id.ends_with("_modenv2_pitch")
             || f.id.ends_with("_manual_shape") || f.id.ends_with("_modenv1_shape")
             || f.id.ends_with("_lfo1_shape") || f.id=="filter_modenv1_filter";
@@ -1038,6 +1055,46 @@ Bytes multiFixture() {
     a.pop_back();
     a.insert(a.end(),b.begin()+14,b.end());
     return a;
+}
+
+void testSoundMenuReadback() {
+    // Synthetic Single and Multi data with independent absolute offsets,
+    // including the high Repeats counts and the two last Delay settings.
+    struct Reading { std::string_view id; int offset; Byte a,b; };
+    constexpr Reading readings[]{
+        {"pan_posn",156,0,127},
+        {"lfo_1_fade_sync",194,1,0}, {"lfo_1_mono_trigger",195,0,1}, {"lfo_1_one_shot",196,127,9},
+        {"lfo_2_fade_sync",208,0,1}, {"lfo_2_mono_trigger",209,1,0}, {"lfo_2_one_shot",210,56,98},
+        {"effects_routing",216,3,6}, {"delay_lr_ratio",220,10,4}, {"lo_fi_delay_time_mode",228,4,2},
+        {"reverb_pre_delay",241,0,41}, {"chorus_phaser_flanger",250,2,1}, {"arp_velocity_mode",262,1,0},
+        {"arp_chance",395,10,100}, {"delay_type",406,2,1}, {"delay_output",407,0,1}
+    };
+    auto single=singleFixture(0,0,"Synthetic menu");
+    auto multi=multiFixture();
+    for (const auto& r:readings) {
+        single[r.offset]=multi[r.offset]=r.a;
+        multi[r.offset+512]=r.b;
+    }
+    Session s;
+    for (bool both:{false,true}) {
+        s.configure({both,1,2,3},false,true,true,0);
+        s.receive(both ? multi : single,1);
+        CHECK(s.hasCurrent() && !s.lastPanelInput() && s.takeScreen().empty());
+        for (const auto& r:readings) {
+            const auto id=parameter(r.id);
+            CHECK(s.get(both ? Part::a : Part::single,id).snapshot==r.a);
+            if (both) CHECK(s.get(Part::b,id).snapshot==r.b);
+        }
+        s.tick(3,noOutput);
+    }
+    for (auto cc:{CC{0xb2,99,25},CC{0xb2,98,44},CC{0xb2,6,0}}) s.receive(cc,5);
+    const auto id=parameter("delay_type");
+    CHECK(s.lastPanelInput() && s.lastPanelInput()->part==Part::b && s.lastPanelInput()->id==id);
+    CHECK(s.get(Part::b,id).live==0 && s.get(Part::b,id).snapshot==1 && s.get(Part::a,id).value()==2);
+    s.tick(6,noOutput);
+    s.configure({},true,true,true,10);
+    s.simulatePatch(0,11,4);
+    CHECK(s.displayValue(Part::single,"arp_chance")==100);
 }
 
 void testUnisonLamps() {
@@ -2476,6 +2533,7 @@ int main(int argc, char** argv) {
         testInitialiseAndMatrix();
         testMulti();
         testMultiSelection();
+        testSoundMenuReadback();
         testUnisonLamps();
         testPerformanceRouting();
         testPatchSelection();

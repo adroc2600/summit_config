@@ -545,17 +545,31 @@ String Panel::displaySummary() const {
 
 void Panel::closeDisplay() { adjustment=-1; oled.close(); inspected=nullptr; repaint(); }
 
+void Panel::rememberPage() {
+    if (oled.soundMenu() || (!simulated && oled.name()=="Settings"))
+        rememberedPages[oled.name()]=oled.index();
+}
+
+const MenuField* Panel::recalledField(const String& section) const {
+    if (oled.soundMenu() && oled.name()==section) return oled.selectedField();
+    const auto it=rememberedPages.find(section);
+    if (it==rememberedPages.end()) return nullptr;
+    Oled location;
+    location.open(section,it->second);
+    return location.soundMenu() ? location.selectedField() : nullptr;
+}
+
 void Panel::followField(const MenuField& field,bool request) {
     if ((field.menu=="Single" && part!=Part::single) || (field.menu=="Multi" && part==Part::single)) return;
     adjustment=-1;
     inspected=nullptr;
     const bool found=oled.select(field);
+    if (found) rememberPage();
     repaint();
     if (!found || !request || simulated || field.menu=="Save" || field.menu=="Single" || field.menu=="Multi") return;
     if (oled.matrix()) {
         onEdit(findParameter(field.menu=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),oled.index());
     } else {
-        rememberedPages[oled.name()]=oled.index();
         onScreenButton(field.menu);
     }
 }
@@ -578,15 +592,19 @@ void Panel::openMenu(String menu,int index,int row) {
     inspected=nullptr;
     oled.open(menu,index);
     if (row>1) oled.rowSelect(row);
+    if (oled.soundMenu()) rememberPage();
     repaint();
 }
 
 void Panel::openSection(std::string_view name) {
     const auto section=str(name);
+    // A section message and its Value observation can arrive in the same
+    // timer tick. Keep the more specific page and row in that case.
+    if (soundPageCount() && oled.name()==section) return;
     if (name=="Mod" || name=="FX Mod")
         openMenu(section,jmax(0,matrixPages[name=="FX Mod"]));
     else
-        openMenu(section,simulated ? 0 : rememberedPages[section]);
+        openMenu(section,rememberedPages[section]);
 }
 
 int Panel::keyAt(Point<int> point) const {
@@ -782,7 +800,10 @@ void Panel::setDisplay(const Session& session, Part target, const String& title,
             else if (param.matrixSelector() && raw) openMenu(param.id=="mod_matrix_selection" ? "Mod" : "FX Mod",*raw);
             else if (registry[input->id].id=="mod_envelope_select") openMenu("Env",secondEnvelope?4:2);
             else if (registry[input->id].id=="lfo_3_4_select") openMenu("LFO",fourthLfo?8:6);
-            else if (oled.follow(input->id)) inspected=nullptr;
+            else if (oled.follow(input->id)) {
+                inspected=nullptr;
+                rememberPage();
+            }
             else if (isContinuous(param)) showAdjustment(input->id,now);
             else for (const auto& c:panelItems) {
                 if (c.shape!=Shape::button || parameterId(c)!=input->id) continue;
@@ -1057,7 +1078,16 @@ void Panel::mouseMove(const MouseEvent& e) {
                     (c->section=="Multipart Control" && part!=Part::single)) ?
                     MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
+void Panel::chooseSoundPage(int index) {
+    if (index>=0 && index<soundPageCount()) stepPage(index-oled.index());
+}
+void Panel::chooseSoundRow(int row) {
+    if (!soundPageCount() || row<1 || row>3 || display[row].isEmpty()) return;
+    oled.rowSelect(row);
+    onMenu(oled.name());
+}
 void Panel::stepPage(int delta) {
+    if (!delta) return;
     if (!oled.active() && !inspected) openMenu(part==Part::single?"Single":"Multi");
     if (!oled.active()) { onInfo("Choose a menu first to browse its pages."); return; }
     const int previous=oled.index();
@@ -1065,14 +1095,13 @@ void Panel::stepPage(int delta) {
     if (previous==oled.index()) return;
     const auto section=oled.name();
     const int index=oled.index();
-    if (!simulated && !oled.matrix() && oled.name()!="Save" && oled.name()!="Single" && oled.name()!="Multi")
-        rememberedPages[oled.name()]=oled.index();
+    rememberPage();
     onMenu(section);
     if (section=="Mod" || section=="FX Mod") {
         onEdit(findParameter(section=="Mod" ? "mod_matrix_selection" : "fx_mod_matrix_selection"),index);
     } else if (!simulated && oled.size()>1 && oled.name()!="Save") {
         onInfo(oled.name()+" "+String(oled.index()+1)+"/"+String(oled.size())+
-               " in the app. Use Page "+(delta>0 ? "+" : "-")+" on the Summit to match.");
+               " in the app. Use the Summit's Page buttons to move its display.");
     }
 }
 void Panel::mouseDown(const MouseEvent& e) {

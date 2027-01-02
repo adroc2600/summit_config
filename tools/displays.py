@@ -16,7 +16,6 @@ def generate(root, indices, output, bindings):
     # docs/TRANSFER_RESEARCH.md. Never accept a patch, bank or slot as input.
     payload = bytearray(512)
     payload[2:18] = payload[397:413] = b'Init Patch      '
-    payload[180] = payload[194] = 1
     payload[334] = payload[338] = payload[342] = payload[346] = 64
     payload[413:417] = bytes((64, 127, 0, 60))
     for key, row in bindings.items():
@@ -56,6 +55,12 @@ def generate(root, indices, output, bindings):
             raise ValueError(key)
         bias = int(link.get('bias') or 0)
         options = row['display_range']
+        # Show the usable Value range on the two rows where the guide
+        # and stock 126.778 disagree. Preserve the guide text in menus.csv.
+        if link.get('id') == 'arp_chance':
+            options = '10 to 100%'
+        elif link.get('id') == 'reverb_pre_delay':
+            options = '0 to 127'
         if menu in ('Mod', 'FX Mod') and field != 'Depth':
             values = matrix['main' if menu == 'Mod' else 'fx']
             options = ', '.join(values['source_labels' if field in ('sA', 'sB') else 'destination_labels'])

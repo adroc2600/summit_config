@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.10 · Sound menu pages
+
+- Jump to any of the 45 pages in Osc, Env, LFO, Arp/Clock, Voice and FX. Select a row on the enlarged display and use Value −/+ to edit it. The Summit still needs its own Page buttons to move the hardware display.
+- Remember the last page identified by a routed MIDI edit. Keep the selected row when its section and value arrive together. Make both User Waves rows accessible for reference.
+- Add 16 MIDI editors for LFO, Arp, Voice and FX settings checked in stock firmware emulation. Include Delay Type and Output in patch readings. Physical verification remains open.
+
 ## 0.9.9 · Random patches and menu navigation
 
 - Add Random and one-step Undo beside Patch +. Vary up to 29 sound parameters in Single or on the selected Multi part. Preserve saved slots, routes and the existing reference.
